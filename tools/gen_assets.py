@@ -1645,6 +1645,8 @@ def main() -> None:
     # the town in the rain (WeatherTown): rain on the tiles, drips after it
     rain_roof(np.random.default_rng(558))
     drips(np.random.default_rng(559))
+    # the cobbler at his door on the Street of Jars (StreetLife)
+    cobbler(np.random.default_rng(560))
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")
 
 
@@ -1901,6 +1903,27 @@ def drips(rng):
         out[i0:i0 + ln] += plink[: max(0, min(ln, n - i0))]
         t_at += rng.uniform(0.25, 1.1)
     write_wav("drips", norm(lowpass(out, 5000), 0.5))
+
+
+def cobbler(rng):
+    """A cobbler at work: four or five small hammer taps on a sole held over an
+    iron last, a dull leather thud under a short bright ring, unevenly spaced,
+    the last one softer. Played now and then (StreetLife), not looped."""
+    dur = 1.6
+    n = int(SR * dur)
+    out = np.zeros(n)
+    at = 0.02
+    k = int(rng.integers(4, 6))
+    for i in range(k):
+        ln = int(SR * 0.12)
+        t = np.arange(ln) / SR
+        thud = lowpass(rng.standard_normal(ln), 700) * np.exp(-t * 70)
+        ring = np.sin(2 * np.pi * rng.uniform(1300, 1700) * t) * np.exp(-t * 90) * 0.5
+        g = 1.0 if i < k - 1 else 0.55
+        i0 = int(at * SR)
+        out[i0:i0 + ln] += (thud + ring)[: max(0, min(ln, n - i0))] * g
+        at += rng.uniform(0.18, 0.32)
+    write_wav("cobbler", norm(out, 0.6))
 
 
 if __name__ == "__main__":

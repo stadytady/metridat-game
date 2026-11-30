@@ -428,8 +428,15 @@ func _route() -> Array:
 	r.append(Vector2(c.x + Topo.HILL_HALF.x - 1.0, 0.0))
 	var items := _inspectables()
 	var amph: Node3D = items.get("amphora_stamped")
+	# Phormion at his door, a word in passing (StreetLife)
+	var wine: Array = StreetLife.TRADES[0]
+	var wine_at := StreetLife.trade_pos(wine)
 	for i in range(0, Topo.STREET.size()):
 		var p := Topo.STREET[i]
+		if p.x > wine_at.x and r.find("talk:wine_seller") == -1:
+			var stand := Vector2(wine_at.x, Topo.street_z(wine_at.x)).lerp(Vector2(wine_at.x, wine_at.z), 0.35)
+			r.append(stand)
+			r.append("talk:wine_seller")
 		if amph and p.x > amph.global_position.x and r.find("amphora_stamped") == -1:
 			var ax := amph.global_position.x
 			r.append(Vector2(ax, Topo.street_z(ax)))

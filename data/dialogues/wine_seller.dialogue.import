@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://b7nbomvrsuci"
+path="res://.godot/imported/wine_seller.dialogue-ff0d6ce792ee1ea2208baeee336d0e9b.tres"
+
+[deps]
+
+source_file="res://data/dialogues/wine_seller.dialogue"
+dest_files=["res://.godot/imported/wine_seller.dialogue-ff0d6ce792ee1ea2208baeee336d0e9b.tres"]
+
+[params]
+
+defaults=true

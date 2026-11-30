@@ -1,0 +1,17 @@
+# Phormion, selling wine at his door on the Street of Jars (StreetLife). Two
+# questions: where the wine comes from, and the street; a word on the stamped
+# jar up the street once the player has seen it. All fiction: the facts about
+# stamps and jars are in the find.
+# Text is a key: the panel translates it, so EN/RU stay in strings.csv.
+# Indent with tabs: DM's INDENT_REGEX is ^\t+.
+
+~ start
+Phormion: NPC_WINE_1
+- LOC_WINE_CHOICE_1
+	Phormion: LOC_WINE_FROM_1
+- LOC_WINE_CHOICE_2
+	Phormion: LOC_WINE_STREET_1
+	Phormion: LOC_WINE_STREET_2
+- LOC_WINE_CHOICE_SAW [if Game.has_found("amphora_stamped")]
+	Phormion: LOC_WINE_SAW_1
+=> END
