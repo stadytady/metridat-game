@@ -32,6 +32,9 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 		"quests": Game.quests.duplicate(),
 		"lamps": lamps,
 		"weather": Game.weather_seed,
+		"obols": Game.obols,
+		"bag": Game.bag.duplicate(),
+		"deeds": Game.deeds.duplicate(),
 		"pos": player_pos,
 		"yaw": player_yaw,
 	}
@@ -77,6 +80,10 @@ static func apply(data: Dictionary) -> void:
 	for id: Variant in quests:
 		Game.quests[String(id)] = int(quests[id])
 	Game.weather_seed = int(data.get("weather", 0))
+	# a save from before the purse had one: it starts as a new walk does
+	Game.obols = int(data.get("obols", Goods.START_OBOLS))
+	Game.bag = (data.get("bag", {}) as Dictionary).duplicate()
+	Game.deeds = (data.get("deeds", {}) as Dictionary).duplicate()
 	var lit: Array = data.get("lamps", [])
 	for l: Node in Game.lamps:
 		if lamp_key((l as Node3D).global_position) in lit:

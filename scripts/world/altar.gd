@@ -91,8 +91,19 @@ func _process(_delta: float) -> void:
 	step(_hour())
 
 
+## Oil poured on the fire (Barter, deed "oil_offering"): it flares up, k from 1
+## down to 0, and is relit for it if the morning's fire is out.
+var _flaring := 0.0
+
+
+func flare(k: float) -> void:
+	_flaring = clampf(k, 0.0, 1.0)
+	_fire.scale = Vector3.ONE * (1.0 + 1.2 * _flaring)
+	_light.base_energy = 1.6 * (1.0 + 1.5 * _flaring)
+
+
 func step(hour: float) -> void:
-	var on := offering_at(hour)
+	var on := offering_at(hour) or _flaring > 0.0
 	if on != burning or _fire.visible != on:
 		burning = on
 		for p: GPUParticles3D in [_fire, _smoke]:

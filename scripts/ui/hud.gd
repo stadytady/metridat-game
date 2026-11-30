@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Crosshair, interaction prompt, discovery counter, location and discovery toasts.
+## Crosshair, interaction prompt, discovery counter, the purse, location and
+## discovery toasts.
 
 
 var _prompt: Label
@@ -15,7 +16,13 @@ var _perf: Label
 var _target: Node
 var _legend_tween: Tween
 var _lamps: Label
+## The purse: a coin and the number of obols, under the finds counter.
+var purse: PurseBadge
 var _dusk_shown := false
+var _counter_tween: Tween
+var _lamps_tween: Tween
+## How long the finds and lamps lines stay up after a find or a lamp lit.
+const COUNT_HOLD := 4.0
 var _toast_key := ""
 var _toast_prefix := ""
 var popup: AchievementPopup
@@ -36,19 +43,29 @@ func _ready() -> void:
 	_prompt.size = Vector2(1200, 40)
 	root.add_child(_prompt)
 
+	# The purse stays in the corner; the finds and lamps lines under it only come
+	# up when a find is made or a lamp lit, then go: kept up, they crowded the view.
+	purse = PurseBadge.new()
+	purse.name = "Purse"
+	purse.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	purse.position += Vector2(-460, 28)
+	purse.size = Vector2(430, 36)
+	root.add_child(purse)
+
 	_counter = UiStyle.label("", 26, UiStyle.BORDER)
 	_counter.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_counter.position += Vector2(-460, 28)
+	_counter.position += Vector2(-460, 68)
 	_counter.size = Vector2(430, 40)
+	_counter.modulate.a = 0.0
 	root.add_child(_counter)
 
 	_lamps = UiStyle.label("", 22, UiStyle.MUTED)
 	_lamps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_lamps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_lamps.position += Vector2(-460, 66)
+	_lamps.position += Vector2(-460, 108)
 	_lamps.size = Vector2(430, 36)
-	_lamps.visible = false
+	_lamps.modulate.a = 0.0
 	root.add_child(_lamps)
 
 	_toast = UiStyle.label("", 34)
@@ -92,6 +109,8 @@ func _ready() -> void:
 	Game.settings_changed.connect(_refill)
 	Game.location_entered.connect(func(title: String) -> void: show_toast(title))
 	Game.quest_changed.connect(_on_quest)
+	Game.bag_changed.connect(func(id: String, delta: int) -> void:
+		show_toast(Goods.name_key(id), "UI_BAG_GOT" if delta > 0 else "UI_BAG_GAVE"))
 	# Achievements get the Steam-style card, not the plain toast. It needs a canvas
 	# layer of its own: the info, dialogue and journal panels are canvas layers too,
 	# so a card drawn inside the HUD would sit *behind* them and never be seen while
@@ -150,13 +169,32 @@ func _on_target(target: Node) -> void:
 func _update_counter() -> void:
 	_counter.text = tr("UI_DISCOVERIES") % [Game.found_count(), Game.total()]
 	_lamps.text = tr("UI_LAMPS") % [Game.lamps_lit(), Game.lamps.size()]
-	_lamps.visible = not Game.lamps.is_empty() and (Game.lamps_lit() > 0 or Game.time_target() >= 0.45)
+
+
+## Brings a count line up for a moment and lets it go again.
+func _flash(l: Label, tw: Tween) -> Tween:
+	if tw:
+		tw.kill()
+	tw = create_tween()
+	tw.tween_property(l, "modulate:a", 1.0, 0.3)
+	tw.tween_interval(COUNT_HOLD)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0)
+	return tw
+
+
+func counter_shown() -> bool:
+	return _counter.modulate.a > 0.01 or (_counter_tween != null and _counter_tween.is_running())
+
+
+func lamps_shown() -> bool:
+	return _lamps.modulate.a > 0.01 or (_lamps_tween != null and _lamps_tween.is_running())
 
 
 func _on_discovered(_d: Discovery, is_new: bool) -> void:
 	_update_counter()
 	if not is_new:
 		return
+	_counter_tween = _flash(_counter, _counter_tween)
 	if Game.found_count() == Game.total():
 		show_toast("UI_NIGHT_HINT")
 	elif Game.time_target() >= 0.45 and not _dusk_shown:
@@ -173,6 +211,7 @@ func _on_quest(id: String, state: int) -> void:
 
 func _on_lamp_lit(lit: int, total: int) -> void:
 	_update_counter()
+	_lamps_tween = _flash(_lamps, _lamps_tween)
 	if lit == total:
 		show_toast("UI_ALL_LIT")
 

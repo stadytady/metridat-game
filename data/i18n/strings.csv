@@ -496,3 +496,45 @@ LOC_WINE_STREET_2,The cobbler opposite hears every quarrel before I do. The fig 
 LOC_WINE_CHOICE_SAW,I saw a stamped jar in a courtyard up the street.,Я видел в одном дворе выше по улице кувшин с клеймом.
 LOC_WINE_SAW_1,The stamp says who to blame if the wine's gone off. Wise people read the stamp before they pay.,"Клеймо говорит, кого ругать, если вино скисло. Умные читают клеймо прежде, чем платить."
 LOC_WINE_FROM_2,Ask for the island wine and pay for it; ask for 'good' and you get whatever I opened this morning.,"Проси островное — и плати за островное. Попросишь «хорошего» — получишь то, что я открыл утром."
+UI_BAG_GOT,In your bag: %s,В суме: %s
+UI_BAG_GAVE,Given: %s,Отдано: %s
+UI_GOALS_TAB_BAG,Bag,Сума
+UI_BAG_EMPTY,Nothing in the bag yet.,В суме пока ничего.
+UI_BAG_DEEDS,Done in the town,Сделано в городе
+GOODS_LAMP,clay lamp,глиняный светильник
+GOODS_CUP,drinking cup,чаша
+GOODS_FISH,fresh fish,свежая рыба
+GOODS_BREAD,flatbread,лепёшка
+GOODS_OIL,flask of oil,фляжка масла
+GOODS_WINE,cup of wine,чаша вина
+GOODS_AMBER,amber bead,янтарная бусина
+GOODS_WOOL,skein of wool,моток шерсти
+DEED_FISH_SUPPER,Myrto cooked your fish for the household,Мирто приготовила твою рыбу для домашних
+DEED_HECATE_LAMP,A lamp of yours on Hecate's ledge,Твой светильник на уступе у Гекаты
+DEED_OIL_OFFERING,Oil poured on Apollo's fire,Масло возлито на огонь Аполлона
+DEED_DAMON_CUP,Damon drank to you,Дамон выпил за тебя
+UI_SET_LAMP,[{use}] Set your lamp on the ledge,[{use}] Поставить светильник на уступ
+LOC_POTTER_BUY_LAMP,I'll take a lamp. (3 obols),Возьму светильник. (3 обола)
+LOC_POTTER_LAMP_1,"Good choice: the nozzle's pinched right, it won't smoke. Fill it to the shoulder, no further.","Хороший выбор: носик зажат как надо, коптить не будет. Наливай до плечика, не выше."
+LOC_POTTER_BUY_CUP,And a cup. (2 obols),И чашу. (2 обола)
+LOC_POTTER_CUP_1,"Black and thin — drink from it carefully, it's sharper than you'd think. Phormion fills them for a copper.","Чёрная и тонкая — пей осторожно, край острее, чем кажется. Формион наливает в такие за медяк."
+LOC_FISHER_BUY_FISH,I'd buy a fish. (2 obols),Куплю рыбу. (2 обола)
+LOC_FISHER_FISH_1,"This morning's. Take it to someone with a fire — raw, it's only good to the cormorants.","Утренняя. Отнеси тому, у кого есть огонь, — сырая она хороша только бакланам."
+LOC_BAKER_BUY_BREAD,"A flatbread, please. (1 obol)","Одну лепёшку, пожалуйста. (1 обол)"
+LOC_BAKER_BREAD_1,Still warm. Eat it before the gulls see it.,"Ещё тёплая. Съешь, пока чайки не заметили."
+LOC_BAKER_SWAP_WOOL,I found a skein of wool — would you take it for bread?,Я нашёл моток шерсти — возьмёшь за лепёшку?
+LOC_BAKER_WOOL_1,"Good fleece, a bit of thorn in it. For the loom — yes. Here, the best one from the stack.","Хорошая шерсть, с колючкой правда. Для станка сгодится. Держи, лучшую из стопки."
+LOC_BAKER_GIVE_FISH,Glaukos sold me a fish. Would you cook it?,Главк продал мне рыбу. Приготовишь?
+LOC_BAKER_FISH_1,"On the hearth tonight, with salt and a leaf of bay. The children will think it's a feast day.","Вечером на очаге, с солью и лавровым листом. Дети решат, что сегодня праздник."
+LOC_BAKER_FISH_2,Come by after dark if you like — there'll be a plate by the fire.,"Загляни затемно, если хочешь, — у огня будет тарелка."
+LOC_WINE_BUY_OIL,A flask of oil. (3 obols),Фляжку масла. (3 обола)
+LOC_WINE_OIL_1,"From over the sea, pressed green. For the lamp, the bread or the god — it won't mind which.","Из-за моря, первого отжима. Для светильника, для хлеба или для бога — ему всё равно."
+LOC_WINE_BUY_WINE,Fill my cup. (1 obol),Наполни мою чашу. (1 обол)
+LOC_WINE_WINE_1,"Two of water to one of wine, like decent people. Don't spill it on the stairs.","Две части воды на одну вина, как у порядочных людей. Не расплескай на лестнице."
+LOC_WINE_SWAP_AMBER,Would you take an amber bead for oil?,Возьмёшь янтарную бусину за масло?
+LOC_WINE_AMBER_1,"Amber from the north, washed up here? Lucky. For that you get a flask, and I get the better of the bargain — don't tell anyone.","Янтарь с севера, да ещё выброшен морем? Повезло. За него — фляжка, а выгоды мне больше, только никому не говори."
+LOC_PRIEST_GIVE_OIL,I brought oil for the god.,Я принёс масла богу.
+LOC_PRIEST_OIL_1,Then pour with me. Slowly — the god sees the hand as well as the gift.,"Тогда возливай вместе со мной. Медленно — бог видит руку, а не только дар."
+LOC_SAILOR_GIVE_WINE,Here — the cup the other skipper owes you.,"Держи — та чаша, что тебе задолжал другой кормчий."
+LOC_SAILOR_WINE_1,"Ha! Paid by a stranger, and before he paid me himself. To your road, friend — may it run downhill.","Ха! Расплатился чужак, да ещё раньше него самого. За твою дорогу, друг, — пусть идёт под гору."
+LOC_Q_SEAL_PAY,And for your trouble — two obols. A measurer pays his debts in full measure.,А за труды — два обола. Мерщик платит долги полной мерой.

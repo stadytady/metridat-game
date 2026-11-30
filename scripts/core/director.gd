@@ -293,6 +293,20 @@ func _ui_shots(player: CharacterBody3D) -> void:
 	await _frames(6)
 	_save("ui_journal")
 	jrn.close()
+	# the way-book's bag page, with a few things in it and a deed done
+	var goals: GoalsPanel = _main().get_node("GoalsPanel")
+	var was := [Game.obols, Game.bag.duplicate(), Game.deeds.duplicate()]
+	Game.obols = 3
+	Game.bag = {"cup": 1, "bread": 2, "amber": 1}
+	Game.deeds = {"fish_supper": true}
+	goals.open()
+	goals._set_page(2)
+	await _frames(6)
+	_save("ui_bag")
+	goals.close()
+	Game.obols = was[0]
+	Game.bag = was[1]
+	Game.deeds = was[2]
 	var pause: Node = _main().get_node("PauseMenu")
 	pause.open()
 	await _frames(6)
