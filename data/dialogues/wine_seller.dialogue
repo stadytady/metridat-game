@@ -9,6 +9,7 @@
 Phormion: NPC_WINE_1
 - LOC_WINE_CHOICE_1
 	Phormion: LOC_WINE_FROM_1
+	Phormion: LOC_WINE_FROM_2
 - LOC_WINE_CHOICE_2
 	Phormion: LOC_WINE_STREET_1
 	Phormion: LOC_WINE_STREET_2
