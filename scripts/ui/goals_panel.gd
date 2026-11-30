@@ -1,7 +1,7 @@
 class_name GoalsPanel
 extends CanvasLayer
 ## Tab opens the way-book: what is left to do in the city (quests), what has
-## already been earned (achievements), and the bag: the purse, the things in it
+## already been earned (achievements), and the bag: the things in it
 ## and the deeds done with them (Goods). Three pages, one card, keys in the footer.
 
 const CARD := Vector2(1180, 720)
@@ -244,10 +244,9 @@ func _achievement_row(id: String) -> Control:
 	return row
 
 
-## The bag: the purse, what is in it, and what has been done with it.
+## The bag: what is in it (the purse is on the HUD, PurseBadge), and what has been done with it.
 func _bag() -> void:
 	_body.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_body.add_child(UiStyle.label(tr("UI_BAG_OBOLS") % Game.obols, 24, UiStyle.BORDER))
 	var lines := bag_lines(Game.bag)
 	if lines.is_empty():
 		_body.add_child(UiStyle.label(tr("UI_BAG_EMPTY"), 20, UiStyle.MUTED))

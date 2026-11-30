@@ -499,7 +499,6 @@ LOC_WINE_FROM_2,Ask for the island wine and pay for it; ask for 'good' and you g
 UI_BAG_GOT,In your bag: %s,В суме: %s
 UI_BAG_GAVE,Given: %s,Отдано: %s
 UI_GOALS_TAB_BAG,Bag,Сума
-UI_BAG_OBOLS,Obols in your purse: %d,Оболов в кошельке: %d
 UI_BAG_EMPTY,Nothing in the bag yet.,В суме пока ничего.
 UI_BAG_DEEDS,Done in the town,Сделано в городе
 GOODS_LAMP,clay lamp,глиняный светильник
