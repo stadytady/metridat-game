@@ -1,9 +1,11 @@
 class_name GoalsPanel
 extends CanvasLayer
-## Tab opens the way-book: what is left to do in the city (quests) and what has
-## already been earned (achievements). Two pages, one card, keys in the footer.
+## Tab opens the way-book: what is left to do in the city (quests), what has
+## already been earned (achievements), and the bag: the purse, the things in it
+## and the deeds done with them (Goods). Three pages, one card, keys in the footer.
 
 const CARD := Vector2(1180, 720)
+const PAGES := 3
 
 var _card: PanelContainer
 var _title: Label
@@ -35,7 +37,7 @@ func _ready() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	col.add_child(tabs)
-	for i in 2:
+	for i in PAGES:
 		var b := UiStyle.button("")
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
@@ -90,23 +92,24 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event.is_action_pressed(&"move_left"):
-		_set_page(0)
+		_set_page(_page - 1)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"move_right"):
-		_set_page(1)
+		_set_page(_page + 1)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"back"):
 		close()
 
 
 func _set_page(i: int) -> void:
-	_page = clampi(i, 0, 1)
+	_page = clampi(i, 0, PAGES - 1)
 	_refresh()
 
 
 func _refresh() -> void:
 	_tab_buttons[0].text = tr("UI_GOALS_TAB_QUESTS")
 	_tab_buttons[1].text = tr("UI_GOALS_TAB_ACH")
+	_tab_buttons[2].text = tr("UI_GOALS_TAB_BAG")
 	for i in _tab_buttons.size():
 		# The open page is lit like a pressed key; the other stays plain.
 		_tab_buttons[i].set_pressed_no_signal(i == _page)
@@ -119,8 +122,10 @@ func _refresh() -> void:
 	_title.text = tr("UI_GOALS_TITLE")
 	if _page == 0:
 		_quests()
-	else:
+	elif _page == 1:
 		_achievements()
+	else:
+		_bag()
 
 
 ## What the slice asks of the player, with a bar for each.
@@ -237,6 +242,41 @@ func _achievement_row(id: String) -> Control:
 	row.add_child(UiStyle.label("✓" if got else "—", 24,
 			UiStyle.BORDER if got else Color(0.45, 0.42, 0.38, 0.8)))
 	return row
+
+
+## The bag: the purse, what is in it, and what has been done with it.
+func _bag() -> void:
+	_body.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_body.add_child(UiStyle.label(tr("UI_BAG_OBOLS") % Game.obols, 24, UiStyle.BORDER))
+	var lines := bag_lines(Game.bag)
+	if lines.is_empty():
+		_body.add_child(UiStyle.label(tr("UI_BAG_EMPTY"), 20, UiStyle.MUTED))
+	for l: Array in lines:
+		_body.add_child(UiStyle.label("%s × %d" % [tr(l[0]), l[1]], 22, UiStyle.TEXT))
+	var done := deed_keys(Game.deeds)
+	if not done.is_empty():
+		_body.add_child(_rule())
+		_body.add_child(UiStyle.label(tr("UI_BAG_DEEDS"), 20, UiStyle.MUTED))
+		for k: String in done:
+			_body.add_child(UiStyle.label("✓ " + tr(k), 20, UiStyle.BORDER))
+
+
+## The bag as [name key, count] rows, in the catalogue's order.
+static func bag_lines(bag: Dictionary) -> Array:
+	var out := []
+	for id: String in Goods.LIST:
+		if int(bag.get(id, 0)) > 0:
+			out.append([Goods.name_key(id), int(bag[id])])
+	return out
+
+
+## The deeds done, as their keys (DEED_<ID>), in the catalogue's order.
+static func deed_keys(deeds: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Goods.DEEDS:
+		if deeds.get(id, false):
+			out.append("DEED_" + id.to_upper())
+	return out
 
 
 func _notification(what: int) -> void:

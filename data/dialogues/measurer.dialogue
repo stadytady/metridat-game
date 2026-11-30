@@ -8,7 +8,9 @@
 ~ start
 if Game.quest_ready("seal")
 	Nikon: LOC_Q_SEAL_DONE
+	Nikon: LOC_Q_SEAL_PAY
 	do Game.complete_quest("seal")
+	do Game.pay(2)
 	=> END
 Nikon: NPC_MEASURER_1
 - LOC_MEASURER_CHOICE_1

@@ -74,6 +74,15 @@ var talks := {}
 ## Errands (Quests): id -> Quests.NONE / TAKEN / FOUND / DONE.
 var quests := {}
 signal quest_changed(id: String, state: int)
+## The purse (obols), the bag (thing id -> count) and the deeds done (Goods):
+## all saved with the walk. bag_changed carries the thing and how many came (+)
+## or went (-); deed_done starts a scene where it happens.
+var obols := Goods.START_OBOLS
+var bag := {}
+var deeds := {}
+signal bag_changed(id: String, delta: int)
+signal purse_changed(obols: int)
+signal deed_done(id: String)
 ## The ship coming in to the pier (Arrival): 0 not yet sighted, 1 on the
 ## strait or coming alongside, 2 alongside. Arrival keeps it; dialogue reads it.
 var harbour_ship := 0
@@ -192,6 +201,68 @@ func quest_offered(id: String) -> bool:
 
 func quest_ready(id: String) -> bool:
 	return quest_state(id) == Quests.FOUND
+
+
+## Buying, swapping and giving, for the dialogues (Goods has the rules).
+func can_buy(id: String) -> bool:
+	return Goods.can_buy(id, obols, bag)
+
+
+func buy(id: String) -> void:
+	if not can_buy(id):
+		return
+	var after: Array = Goods.after_buy(id, obols, bag)
+	obols = after[0]
+	bag = after[1]
+	purse_changed.emit(obols)
+	if Goods.NEEDS.has(id):
+		bag_changed.emit(String(Goods.NEEDS[id]), -1)
+	bag_changed.emit(id, 1)
+
+
+func can_swap(swap: String) -> bool:
+	return Goods.can_swap(swap, bag)
+
+
+func swap(swap_id: String) -> void:
+	if not can_swap(swap_id):
+		return
+	bag = Goods.after_swap(swap_id, bag)
+	bag_changed.emit(String(Goods.SWAPS[swap_id][0]), -1)
+	bag_changed.emit(String(Goods.SWAPS[swap_id][1]), 1)
+
+
+func can_give(deed: String) -> bool:
+	return Goods.can_give(deed, bag, deeds)
+
+
+func give(deed: String) -> void:
+	if not can_give(deed):
+		return
+	bag = Goods.after_give(deed, bag)
+	deeds[deed] = true
+	bag_changed.emit(String(Goods.DEEDS[deed][0]), -1)
+	deed_done.emit(deed)
+
+
+func has_item(id: String) -> bool:
+	return int(bag.get(id, 0)) > 0
+
+
+func deed(id: String) -> bool:
+	return deeds.get(id, false)
+
+
+## A thing picked up in the town (Pickup).
+func pick_up(id: String) -> void:
+	bag[id] = int(bag.get(id, 0)) + 1
+	bag_changed.emit(id, 1)
+
+
+## Paid for something (Nikon, for his seal ring).
+func pay(n: int) -> void:
+	obols += n
+	purse_changed.emit(obols)
 
 
 ## The errand is done: the giver's life goes on differently (their round, a

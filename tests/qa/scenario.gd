@@ -15,6 +15,7 @@ extends RefCounted
 ##   look: Vector3 the player looks at        pad: true to hold the gamepad
 ##   lang: "en" / "ru" (not saved)            timeout: seconds (default 120)
 ##   weather: Game.weather_seed (0, the default, is a dry walk)
+##   obols: the purse (Goods.START_OBOLS)   bag: {thing: count}   deeds: {deed: true}
 
 ## The runner (tests/qa/qa_runner.gd): it owns the world, the log and the clock.
 var runner: Node

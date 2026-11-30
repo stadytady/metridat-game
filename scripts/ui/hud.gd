@@ -92,6 +92,9 @@ func _ready() -> void:
 	Game.settings_changed.connect(_refill)
 	Game.location_entered.connect(func(title: String) -> void: show_toast(title))
 	Game.quest_changed.connect(_on_quest)
+	Game.bag_changed.connect(func(id: String, delta: int) -> void:
+		show_toast(Goods.name_key(id), "UI_BAG_GOT" if delta > 0 else "UI_BAG_GAVE"))
+	Game.purse_changed.connect(func(_o: int) -> void: pass)
 	# Achievements get the Steam-style card, not the plain toast. It needs a canvas
 	# layer of its own: the info, dialogue and journal panels are canvas layers too,
 	# so a card drawn inside the HUD would sit *behind* them and never be seen while

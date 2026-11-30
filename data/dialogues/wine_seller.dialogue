@@ -13,6 +13,15 @@ Phormion: NPC_WINE_1
 - LOC_WINE_CHOICE_2
 	Phormion: LOC_WINE_STREET_1
 	Phormion: LOC_WINE_STREET_2
+- LOC_WINE_BUY_OIL [if Game.can_buy("oil")]
+	Phormion: LOC_WINE_OIL_1
+	do Game.buy("oil")
+- LOC_WINE_BUY_WINE [if Game.can_buy("wine")]
+	Phormion: LOC_WINE_WINE_1
+	do Game.buy("wine")
+- LOC_WINE_SWAP_AMBER [if Game.can_swap("amber_oil")]
+	Phormion: LOC_WINE_AMBER_1
+	do Game.swap("amber_oil")
 - LOC_WINE_CHOICE_SAW [if Game.has_found("amphora_stamped")]
 	Phormion: LOC_WINE_SAW_1
 => END

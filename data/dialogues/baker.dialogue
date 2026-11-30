@@ -25,6 +25,16 @@ Myrto: NPC_BAKER_1
 	Myrto: LOC_Q_LOOM_1
 	Myrto: LOC_Q_LOOM_2
 	do Game.take_quest("loom_weight")
+- LOC_BAKER_BUY_BREAD [if Game.can_buy("bread")]
+	Myrto: LOC_BAKER_BREAD_1
+	do Game.buy("bread")
+- LOC_BAKER_SWAP_WOOL [if Game.can_swap("wool_bread")]
+	Myrto: LOC_BAKER_WOOL_1
+	do Game.swap("wool_bread")
+- LOC_BAKER_GIVE_FISH [if Game.can_give("fish_supper")]
+	Myrto: LOC_BAKER_FISH_1
+	Myrto: LOC_BAKER_FISH_2
+	do Game.give("fish_supper")
 - LOC_BAKER_CHOICE_LOOM [if Game.quest_done("loom_weight")]
 	Myrto: LOC_BAKER_LOOM_1
 	Myrto: LOC_BAKER_LOOM_2

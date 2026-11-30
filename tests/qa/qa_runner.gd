@@ -87,7 +87,8 @@ func apply_fixture(fx: Dictionary) -> void:
 			lamps.append(SaveGame.lamp_key((Game.lamps[i] as Node3D).global_position))
 	SaveGame.apply({"version": SaveGame.VERSION, "found": found, "talked": fx.get("talked", {}),
 			"talks": fx.get("talks", {}), "quests": fx.get("quests", {}), "lamps": lamps,
-			"weather": int(fx.get("weather", 0))})
+			"weather": int(fx.get("weather", 0)), "obols": int(fx.get("obols", Goods.START_OBOLS)),
+			"bag": fx.get("bag", {}), "deeds": fx.get("deeds", {})})
 	var p: CharacterBody3D = get_parent().player()
 	if fx.has("at"):
 		var at: Vector2 = fx.at
