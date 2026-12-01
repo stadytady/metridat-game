@@ -538,3 +538,20 @@ LOC_PRIEST_OIL_1,Then pour with me. Slowly — the god sees the hand as well as 
 LOC_SAILOR_GIVE_WINE,Here — the cup the other skipper owes you.,"Держи — та чаша, что тебе задолжал другой кормчий."
 LOC_SAILOR_WINE_1,"Ha! Paid by a stranger, and before he paid me himself. To your road, friend — may it run downhill.","Ха! Расплатился чужак, да ещё раньше него самого. За твою дорогу, друг, — пусть идёт под гору."
 LOC_Q_SEAL_PAY,And for your trouble — two obols. A measurer pays his debts in full measure.,А за труды — два обола. Мерщик платит долги полной мерой.
+NPC_SAGE_NAME,Arkesios the hermit,Аркесий-отшельник
+NPC_SAGE_1,"Mind your head. Few come down here, and fewer find the way.","Береги голову. Сюда спускаются немногие, а находят дорогу ещё меньше."
+LOC_SAGE_CHOICE_1,Why do you live under the earth?,Почему ты живёшь под землёй?
+LOC_SAGE_WHY_1,"Up there the town talks all day: prices, ships, who owes whom. Down here only the stone drips.","Наверху город говорит весь день: о ценах, о кораблях, о том, кто кому должен. А здесь только камень капает."
+LOC_SAGE_WHY_2,The quarrymen hollowed this out long before me. The stone went into the walls; the quiet they left behind. I took the quiet.,"Каменотёсы выбрали эту пустоту задолго до меня. Камень ушёл на стены, а тишину оставили. Тишину взял я."
+LOC_SAGE_CHOICE_2,What do you teach?,Чему ты учишь?
+LOC_SAGE_TEACH_1,"Nothing that sells. Look at what you hold until you see it, and not what it is worth.","Ничему, что продаётся. Смотри на то, что держишь, пока не увидишь его самого, а не его цену."
+LOC_SAGE_TEACH_2,You walk the town picking up old things. Each of them was someone's day. That is the whole lesson.,Ты ходишь по городу и подбираешь старые вещи. Каждая была чьим-то днём. Вот и весь урок.
+LOC_SAGE_CHOICE_3,Is it not dark down here?,Тебе здесь не темно?
+LOC_SAGE_DARK_1,"The lamp is small and oil is dear. I read until it gutters, then I think in the dark: thinking takes less oil.","Светильник мал, а масло дорого. Читаю, пока он не начнёт гаснуть, а потом думаю в темноте: на мысли масла уходит меньше."
+LOC_SAGE_GIVE_OIL,I brought oil for your lamp.,Я принёс масла для твоего светильника.
+LOC_SAGE_OIL_1,Oil! Now even the walls come out of the dark. Sit a while: there is light enough for two.,Масло! Теперь и стены вышли из темноты. Посиди немного: света хватит на двоих.
+LOC_SAGE_CHOICE_LAMP,Your lamp burns well now.,Твой светильник теперь горит ярко.
+LOC_SAGE_LAMP_1,It does. Tonight I read three sherds that had waited a month for light.,"Горит. Сегодня я прочёл три черепка, которые месяц ждали света."
+LOC_SAGE_CHOICE_SAW,I saw the blocks they cut for the king's tomb.,"Я видел блоки, которые тешут для царской гробницы."
+LOC_SAGE_SAW_1,"They take the stone from over my head and lay it over a dead king. So the hill walks out onto the steppe, one block at a time.","Камень берут у меня над головой и кладут над мёртвым царём. Так холм и уходит в степь, по одному камню."
+DEED_SAGE_OIL,Oil for the hermit's lamp,Масло для светильника отшельника

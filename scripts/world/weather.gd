@@ -449,19 +449,47 @@ func step(r: float, storm := 0.0) -> void:
 	_pm.initial_velocity_min = v.length()
 	_pm.initial_velocity_max = v.length() * 1.15
 	var cam := get_viewport().get_camera_3d()
+	var hush := 0.0
 	if cam != null:
 		var c := cam.global_position
 		# born upwind, so that where they land is round the camera
 		var d := drift(_t, storm)
 		_rain.global_position = Vector3(c.x, c.y + BOX.y * 0.35, c.z) - d * _rain.lifetime * 0.5
-	_sound.volume_db = linear_to_db(maxf(r, 0.001)) - 4.0 + 4.0 * storm
+		# under rock (the sage's cave, the kurgan's passage) no drop falls, and
+		# the rain outside is a murmur
+		var under := under_rock(c)
+		_rain.visible = not under
+		hush = UNDER_ROCK_DB if under else 0.0
+	_sound.volume_db = linear_to_db(maxf(r, 0.001)) - 4.0 + 4.0 * storm + hush
 	# the wind is only heard in a storm, and it surges with the gusts
-	_wind.volume_db = linear_to_db(maxf(storm * lerpf(0.55, 1.0, gust(_t)), 0.001)) - 2.0
+	_wind.volume_db = linear_to_db(maxf(storm * lerpf(0.55, 1.0, gust(_t)), 0.001)) - 2.0 + hush
+
+
+## How much quieter the rain is heard from under rock (dB).
+const UNDER_ROCK_DB := -18.0
+
+
+## Whether p is under rock, where the rain does not fall: in the sage's cave or
+## in the Royal Kurgan's passage and chamber.
+static func under_rock(p: Vector3) -> bool:
+	if SageCave.under(p):
+		return true
+	if not RoyalKurgan.inside(p.x, p.z):
+		return false
+	# not on the mound over them
+	var dx := absf(p.x - Topo.KURGAN_CENTER.x)
+	var roof := RoyalKurgan.chamber_height() if dx < RoyalKurgan.CHAMBER_HALF else RoyalKurgan.dromos_height()
+	return p.y < Topo.KURGAN_H + roof
 
 
 ## Whether it is raining now (for tests and scenarios).
 func raining() -> bool:
 	return _rain.emitting
+
+
+## Whether drops fall round the camera now: not when it is under rock.
+func falling() -> bool:
+	return _rain.emitting and _rain.visible
 
 
 ## How far the new drops slant from the vertical now (deg), for scenarios.

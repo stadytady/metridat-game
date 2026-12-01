@@ -93,7 +93,8 @@ func _field() -> void:
 		var z := -FIELD_Z
 		while z < FIELD_Z:
 			# not over the Royal Kurgan's floors: the straw would lie in its passage
-			if RoyalKurgan.over_stone(Rect2(x - FIELD_CELL, z, FIELD_CELL, FIELD_CELL)):
+			var cell := Rect2(x - FIELD_CELL, z, FIELD_CELL, FIELD_CELL)
+			if RoyalKurgan.over_stone(cell) or cell.intersects(SageCave.RECT):
 				z += FIELD_CELL
 				continue
 			var a := Vector3(x, Topo.terrain(x, z) + 0.18, z)
@@ -214,7 +215,7 @@ func _near() -> void:
 ## Whether (x, z) is open steppe: not on the hill's terrace or the park, not on
 ## a mound, the Royal Kurgan or its quarry, and above the shore.
 static func _open(x: float, z: float) -> bool:
-	if Topo.terrain(x, z) < 6.0 or RoyalKurgan.covers(x, z):
+	if Topo.terrain(x, z) < 6.0 or RoyalKurgan.covers(x, z) or SageCave.covers(x, z):
 		return false
 	if x > -102.0 and absf(z) < 42.0:
 		return false
@@ -239,7 +240,7 @@ func _grass() -> void:
 		var p := Vector3(x, y, z)
 		# none through the Royal Kurgan's stone or its earth: built into a scratch
 		# kit, so the rng runs on and every other tuft stays where it was
-		var k := MeshKit.new() if RoyalKurgan.covers(x, z) else kit
+		var k := MeshKit.new() if RoyalKurgan.covers(x, z) or SageCave.covers(x, z) else kit
 		var s := rng.randf_range(0.22, 0.5)
 		var w := s * 0.5
 		var lean := rng.randf_range(0.1, 0.35) * s

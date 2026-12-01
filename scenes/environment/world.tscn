@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3]
+[gd_scene load_steps=40 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/world/atmosphere.gd" id="2_atm"]
@@ -38,6 +38,7 @@
 [ext_resource type="Script" path="res://scripts/world/weather_town.gd" id="36_wtown"]
 [ext_resource type="Script" path="res://scripts/world/street_life.gd" id="37_slife"]
 [ext_resource type="Script" path="res://scripts/world/barter.gd" id="38_barter"]
+[ext_resource type="Script" path="res://scripts/world/sage_cave.gd" id="39_sage"]
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
@@ -143,6 +144,9 @@ script = ExtResource("33_weather")
 
 [node name="RoyalKurgan" type="Node3D" parent="."]
 script = ExtResource("34_kurgan")
+
+[node name="SageCave" type="Node3D" parent="."]
+script = ExtResource("39_sage")
 
 [node name="Lamps" type="Node3D" parent="."]
 script = ExtResource("14_lamps")

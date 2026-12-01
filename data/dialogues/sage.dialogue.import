@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://b30k3h54accpp"
+path="res://.godot/imported/sage.dialogue-1a8b19ebc1e1d28344b0c6b6936547a4.tres"
+
+[deps]
+
+source_file="res://data/dialogues/sage.dialogue"
+dest_files=["res://.godot/imported/sage.dialogue-1a8b19ebc1e1d28344b0c6b6936547a4.tres"]
+
+[params]
+
+defaults=true

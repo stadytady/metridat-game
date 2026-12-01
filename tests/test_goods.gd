@@ -67,7 +67,7 @@ func test_every_trade_is_in_the_right_talk() -> void:
 			continue  # set on the ledge, not given in a talk (LedgeSpot)
 		var text := _dialogue(who)
 		check(text.contains('Game.can_give("%s")' % d) and text.contains('Game.give("%s")' % d), "deed %s is missing from %s" % [d, who])
-	for npc: String in ["potter", "fisher", "baker", "wine_seller", "priest", "sailor"]:
+	for npc: String in ["potter", "fisher", "baker", "wine_seller", "priest", "sailor", "sage"]:
 		var lines := _dialogue(npc).split("\n")
 		var choices: Array[String] = []
 		for l: String in lines:

@@ -41,11 +41,13 @@ const NEEDS := {"wine": "cup"}
 ## sanctuary: it stands on the votive ledge and burns at dusk. Oil to the priest:
 ## he pours it on the altar fire.
 ## Wine to Damon: the cup the other skipper owed him; he drinks to the player.
+## Oil to the hermit in the cave: his lamp burns full (SageCave).
 const DEEDS := {
 	"fish_supper": ["fish", "baker"],
 	"hecate_lamp": ["lamp", "sanctuary"],
 	"oil_offering": ["oil", "priest"],
 	"damon_cup": ["wine", "sailor"],
+	"sage_oil": ["oil", "sage"],
 }
 
 
