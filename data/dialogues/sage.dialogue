@@ -1,0 +1,25 @@
+# Arkesios, the hermit in the cave by the old quarry (SageCave). Three questions:
+# why under the earth, what he teaches, whether it is dark; oil for his lamp
+# (a deed: the lamp burns full); a word on the tomb's blocks once the player has
+# seen one. All fiction: nobody is known to have lived in the quarries.
+# Text is a key: the panel translates it, so EN/RU stay in strings.csv.
+# Indent with tabs: DM's INDENT_REGEX is ^\t+.
+
+~ start
+Arkesios: NPC_SAGE_1
+- LOC_SAGE_CHOICE_1
+	Arkesios: LOC_SAGE_WHY_1
+	Arkesios: LOC_SAGE_WHY_2
+- LOC_SAGE_CHOICE_2
+	Arkesios: LOC_SAGE_TEACH_1
+	Arkesios: LOC_SAGE_TEACH_2
+- LOC_SAGE_CHOICE_3
+	Arkesios: LOC_SAGE_DARK_1
+- LOC_SAGE_GIVE_OIL [if Game.can_give("sage_oil")]
+	Arkesios: LOC_SAGE_OIL_1
+	do Game.give("sage_oil")
+- LOC_SAGE_CHOICE_LAMP [if Game.deed("sage_oil")]
+	Arkesios: LOC_SAGE_LAMP_1
+- LOC_SAGE_CHOICE_SAW [if Game.has_found("corbel_block")]
+	Arkesios: LOC_SAGE_SAW_1
+=> END

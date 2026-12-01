@@ -87,6 +87,10 @@ static func viewpoints() -> Dictionary:
 		"kurgan_dromos": [Vector3(Topo.KURGAN_CENTER.x + 9.5, Topo.KURGAN_H + 1.6, Topo.KURGAN_CENTER.y + 0.3), Vector3(Topo.KURGAN_CENTER.x, Topo.KURGAN_H + 1.3, Topo.KURGAN_CENTER.y)],
 		"kurgan_dome": [Vector3(Topo.KURGAN_CENTER.x + 1.0, Topo.KURGAN_H + 1.5, Topo.KURGAN_CENTER.y + 1.4), Vector3(Topo.KURGAN_CENTER.x, Topo.KURGAN_H + 8.0, Topo.KURGAN_CENTER.y)],
 		"quarry": [Vector3(-128.0, Topo.terrain(-128.0, 62.5) + 1.7, 62.5), Vector3(-121.0, Topo.terrain(-121.0, 60.0) + 1.0, 60.0)],
+		# the sage's cave by the quarry: the way in, down the steps, the old man by his lamp
+		"sage_mouth": [Vector3(-125.0, Topo.terrain(-125.0, 67.0) + 1.7, 67.0), SageCave.mouth() + Vector3(0, 1.1, 0)],
+		"sage_steps": [Vector3(-116.3, SageCave.mouth_floor() + 1.6, SageCave.MOUTH_Z), Vector3(-108.0, SageCave.chamber_floor() + 1.0, SageCave.MOUTH_Z)],
+		"sage": [Vector3(SageCave.LISTEN.x - 0.6, SageCave.chamber_floor() + 1.6, SageCave.LISTEN.y - 0.4), SageCave.sage_pos() + Vector3(0, 0.9, 0)],
 		"strait": [Vector3(Topo.pier_x1() - 1.0, 3.2, Topo.PIER_Z + 1.0), Vector3(102.0, 0.3, 22.0)],
 		"stoa_shade": [Vector3(18.2, Topo.AGORA_H + 1.6, 0.0), Vector3(18.2, Topo.AGORA_H + 0.6, -4.8)],
 		"saltery": [Vector3(63.0, Topo.terrain(63.0, 22.2) + 1.7, 22.2), Vector3(60.2, Topo.terrain(60.2, 24.6) - 0.2, 24.6)],

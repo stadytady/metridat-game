@@ -62,6 +62,8 @@ func _ready() -> void:
 				var mid := (a + b + c) / 3.0
 				if mid.y < -3.0:
 					continue  # under the sea, never seen
+				if SageCave.hole(mid.x, mid.z):
+					continue  # the sage's cave: its rock shelf fills the hole
 				var n := (b - a).cross(c - a).normalized()
 				kit.color = Color.WHITE * (0.88 + 0.12 * shade.get_noise_2d(mid.x, mid.z))
 				kit.color.a = 1.0
