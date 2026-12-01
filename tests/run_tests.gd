@@ -16,6 +16,8 @@ func _init() -> void:
 func _run() -> void:
 	var log: Object = QaLog.install()
 	var json := QaLog.arg("json")
+	# --only=flora runs test_flora.gd alone (a quick loop on one file)
+	var only := QaLog.arg("only")
 	var files := Array(DirAccess.get_files_at("res://tests"))
 	files.sort()
 	var total := 0
@@ -24,6 +26,8 @@ func _run() -> void:
 	var started := Time.get_ticks_msec()
 	for f: String in files:
 		if not (f.begins_with("test_") and f.ends_with(".gd")) or f == "test_case.gd":
+			continue
+		if only != "" and not f.contains(only):
 			continue
 		log.context = f
 		var script: GDScript = load("res://tests/" + f)
