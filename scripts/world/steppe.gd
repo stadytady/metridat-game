@@ -63,6 +63,10 @@ const GRASS_Z := 92.0
 const GRASS_COUNT := 1400
 
 
+## A grass blade's uvs: the root along the bottom (y 1), the tip at the top (y 0).
+static var BLADE_UV := PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+
+
 ## Where the mounds stand, as points (used by the tests).
 static func kurgan_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
@@ -101,7 +105,8 @@ func _field() -> void:
 			var b := Vector3(x - FIELD_CELL, Topo.terrain(x - FIELD_CELL, z) + 0.18, z)
 			var c := Vector3(x - FIELD_CELL, Topo.terrain(x - FIELD_CELL, z + FIELD_CELL) + 0.18, z + FIELD_CELL)
 			var d := Vector3(x, Topo.terrain(x, z + FIELD_CELL) + 0.18, z + FIELD_CELL)
-			kit.quad("steppe", a, b, c, d, PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]))
+			# the straw sheet: it lightens as a gust runs over it (psx_sway, no roots)
+			kit.quad("steppe_field", a, b, c, d, PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]))
 			z += FIELD_CELL
 		x -= FIELD_CELL
 	add_child(kit.build("Field"))
@@ -173,7 +178,7 @@ static func mound_profile(r: float, h: float) -> PackedVector2Array:
 
 
 static func _tuft(kit: MeshKit, p: Vector3, s: float, yaw: float, shade: float) -> void:
-	Props.tuft(kit, p, s, yaw, shade)
+	Props.tuft(kit, p, s, yaw, shade, "steppe_sway")
 
 
 ## The steppe near the hill, where the eye is: thick grass in two shades of
@@ -247,11 +252,12 @@ func _grass() -> void:
 		var a := rng.randf() * PI
 		var d := Vector3(cos(a), 0, sin(a)) * w
 		var up := Vector3(rng.randf_range(-0.2, 0.2) * s, s, rng.randf_range(-0.2, 0.2) * s)
-		k.quad("steppe", p - d, p + d, p + d + up + Vector3(lean * d.x, 0, lean * d.z), p - d + up - Vector3(lean * d.x, 0, lean * d.z))
+		# root at uv.y 1, tip at 0: psx_sway leans the tips in the wind
+		k.quad("steppe_sway", p - d, p + d, p + d + up + Vector3(lean * d.x, 0, lean * d.z), p - d + up - Vector3(lean * d.x, 0, lean * d.z), BLADE_UV)
 		if i % 3 == 0:
 			var a2 := a + PI * 0.5
 			var d2 := Vector3(cos(a2), 0, sin(a2)) * w
-			k.quad("steppe", p - d2, p + d2, p + d2 + up, p - d2 + up)
+			k.quad("steppe_sway", p - d2, p + d2, p + d2 + up, p - d2 + up, BLADE_UV)
 	add_child(kit.build("Grass"))
 
 

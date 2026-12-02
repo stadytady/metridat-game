@@ -312,6 +312,13 @@ static func _grey(c: Color) -> Color:
 
 
 ## Gusts: how hard the wind leans the rain now, from 0 to 1, in slow surges.
+## How hard the wind moves the steppe grass (the global psx_wind): 1 on a
+## fair day, more in a shower, most in a storm, and it rises and falls with
+## the gusts. Kept under 3, or the tips lean through the ground.
+static func grass_wind(w: Vector2, g: float) -> float:
+	return clampf((1.0 + 0.5 * w.x + 1.3 * w.y) * lerpf(0.8, 1.15, g), 0.5, 3.0)
+
+
 static func gust(t: float) -> float:
 	return clampf(0.5 + 0.35 * sin(t * 0.7) + 0.25 * sin(t * 1.9 + 1.3), 0.0, 1.0)
 
@@ -412,6 +419,9 @@ func _process(delta: float) -> void:
 	clock = fmod(clock + delta, 3600.0)
 	var w := now(_hour())
 	step(w.x, w.y)
+	# the grass (psx_sway) leans and ripples with the same wind as the rain
+	wind_now = grass_wind(w, gust(_t))
+	RenderingServer.global_shader_parameter_set(&"psx_wind", wind_now)
 	# the swell builds and lays over minutes, not at once (the menu snaps the sky)
 	Sea.swell = move_toward(Sea.swell, lerpf(1.0, STORM_SWELL, w.y), delta * 0.05)
 	if w.y >= BOLT_FROM and clock > t0:
@@ -463,6 +473,10 @@ func step(r: float, storm := 0.0) -> void:
 	_sound.volume_db = linear_to_db(maxf(r, 0.001)) - 4.0 + 4.0 * storm + hush
 	# the wind is only heard in a storm, and it surges with the gusts
 	_wind.volume_db = linear_to_db(maxf(storm * lerpf(0.55, 1.0, gust(_t)), 0.001)) - 2.0 + hush
+
+
+## The grass wind as last set (the global psx_wind; headless reads it here).
+var wind_now := 1.0
 
 
 ## How much quieter the rain is heard from under rock (dB).

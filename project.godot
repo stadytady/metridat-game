@@ -86,3 +86,7 @@ psx_fog_color={
 "type": "color",
 "value": Color(0.851, 0.655, 0.455, 1)
 }
+psx_wind={
+"type": "float",
+"value": 1.0
+}
