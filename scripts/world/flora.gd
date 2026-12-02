@@ -64,7 +64,16 @@ const PATCH_N := Vector2i(2, 4)
 
 ## Where each kind grows: kind -> Array of Vector4(x, y, z, size). Pure and
 ## deterministic: the tests read exactly what the node builds.
+## spots() worked out once: it is pure and the same every time, and the park's
+## checks are dear (every olive, walk and figure for each candidate), so a world
+## load paid ~25 s for it, every scenario and the walkthrough again.
+static var _spots: Dictionary = {}
+
+
 static func spots() -> Dictionary:
+	if not _spots.is_empty():
+		return _spots
+	var park := park_context()
 	var out := {}
 	for k: Array in STEPPE_KINDS:
 		var rng := RandomNumberGenerator.new()
@@ -85,19 +94,16 @@ static func spots() -> Dictionary:
 			var x := rng.randf_range(PARK_X.x, PARK_X.y)
 			var z := rng.randf_range(PARK_Z.x, PARK_Z.y) * (1.0 if i % 2 == 0 else -1.0)
 			var s := rng.randf_range(0.7, 1.1)
-			if park_ok(Vector2(x, z)):
+			if park_ok(Vector2(x, z), park):
 				list.append(Vector4(x, Topo.terrain(x, z), z, s))
 		out["park_" + String(k[0])] = list
+	_spots = out
 	return out
 
 
-## Whether a flower may grow at p in the park: off the walks, clear of the
-## figures, benches, olives and cypresses, and of the finds lying there.
-static func park_ok(p: Vector2) -> bool:
-	if Park.walk_clearance(p) < PARK_WALK_CLEAR:
-		return false
-	if Topo.in_rect(p.x, p.y, Topo.HILL_CENTER, Topo.HILL_HALF, 1.0):
-		return false
+## What a park flower keeps clear of, gathered once: {"things": figures,
+## benches and finds, "trees": olives and cypresses}.
+static func park_context() -> Dictionary:
 	var things: Array[Vector2] = []
 	for f: Vector3 in Park.figure_spots():
 		things.append(Vector2(f.x, f.z))
@@ -106,13 +112,24 @@ static func park_ok(p: Vector2) -> bool:
 		things.append(Vector2(b[0], -float(b[1])))
 	things.append(Park.HEAD_FIND)
 	things.append(Park.VOTIVE_FIND)
-	for q: Vector2 in things:
+	var trees: Array[Vector2] = Park.tree_spots() + Park.cypress_spots()
+	return {"things": things, "trees": trees}
+
+
+## Whether a flower may grow at p in the park: off the walks, clear of the
+## figures, benches, olives and cypresses, and of the finds lying there.
+## Pass park_context() when testing many spots.
+static func park_ok(p: Vector2, ctx: Dictionary = {}) -> bool:
+	if Topo.in_rect(p.x, p.y, Topo.HILL_CENTER, Topo.HILL_HALF, 1.0):
+		return false
+	var c := ctx if not ctx.is_empty() else park_context()
+	for q: Vector2 in c.things:
 		if p.distance_to(q) < PARK_THING_CLEAR:
 			return false
-	for t: Vector2 in Park.tree_spots() + Park.cypress_spots():
+	for t: Vector2 in c.trees:
 		if p.distance_to(t) < PARK_TREE_CLEAR:
 			return false
-	return true
+	return Park.walk_clearance(p) >= PARK_WALK_CLEAR
 
 
 func _ready() -> void:
