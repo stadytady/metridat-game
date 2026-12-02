@@ -142,9 +142,11 @@ func _ready() -> void:
 
 
 ## A blade both ways round (no back faces), from a to the tip, w wide at the foot.
-static func _blade(kit: MeshKit, mat: String, a: Vector3, tip: Vector3, side: Vector3) -> void:
-	kit.tri(mat, a - side, a + side, tip, Vector2(0, 1), Vector2(0.3, 1), Vector2(0.15, 0))
-	kit.tri(mat, a + side, a - side, tip, Vector2(0.3, 1), Vector2(0, 1), Vector2(0.15, 0))
+## `foot`/`tip` are the uv.y at either end: on a swaying material (psx_sway) they
+## are how high up the plant each end is, 1 at the root and 0 at the top.
+static func _blade(kit: MeshKit, mat: String, a: Vector3, tip: Vector3, side: Vector3, foot := 1.0, top := 0.0) -> void:
+	kit.tri(mat, a - side, a + side, tip, Vector2(0, foot), Vector2(0.3, foot), Vector2(0.15, top))
+	kit.tri(mat, a + side, a - side, tip, Vector2(0.3, foot), Vector2(0, foot), Vector2(0.15, top))
 
 
 ## A small upright card both ways round: a flower head, a petal cluster.
@@ -166,7 +168,7 @@ static func stipa(kit: MeshKit, p: Vector3, s: float, yaw: float) -> void:
 		var a := yaw + k * PI / 3.0
 		var side := Vector3(cos(a), 0, sin(a)) * 0.03 * s
 		var out := Vector3(-sin(a), 0, cos(a)) * 0.08 * s
-		_blade(kit, "steppe", p, p + Vector3(0, 0.45 * s, 0) + out, side)
+		_blade(kit, "steppe_sway", p, p + Vector3(0, 0.45 * s, 0) + out, side, 1.0, 0.4)
 	# the awns: long, thin, pale, arching over with the wind
 	kit.color = Color(0.95, 0.93, 0.85)
 	var side := Vector3(-wind.z, 0, wind.x) * 0.014 * s
@@ -175,8 +177,9 @@ static func stipa(kit: MeshKit, p: Vector3, s: float, yaw: float) -> void:
 		var foot := p + Vector3(cos(a), 0, sin(a)) * 0.05 + Vector3(0, 0.3 * s, 0)
 		var mid := foot + Vector3(0, 0.22 * s, 0) + wind * (0.08 + 0.03 * k) * s
 		var tip := mid + Vector3(0, 0.02 * s, 0) + wind * (0.2 + 0.04 * k) * s
-		_blade(kit, "steppe", foot, mid, side)
-		_blade(kit, "steppe", mid, tip, side * 0.6)
+		# the awns go on up from the leaves: the wind takes them most
+		_blade(kit, "steppe_sway", foot, mid, side, 0.45, 0.2)
+		_blade(kit, "steppe_sway", mid, tip, side * 0.6, 0.2, 0.0)
 	kit.color = Color.WHITE
 
 

@@ -475,7 +475,7 @@ func _growth() -> void:
 		var yaw := rng.randf() * PI
 		if h < 0.2:
 			continue
-		Props.tuft(kit, Vector3(x, c.y + h - 0.02, z), s, yaw, 0.75 + 0.25 * fmod(float(t) * 0.618, 1.0))
+		Props.tuft(kit, Vector3(x, c.y + h - 0.02, z), s, yaw, 0.75 + 0.25 * fmod(float(t) * 0.618, 1.0), "steppe_sway")
 	for b in SCRUB:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(4.0, MOUND_R - 2.0)

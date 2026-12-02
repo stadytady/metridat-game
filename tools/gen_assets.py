@@ -696,7 +696,13 @@ MATERIALS = {
     # The mould's hollow: the same figure, dark - the negative it was pressed in.
     "mould_hollow": ("psx_lit", "terracotta_goddess", "#6a4030", (1.0, 1.0)),
     "marble_face": ("psx_lit", "marble_face", "#ffffff", (1.0, 1.0)),
+    # The steppe in the wind (psx_sway): its blades lean with the gusts, and the
+    # straw sheet over the plain only lightens as a gust runs over it.
+    "steppe_sway": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
+    "steppe_field": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
 }
+# psx_sway materials: (lean of a tip in a full gust in m, lightening, rooted)
+SWAY = {"steppe_sway": (0.32, 0.3, True), "steppe_field": (0.0, 0.26, False)}
 
 
 def materials():
@@ -713,6 +719,8 @@ def materials():
             f"shader_parameter/tint = Color({c[0]:.4f}, {c[1]:.4f}, {c[2]:.4f}, 1)\n"
             f"shader_parameter/uv_scale = Vector2({uv[0]}, {uv[1]})\n"
             + (f"shader_parameter/affine_amount = {AFFINE[name]}\n" if name in AFFINE else "")
+            + (f"shader_parameter/sway = {SWAY[name][0]}\nshader_parameter/shimmer = {SWAY[name][1]}\n"
+               f"shader_parameter/rooted = {'true' if SWAY[name][2] else 'false'}\n" if name in SWAY else "")
         )
 
 

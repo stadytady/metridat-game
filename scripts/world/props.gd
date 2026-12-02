@@ -651,7 +651,9 @@ static func earth_basket(kit: MeshKit) -> void:
 ## A tuft of dry grass: three narrow pointed blades fanned round, each leaning
 ## a little, drawn from both sides (square cards read as dark boxes up close).
 ## `shade` darkens the straw (0.7 .. 1) so a meadow is not one colour.
-static func tuft(kit: MeshKit, p: Vector3, s: float, yaw: float, shade: float) -> void:
+## `mat` "steppe_sway" lets the wind move it (psx_sway reads the blade's height
+## from UV.y: 1 at the root, 0 at the tip).
+static func tuft(kit: MeshKit, p: Vector3, s: float, yaw: float, shade: float, mat := "steppe") -> void:
 	kit.color = Color(shade, shade, shade * 0.92)
 	for k in 3:
 		var a := yaw + k * PI / 3.0
@@ -661,8 +663,8 @@ static func tuft(kit: MeshKit, p: Vector3, s: float, yaw: float, shade: float) -
 		var uva := Vector2(0, 1)
 		var uvb := Vector2(0.3, 1)
 		var uvt := Vector2(0.15, 0)
-		kit.tri("steppe", p - side, p + side, tip, uva, uvb, uvt)
-		kit.tri("steppe", p + side, p - side, tip, uvb, uva, uvt)
+		kit.tri(mat, p - side, p + side, tip, uva, uvb, uvt)
+		kit.tri(mat, p + side, p - side, tip, uvb, uva, uvt)
 	kit.color = Color.WHITE
 
 
