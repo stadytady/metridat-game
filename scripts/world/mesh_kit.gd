@@ -12,6 +12,9 @@ extends RefCounted
 var xform := Transform3D.IDENTITY
 ## Vertex color multiplied into albedo (cheap baked shading).
 var color := Color.WHITE
+## Per-material tints on top of `color` (material name -> Color; alpha ignored):
+## one person's skin, hair and dye shade without a material of their own.
+var tints := {}
 
 var _tools := {}
 var _colliders: Array = []
@@ -39,9 +42,13 @@ func tri(mat: String, a: Vector3, b: Vector3, c: Vector3, ua: Vector2, ub: Vecto
 		return
 	n = n.normalized()
 	var st := _st(mat)
+	var col := color
+	if tints.has(mat):
+		var t: Color = tints[mat]
+		col = Color(color.r * t.r, color.g * t.g, color.b * t.b, color.a)
 	for v: Array in [[pa, ua], [pc, uc], [pb, ub]]:
 		st.set_normal(n)
-		st.set_color(color)
+		st.set_color(col)
 		st.set_uv(v[1])
 		st.add_vertex(v[0])
 

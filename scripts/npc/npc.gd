@@ -53,7 +53,10 @@ var joints := {}
 ## Walking with the arms full: the arms stay in the carry pose, only the legs stride.
 var carrying := false
 ## The pose the arms keep while carrying: hugging a load, or a jar on the head.
-@export var carry_pose := "carry"
+@export var carry_pose := "carry":
+	set(v):
+		carry_pose = v
+		_sync_hat()
 ## Walk on the ground's own height (Topo.surface) instead of the spawn's: for a
 ## round over paving that falls with the street.
 @export var follow_ground := false
@@ -80,7 +83,9 @@ func _ready() -> void:
 	add_child(body)
 	# a look of their own: named people from Figure.LOOKS, passers-by by place
 	var key := npc_id if not npc_id.is_empty() else "%d,%d" % [roundi(position.x * 10.0), roundi(position.z * 10.0)]
-	joints = Figure.build(body, body_mat, look if not look.is_empty() else Figure.look_for(key))
+	# and traits of their own from the same key: skin, hair, build, a hat or mantle
+	joints = Figure.build(body, body_mat, look if not look.is_empty() else Figure.look_for(key), hash(key) | 1)
+	_sync_hat()
 	Figure.apply_pose(joints, pose)
 	if not solid:
 		# no body to bump into; a talkable one keeps layer 2, the ray's alone
@@ -243,3 +248,13 @@ func _update_marker() -> void:
 	marker.position.y = _marker_y + sin(step * 2.2) * 0.03
 	var heard: bool = Game.talked.get(npc_id, false)
 	marker.modulate = Color(0.62, 0.57, 0.47, 0.85) if heard else Color.WHITE
+
+
+## A load carried on the head (a hydria, a basket) takes the hat's place.
+func _sync_hat() -> void:
+	var head: Node3D = joints.get("head")
+	if head == null:
+		return
+	var hat := head.get_node_or_null("Hat")
+	if hat != null:
+		hat.visible = carry_pose != "head_carry"

@@ -704,6 +704,10 @@ MATERIALS = {
     # shader. "robe" is psx_ghost (the dream's shrouded figure, which dissolves);
     # on a living man it left his body to the instance-uniform fade.
     "vestment": ("psx_lit", "cloth", "#3a3640", (0.5, 0.5)),
+    # Hair that is not black (brown, chestnut, fair, grey, white): the pale
+    # fleece, coloured per person by vertex tint (Figure). "hair" is near black
+    # and no tint can lighten it.
+    "hair_pale": ("psx_lit", "fleece", "#ffffff", (2.0, 2.0)),
 }
 # psx_sway materials: (lean of a tip in a full gust in m, lightening, rooted)
 SWAY = {"steppe_sway": (0.32, 0.3, True), "steppe_field": (0.0, 0.26, False)}

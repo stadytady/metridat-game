@@ -165,7 +165,7 @@ func _sentry(p: Dictionary) -> Dictionary:
 	root.position = p.stand
 	root.rotation.y = p.yaw
 	add_child(root)
-	var joints := Figure.build(root, "chiton", {"beard": 1 + posmod(int(p.rank), 2), "hair": posmod(int(p.rank), 3), "cloth": "chiton_dark"})
+	var joints := Figure.build(root, "chiton", {"beard": 1 + posmod(int(p.rank), 2), "hair": posmod(int(p.rank), 3), "cloth": "chiton_dark"}, 101 + int(p.rank))
 	var kit := MeshKit.new()
 	# the spear: an ash shaft upright beside the left hand and a bronze head
 	kit.box("wood", Vector3(0, 0.55, -0.07), Vector3(0.035, 1.9, 0.035), [])

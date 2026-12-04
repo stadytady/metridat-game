@@ -64,7 +64,7 @@ func _ready() -> void:
 		root.position = Vector3(at.x, top + int(spec[0]) * THEATRE.TIER_RISE, at.y)
 		root.rotation.y = face_centre(at)
 		add_child(root)
-		var j := Figure.build(root, "chiton", AUDIENCE_LOOKS[k % AUDIENCE_LOOKS.size()])
+		var j := Figure.build(root, "chiton", AUDIENCE_LOOKS[k % AUDIENCE_LOOKS.size()], 201 + k)
 		Figure.apply_pose(j, "sit")
 		_audience.append({"root": root, "joints": j})
 	_sound = AudioStreamPlayer3D.new()

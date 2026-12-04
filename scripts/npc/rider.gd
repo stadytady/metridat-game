@@ -49,7 +49,7 @@ func _ready() -> void:
 		seat.name = "Rider"
 		seat.position = Vector3(0, Mule.BODY_Y + SADDLE - Figure.SEAT["ride"], -0.05)
 		add_child(seat)
-		_joints = Figure.build(seat, "chiton", rider_look)
+		_joints = Figure.build(seat, "chiton", rider_look, hash(String(name) + "rider") | 1)
 		Figure.apply_pose(_joints, "ride")
 	if panniers:
 		var pk := MeshKit.new()
@@ -66,7 +66,7 @@ func _ready() -> void:
 		w.name = "Driver"
 		w.position = Vector3(-0.6, 0.0, -0.35)
 		add_child(w)
-		_walker = Figure.build(w, "chiton", walker_look)
+		_walker = Figure.build(w, "chiton", walker_look, hash(String(name) + "driver") | 1)
 		Figure.apply_pose(_walker, "walk")
 	_t = float(hash(name) % 1000) / 100.0
 	step(0.0)
