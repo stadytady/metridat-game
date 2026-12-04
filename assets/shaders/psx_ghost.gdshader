@@ -11,7 +11,9 @@ uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform float affine_amount : hint_range(0.0, 1.0) = 1.0;
-instance uniform float fade = 1.0;
+// Per figure: each Apparition owns its copy of the material (Mats.set_param);
+// not an instance uniform, which the web build reads as 0.
+uniform float fade = 1.0;
 
 varying vec3 affine_uv;
 
