@@ -700,6 +700,10 @@ MATERIALS = {
     # straw sheet over the plain only lightens as a gust runs over it.
     "steppe_sway": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
     "steppe_field": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
+    # The priest's dark vestment: the robe's cloth and colour on the ordinary lit
+    # shader. "robe" is psx_ghost (the dream's shrouded figure, which dissolves);
+    # on a living man it left his body to the instance-uniform fade.
+    "vestment": ("psx_lit", "cloth", "#3a3640", (0.5, 0.5)),
     # Hair that is not black (brown, chestnut, fair, grey, white): the pale
     # fleece, coloured per person by vertex tint (Figure). "hair" is near black
     # and no tint can lighten it.

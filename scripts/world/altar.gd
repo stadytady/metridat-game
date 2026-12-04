@@ -70,7 +70,7 @@ func _priest_npc(top: float) -> void:
 	n.name_key = "NPC_PRIEST_NAME"
 	n.dialogue = load("res://data/dialogues/priest.dialogue") as DialogueResource
 	n.look = {"beard": 2, "hair": 2, "cloth": "chiton"}
-	n.body_mat = "robe"
+	n.body_mat = "vestment"
 	n.pose = "pour"
 	n.position = Vector3(PRIEST.x, top, PRIEST.y)
 	n.rotation.y = 0.0  # faces -z: the altar

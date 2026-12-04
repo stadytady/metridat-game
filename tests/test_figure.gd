@@ -95,12 +95,12 @@ func test_apparition_crumbles_away() -> void:
 	var head: GeometryInstance3D = a.find_children("Shroud", "MeshInstance3D", true, false)[0]
 	a.vanish()
 	a._process(Apparition.DISSOLVE / 2.0)
-	var half: Variant = head.get_instance_shader_parameter(&"fade")
+	var half: Variant = Mats.param_of(head, "psx_ghost.gdshader", &"fade")
 	check(a.visible and half is float and half > 0.3 and half < 0.7, "half way: visible %s, fade %s" % [a.visible, half])
 	a._process(Apparition.DISSOLVE)
 	check(not a.visible, "still there after the dissolve")
 	a.reset()
-	var whole: Variant = head.get_instance_shader_parameter(&"fade")
+	var whole: Variant = Mats.param_of(head, "psx_ghost.gdshader", &"fade")
 	check(a.visible and not a.gone and whole is float and whole == 1.0, "not whole again after reset")
 	a.free()
 
