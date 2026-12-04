@@ -117,6 +117,8 @@ func _shots() -> void:
 		await _smoke_shots(player)
 	if "lanefolk" in _only:
 		await _lanefolk_shots(player)
+	if "folk" in _only:
+		await _folk_shots(player)
 	_report_perf()
 	get_tree().quit()
 
@@ -150,6 +152,38 @@ func _lanefolk_shots(player: CharacterBody3D) -> void:
 			player.camera.position.y = 0.0
 			await _frames(6)
 			_save("lane_%s_%d" % [n.name, shot])
+
+
+## A line of passers-by on the hill's terrace, each from their own key, as
+## Npc builds them: men and women, every one with traits of their own (skin,
+## hair, build, hat, mantle), two rows of six facing the camera (--only=folk).
+func _folk_shots(player: CharacterBody3D) -> void:
+	var c := Topo.HILL_CENTER
+	var top := Topo.HILL_PLATFORM_TOP
+	var row := Node3D.new()
+	row.name = "FolkLine"
+	_main().world.add_child(row)
+	for i in 12:
+		var n := Npc.new()
+		n.npc_id = "folk%d" % i
+		n.talkable = false
+		n.solid = false
+		n.stops_for_player = false
+		if i % 3 == 2:
+			n.look = {"woman": true, "skirt": "long", "cloth": Figure.DYES[i % Figure.DYES.size()]}
+		# the east half of the terrace (the actor rehearses in the west), the back
+		# row staggered so each shows between two in front
+		n.position = Vector3(c.x + 1.2 + (i % 6) * 1.05 + (i / 6) * 0.52, top, c.y + 1.0 + (i / 6) * 1.5)
+		n.rotation.y = 0.0  # faces -z, towards the camera
+		row.add_child(n)
+	await _frames(4)
+	player.global_position = Vector3(c.x + 4.1, top, c.y - 3.4)
+	player.look_at_point(Vector3(c.x + 4.1, top + 1.0, c.y + 1.6))
+	player.camera.position.y = 0.0
+	await _frames(6)
+	_save("folk_line")
+	row.queue_free()
+	await _frames(2)
 
 
 ## One plume of each smoke kind over the roofs, from the air beside it, so the

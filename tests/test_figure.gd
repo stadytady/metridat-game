@@ -169,3 +169,64 @@ func test_women_are_dressed_by_their_look() -> void:
 			lowest = minf(lowest, mi.mesh.get_aabb().position.y)
 		check(lowest < -0.8, "%s's chiton stops at %.2f m below the hips" % [key, lowest])
 		root.free()
+
+
+## Traits make two people of one LOOKS entry two people, and the same person the
+## same every time: drawn from the seed, never over what the look sets by hand.
+func test_traits_make_people_of_their_own() -> void:
+	var base := {"beard": 1, "hair": 0, "cloth": "chiton"}
+	check(str(Figure.traits(base, 7)) == str(Figure.traits(base, 7)), "the same person comes out different")
+	check(Figure.traits(base, 0) == base, "seed 0 adds traits")
+	var seen := {}
+	for s in range(1, 41):
+		var t := Figure.traits(base, s)
+		seen[str([t.skin, t.get("hair_tint", "black"), t.build, t.hat, t.mantle])] = true
+		check(t.beard == 1 and t.cloth == "chiton", "traits overrode the look: %s" % t)
+	check(seen.size() > 30, "forty people, only %d kinds" % seen.size())
+	var hats := 0
+	var mantles := 0
+	for s in range(1, 201):
+		var t := Figure.traits(base, s)
+		hats += int(t.hat != "")
+		mantles += int(t.mantle != "")
+		check(t.mantle != "chiton" or t.cloth != "chiton", "a mantle of the tunic's own cloth")
+	check(hats > 40 and hats < 120, "%d hats in 200 men" % hats)
+	check(mantles > 40 and mantles < 140, "%d mantles in 200 men" % mantles)
+	for s in range(1, 60):
+		check(Figure.traits({"woman": true, "skirt": "long"}, s).hat == "", "a woman in a hat")
+		check(Figure.traits(Figure.LOOKS.scythian, s).hat == "", "a hat over a Scythian hood")
+		check(Figure.traits({"sleeves": true}, s).mantle == "", "a mantle over a Scythian coat")
+	var fixed := Figure.traits({"hat": "pilos", "skin": Color.RED, "build": 1.0}, 3)
+	check(fixed.hat == "pilos" and fixed.skin == Color.RED and fixed.build == 1.0, "a trait set by hand was redrawn")
+
+
+## The traits reach the figure: the skin tone in the skin's vertex colour, a
+## stout frame hangs its arms wider, the hat is its own mesh and a load on the
+## head takes its place.
+func test_traits_reach_the_figure() -> void:
+	var root := Node3D.new()
+	var look := {"skin": Color(0.6, 0.5, 0.4), "build": 1.12, "hat": "petasos", "mantle": ""}
+	var j := Figure.build(root, "chiton", look, 5)
+	var shoulder: Node3D = j.r_shoulder
+	check(shoulder.position.x > 0.23 * 1.1, "a stout frame does not widen the shoulders: %.3f" % shoulder.position.x)
+	var head: Node3D = j.head
+	check(head.get_node_or_null("Hat") != null, "no hat on the head")
+	var arm: MeshInstance3D = (j.r_elbow as Node3D).get_child(0)
+	var tinted := false
+	for s in arm.mesh.get_surface_count():
+		var a := arm.mesh.surface_get_arrays(s)
+		var cols: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		# vertex colours are stored at 8 bits a channel
+		if cols.size() > 0 and absf(cols[0].r - 0.6) < 0.01 and absf(cols[0].g - 0.5) < 0.01 and absf(cols[0].b - 0.4) < 0.01:
+			tinted = true
+	check(tinted, "the skin tone is not in the arm's colour")
+	root.free()
+	var n := Npc.new()
+	n.look = {"beard": 1, "hat": "pilos"}
+	Engine.get_main_loop().root.add_child(n)
+	var hat: Node3D = (n.joints.head as Node3D).get_node("Hat")
+	var before := hat.visible
+	n.carry_pose = "head_carry"
+	var after := hat.visible
+	n.free()
+	check(before and not after, "a hydria on the head goes on over the hat")

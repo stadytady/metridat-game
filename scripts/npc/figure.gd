@@ -144,6 +144,80 @@ const LOOKS := {
 const DYES := ["chiton", "chiton_red", "chiton_blue", "chiton_ochre"]
 const FACES := ["face_bare", "face_short", "face_beard", "face_woman"]
 
+## What makes two people with the same LOOKS entry two people (traits(), from
+## a seed): a skin tone (a multiplier on the skin texture: from those who keep
+## indoors to those who work in the sun), a hair colour, a build, how fresh
+## their dye is, and for some a hat or a mantle.
+const SKINS := [Color(1.0, 0.97, 0.94), Color(0.94, 0.86, 0.78), Color(0.85, 0.74, 0.64), Color(0.75, 0.62, 0.52), Color(0.64, 0.51, 0.42)]
+## Hair: "hair" (near black) as it is, or "hair_pale" (fleece) tinted to these:
+## dark brown, chestnut, light brown; and the old: grey, white.
+const HAIR_PALE := [Color(0.42, 0.3, 0.2), Color(0.55, 0.33, 0.18), Color(0.68, 0.52, 0.33)]
+const HAIR_OLD := [Color(0.58, 0.56, 0.54), Color(0.88, 0.87, 0.84)]
+## How a dye has worn: as dyed, unbleached, sun-faded, warm, dulled.
+const SHADES := [Color(1, 1, 1), Color(0.9, 0.86, 0.78), Color(0.86, 0.9, 1.0), Color(1.0, 0.9, 0.8), Color(0.74, 0.72, 0.7)]
+## Width of the body (chest, pelvis and where the limbs hang from): slim, usual, stout.
+const BUILDS := [0.9, 1.0, 1.0, 1.12]
+## The mantle's cloth: a second garment, not the tunic's colour again.
+const MANTLES := ["chiton", "chiton_red", "chiton_blue", "chiton_ochre", "chiton_dark"]
+
+
+## The look with the person's own traits added from `seed` (0: none, as given).
+## Only keys the look does not set are drawn, so a named person keeps what
+## LOOKS says; every draw is made whatever the look, so one key set by hand
+## does not reshuffle the rest.
+## Keys: "skin" (Color), "hair_mat" ("hair"/"hair_pale"), "hair_tint" (Color),
+## "old" (grey or white hair), "build" (width), "shade" (Color on the tunic),
+## "hat" ("", "pilos" felt cap, "petasos" straw brim), "mantle" (its cloth, or "").
+static func traits(look: Dictionary, seed: int) -> Dictionary:
+	var l := look.duplicate()
+	if seed == 0:
+		return l
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var woman: bool = l.get("woman", false)
+	var r_skin := rng.randi()
+	var r_old := rng.randf()
+	var r_hair := rng.randi()
+	var r_build := rng.randi()
+	var r_shade := rng.randi()
+	var r_hat := rng.randf()
+	var r_mantle := rng.randf()
+	var r_cut := rng.randf()
+	var r_mcloth := rng.randi()
+	if not l.has("skin"):
+		# women keep more to the house: the lighter half of the tones
+		l["skin"] = SKINS[posmod(r_skin, 3)] if woman else SKINS[posmod(r_skin, SKINS.size())]
+	if not l.has("old"):
+		l["old"] = int(l.get("hair", 0)) == 2 or r_old < 0.16
+	if not l.has("hair_mat"):
+		if l.old:
+			l["hair_mat"] = "hair_pale"
+			l["hair_tint"] = HAIR_OLD[posmod(r_hair, HAIR_OLD.size())]
+		elif posmod(r_hair, 5) < 2:
+			l["hair_mat"] = "hair"
+		else:
+			l["hair_mat"] = "hair_pale"
+			l["hair_tint"] = HAIR_PALE[posmod(r_hair >> 3, HAIR_PALE.size())]
+	if not l.has("build"):
+		l["build"] = BUILDS[posmod(r_build, BUILDS.size())]
+	if not l.has("shade"):
+		l["shade"] = SHADES[posmod(r_shade, SHADES.size())]
+	var covered: bool = l.has("hood") or l.has("kerchief") or woman
+	if not l.has("hat"):
+		l["hat"] = "" if covered else ("pilos" if r_hat < 0.22 else ("petasos" if r_hat < 0.38 else ""))
+	if not l.has("mantle"):
+		var p := 0.4 if woman else (0.6 if l.old else 0.38)
+		var tunic: String = l.get("cloth", "chiton")
+		var m: String = MANTLES[posmod(r_mcloth, MANTLES.size())]
+		if m == tunic:
+			m = MANTLES[posmod(r_mcloth + 1, MANTLES.size())]
+		l["mantle"] = m if r_mantle < p and not l.has("sleeves") else ""
+	if not woman and not l.has("hood") and int(l.get("hair", 0)) == 2 and r_cut < 0.4:
+		l["hair"] = 3  # the thinning gone bald on top, a fringe round the back
+	if woman and not l.has("kerchief") and not l.has("bun"):
+		l["bun"] = r_cut < 0.5
+	return l
+
 
 ## A look for anyone: the named ones from LOOKS, the rest picked by a hash of
 ## their key, so the same person looks the same every time and two passers-by
@@ -151,32 +225,74 @@ const FACES := ["face_bare", "face_short", "face_beard", "face_woman"]
 static func look_for(key: String) -> Dictionary:
 	if LOOKS.has(key):
 		return LOOKS[key]
-	var h := hash(key)
-	return {"beard": posmod(h, 3), "hair": posmod(h >> 3, 3), "cloth": DYES[posmod(h >> 6, DYES.size())]}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var cloths := DYES + ["chiton_dark", "chiton"]
+	return {"beard": rng.randi_range(0, 2), "hair": [0, 1, 2, 4][rng.randi_range(0, 3)], "cloth": cloths[rng.randi_range(0, cloths.size() - 1)]}
 
 
 static func face_of(look: Dictionary) -> String:
 	return FACES[3] if look.get("woman", false) else FACES[clampi(int(look.get("beard", 0)), 0, 2)]
 
 
-## Builds the joints under `root`; returns {joint name: Node3D}.
-static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = {}) -> Dictionary:
+## Builds the joints under `root`; returns {joint name: Node3D}. `seed` gives the
+## person traits of their own (traits(); 0 builds the look exactly as given).
+static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = {}, seed: int = 0) -> Dictionary:
+	look = traits(look, seed)
 	var cloth: String = look.get("cloth", body_mat) if body_mat == "chiton" else body_mat
+	var tints := {}
+	if look.has("skin"):
+		tints["skin"] = look.skin
+	if look.has("hair_tint"):
+		tints[String(look.get("hair_mat", "hair"))] = look.hair_tint
+	if look.has("shade"):
+		tints[cloth] = look.shade
+	var bw: float = look.get("build", 1.0)
 	var joints := {}
 	for name: String in RIG:
 		var spec: Array = RIG[name]
 		var j := Node3D.new()
 		j.name = name
 		j.position = spec[1]
+		# a broader or narrower frame: the arms and legs hang from its edges
+		if name in ["l_shoulder", "r_shoulder", "l_hip", "r_hip"]:
+			j.position.x *= bw
 		var parent: Node3D = root if spec[0] == "" else joints[spec[0]]
 		parent.add_child(j)
 		joints[name] = j
 		var kit := MeshKit.new()
+		kit.tints = tints
 		_segment(kit, name, cloth, look)
 		var mi := MeshInstance3D.new()
 		mi.mesh = kit.commit()
+		if name in ["chest", "pelvis"]:
+			mi.scale = Vector3(bw, 1.0, lerpf(1.0, bw, 0.6))
+		elif name != "head":
+			mi.scale = Vector3(lerpf(1.0, bw, 0.5), 1.0, lerpf(1.0, bw, 0.5))
 		j.add_child(mi)
+		if name == "head" and String(look.get("hat", "")) != "":
+			# its own mesh, so a load carried on the head can take its place (Npc)
+			var hk := MeshKit.new()
+			_hat(hk, String(look.hat))
+			var hat := MeshInstance3D.new()
+			hat.name = "Hat"
+			hat.mesh = hk.commit()
+			j.add_child(hat)
 	return joints
+
+
+## A hat on the head (in the head's frame): the pilos, a felt cap rising to a
+## blunt cone (craftsmen, sailors), or the petasos, a broad straw brim with a
+## low crown (travellers, field hands, against the sun).
+static func _hat(kit: MeshKit, kind: String) -> void:
+	match kind:
+		"pilos":
+			kit.lathe("belt", PackedVector2Array([Vector2(0.118, 0.19), Vector2(0.112, 0.27), Vector2(0.07, 0.35),
+					Vector2(0.02, 0.385), Vector2(0.0, 0.39)]), 7, Vector3(0, 0, 0.01), 1.0, true, "", false)
+		"petasos":
+			kit.lathe("basket", PackedVector2Array([Vector2(0.25, 0.225), Vector2(0.25, 0.245)]), 9, Vector3(0, 0, 0.01), 1.0, true, "", true)
+			kit.lathe("basket", PackedVector2Array([Vector2(0.11, 0.245), Vector2(0.095, 0.3), Vector2(0.0, 0.315)]), 8,
+					Vector3(0, 0, 0.01), 1.0, true, "", false)
 
 
 ## One body part, in its joint's frame (limbs hang down -y, the face looks -z).
@@ -201,6 +317,7 @@ static func _segment(kit: MeshKit, name: String, cloth: String, look: Dictionary
 			# shoulders sloping to the neck, then the neck itself
 			kit.frustum(cloth, Vector3(0, 0.44, 0), shoulders, Vector2(0.24, 0.17), 0.08, ["bottom"])
 			kit.lathe("skin", PackedVector2Array([Vector2(0.045, 0.5), Vector2(0.045, 0.57)]), 6, Vector3.ZERO, 1.0, true, "", true)
+			_mantle(kit, look)
 		"head":
 			kit.box("skin", Vector3(0, 0.13, 0), Vector3(0.19, 0.23, 0.21), [])
 			if look.get("shroud", false):
@@ -243,12 +360,18 @@ static func _segment(kit: MeshKit, name: String, cloth: String, look: Dictionary
 
 
 static func _hair(kit: MeshKit, look: Dictionary) -> void:
+	var hm: String = look.get("hair_mat", "hair")
 	if look.get("woman", false):
 		var kerchief: String = look.get("kerchief", "")
 		if kerchief.is_empty():
 			# hair parted over the crown and falling down the back to the shoulders
-			kit.box("hair", Vector3(0, 0.25, 0.015), Vector3(0.205, 0.06, 0.225), [])
-			kit.box("hair", Vector3(0, 0.08, 0.112), Vector3(0.19, 0.3, 0.05), [])
+			kit.box(hm, Vector3(0, 0.25, 0.015), Vector3(0.205, 0.06, 0.225), [])
+			if look.get("bun", false):
+				# gathered up into a knot at the back of the head
+				kit.box(hm, Vector3(0, 0.15, 0.11), Vector3(0.19, 0.16, 0.04), [])
+				kit.box(hm, Vector3(0, 0.22, 0.15), Vector3(0.1, 0.09, 0.07), [])
+			else:
+				kit.box(hm, Vector3(0, 0.08, 0.112), Vector3(0.19, 0.3, 0.05), [])
 			return
 		# A kerchief tied close over the head, as on the vases: a cap just over the
 		# skull from the hairline back, a fold hanging over the nape, and the hair
@@ -256,7 +379,7 @@ static func _hair(kit: MeshKit, look: Dictionary) -> void:
 		# a head and not as a box sat on top of one.
 		kit.box(kerchief, Vector3(0, 0.235, 0.012), Vector3(0.2, 0.075, 0.22), [])
 		kit.box(kerchief, Vector3(0, 0.16, 0.108), Vector3(0.198, 0.13, 0.04), [])
-		kit.box("hair", Vector3(0, 0.03, 0.11), Vector3(0.15, 0.13, 0.045), [])
+		kit.box(hm, Vector3(0, 0.03, 0.11), Vector3(0.15, 0.13, 0.045), [])
 		return
 	if look.has("hood"):
 		# the pointed cap: tight round the skull, rising to a soft point bent
@@ -267,27 +390,54 @@ static func _hair(kit: MeshKit, look: Dictionary) -> void:
 				Vector3(0, 0.0, -0.01), 1.0, true, "", false)
 		for sx: float in [-1.0, 1.0]:
 			kit.box(hood, Vector3(sx * 0.105, 0.11, 0.02), Vector3(0.02, 0.2, 0.12), [])
-		kit.box("hair", Vector3(0, 0.07, 0.112), Vector3(0.17, 0.26, 0.05), [])
+		kit.box(hm, Vector3(0, 0.07, 0.112), Vector3(0.17, 0.26, 0.05), [])
 	else:
 		_hair_style(kit, look)
 	match int(look.get("beard", 0)):
 		1:
-			kit.box("hair", Vector3(0, 0.02, -0.085), Vector3(0.16, 0.06, 0.05), [])
+			kit.box(hm, Vector3(0, 0.02, -0.085), Vector3(0.16, 0.06, 0.05), [])
 		2:
-			kit.box("hair", Vector3(0, 0.0, -0.08), Vector3(0.19, 0.11, 0.07), [])
+			kit.box(hm, Vector3(0, 0.0, -0.08), Vector3(0.19, 0.11, 0.07), [])
+
+
+## A mantle (himation) over the tunic: for a man, a band of cloth from the left
+## shoulder down across the chest to the right hip, its end hanging down the back;
+## for a woman, a shawl round the shoulders. Its own cloth (`mantle`), or none.
+static func _mantle(kit: MeshKit, look: Dictionary) -> void:
+	var m: String = look.get("mantle", "")
+	if m == "":
+		return
+	if look.get("woman", false):
+		kit.frustum(m, Vector3(0, 0.3, 0), Vector2(0.4, 0.25), Vector2(0.43, 0.26), 0.16, ["bottom"], 3)
+		return
+	var was := kit.xform
+	kit.xform = was * Transform3D(Basis(Vector3(0, 0, 1), -0.62), Vector3(0.0, 0.26, 0.0))
+	kit.box(m, Vector3.ZERO, Vector3(0.13, 0.62, 0.245), [])
+	kit.xform = was
+	kit.box(m, Vector3(-0.15, 0.24, 0.115), Vector3(0.13, 0.46, 0.035), [])  # the end down the back
+	kit.box(m, Vector3(-0.17, 0.46, 0.0), Vector3(0.1, 0.06, 0.25), [])  # over the shoulder
 
 
 static func _hair_style(kit: MeshKit, look: Dictionary) -> void:
+	var hm: String = look.get("hair_mat", "hair")
 	match int(look.get("hair", 0)):
 		1:  # curly: fuller on top and over the ears
-			kit.box("hair", Vector3(0, 0.26, 0.02), Vector3(0.23, 0.09, 0.25), [])
-			kit.box("hair", Vector3(0, 0.15, 0.1), Vector3(0.23, 0.18, 0.07), [])
+			kit.box(hm, Vector3(0, 0.26, 0.02), Vector3(0.23, 0.09, 0.25), [])
+			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.23, 0.18, 0.07), [])
 		2:  # thinning: a fringe of grey-dark at the back and sides
-			kit.box("hair", Vector3(0, 0.255, 0.05), Vector3(0.2, 0.035, 0.15), [])
-			kit.box("hair", Vector3(0, 0.15, 0.1), Vector3(0.21, 0.14, 0.05), [])
+			kit.box(hm, Vector3(0, 0.255, 0.05), Vector3(0.2, 0.035, 0.15), [])
+			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.21, 0.14, 0.05), [])
+		3:  # bald on top: only a fringe round the back and over the ears
+			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.21, 0.12, 0.05), [])
+			for sx: float in [-1.0, 1.0]:
+				kit.box(hm, Vector3(sx * 0.1, 0.15, 0.04), Vector3(0.025, 0.1, 0.1), [])
+		4:  # long, tied back at the nape
+			kit.box(hm, Vector3(0, 0.25, 0.02), Vector3(0.21, 0.07, 0.23), [])
+			kit.box(hm, Vector3(0, 0.12, 0.1), Vector3(0.2, 0.22, 0.05), [])
+			kit.box(hm, Vector3(0, 0.0, 0.13), Vector3(0.06, 0.16, 0.05), [])
 		_:  # cropped
-			kit.box("hair", Vector3(0, 0.25, 0.02), Vector3(0.21, 0.07, 0.23), [])
-			kit.box("hair", Vector3(0, 0.15, 0.1), Vector3(0.21, 0.16, 0.05), [])
+			kit.box(hm, Vector3(0, 0.25, 0.02), Vector3(0.21, 0.07, 0.23), [])
+			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.21, 0.16, 0.05), [])
 
 
 ## The mysterious figure (the night street, the dream path): a standing body
