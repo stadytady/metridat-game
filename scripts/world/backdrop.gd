@@ -72,7 +72,14 @@ static func _contour_x(level: float, z: float) -> float:
 ## The terrace streets as polylines of (x, z), north to south. A contour that
 ## leaves the slope is broken there; each run is smoothed so the street bends
 ## with the hill, not with every bump in it.
+## streets() worked out once: pure, ~0.15 s, and nearly every placement here
+## asks for it again (lanes, walls, herms, porches, the fountain, the watch).
+static var _streets: Array = []
+
+
 static func streets() -> Array:
+	if not _streets.is_empty():
+		return _streets
 	var out := []
 	for x_at: float in TERRACES_X:
 		# the terrace's height: the ground at that x, either side of the street axis
@@ -97,6 +104,7 @@ static func streets() -> Array:
 			run.append(Vector2(x0 + 2.2 * sin(z * 0.045 + x0) + 1.2 * sin(z * 0.11), z))
 			z += Z_STEP
 		out.append(run)
+	_streets = out
 	return out
 
 
@@ -749,8 +757,11 @@ func _porch_npc(at: Vector3, yaw: float, pose: String, scale: float, key: String
 ## collider and no lines - they are weather, not furniture, and the scripted
 ## route never meets them.
 func _walkers() -> void:
-	for i in walker_routes().size():
-		var route: Dictionary = walker_routes()[i]
+	# worked out once: each call walks every street against every house (~0.9 s),
+	# and calling it per walker cost the web build ~8 s of a frozen splash
+	var routes := walker_routes()
+	for i in routes.size():
+		var route: Dictionary = routes[i]
 		var points: Array[Vector3] = route.points
 		if points.size() < 4:
 			continue

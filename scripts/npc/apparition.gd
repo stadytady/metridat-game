@@ -2,7 +2,7 @@ class_name Apparition
 extends Node3D
 ## A figure that is there until you come close, then crumbles away: the night
 ## figure on the street and those on the dream path. Its meshes use psx_ghost,
-## whose per-instance `fade` drops pixels; stepped at 15 fps like the figures'
+## whose `fade` drops pixels (each figure its own material copy, Mats.set_param); stepped at 15 fps like the figures'
 ## motion, so it reads as PS1, not as a video cross-fade.
 
 const DISSOLVE := 1.6  # 24 steps at 15 fps
@@ -44,5 +44,4 @@ func _process(delta: float) -> void:
 
 
 func _set_fade(f: float) -> void:
-	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-		g.set_instance_shader_parameter(&"fade", f)
+	Mats.set_param(self, "psx_ghost.gdshader", &"fade", f)

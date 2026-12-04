@@ -14,7 +14,9 @@ uniform float affine_amount : hint_range(0.0, 1.0) = 1.0;
 // Furled (1) the canvas is gathered up under the yard in a tight roll; set
 // per ship (an anchored or moored ship has no use for her sail). Model space:
 // the yard of Props.ship runs along z at this height and x.
-instance uniform float furl : hint_range(0.0, 1.0) = 0.0;
+// (a plain uniform on each ship's own copy, Mats.set_param: the web build
+// reads instance uniforms as 0)
+uniform float furl : hint_range(0.0, 1.0) = 0.0;
 uniform float yard_y = 10.15;
 uniform float yard_x = 0.82;
 // How far the canvas bellies out of the plane, in metres, and how fast it breathes.

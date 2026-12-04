@@ -106,8 +106,43 @@ func test_sails_are_furled_at_anchor_and_set_under_way() -> void:
 	District.set_furl(n, 1.0)
 	var furled := true
 	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
-		furled = furled and is_equal_approx(float(g.get_instance_shader_parameter(&"furl")), 1.0)
+		var f: Variant = Mats.param_of(g, "psx_sail.gdshader", &"furl")
+		furled = furled and (f == null or is_equal_approx(float(f), 1.0))
 	n.free()
 	check(furled, "set_furl does not reach the sail's shader")
 	var shader := FileAccess.get_file_as_string("res://assets/shaders/psx_sail.gdshader")
-	check(shader.contains("instance uniform float furl"), "psx_sail has no furl")
+	check(shader.contains("uniform float furl"), "psx_sail has no furl")
+
+
+## No shader keeps a per-instance uniform: the web build (Compatibility renderer)
+## read them as 0, and the priest's robe (psx_ghost, fade 0) left him without a
+## body there. A per-node value is a plain uniform on the node's own material
+## copy (Mats.set_param).
+func test_no_shader_uses_instance_uniforms() -> void:
+	for f: String in DirAccess.get_files_at("res://assets/shaders"):
+		if not f.ends_with(".gdshader"):
+			continue
+		var text := FileAccess.get_file_as_string("res://assets/shaders/" + f)
+		for line: String in text.split("\n"):
+			check(not line.strip_edges().begins_with("instance uniform"), "%s keeps an instance uniform: %s" % [f, line.strip_edges()])
+
+
+## One ship's furl stays on that ship: the sail material is shared by every hull.
+func test_one_ship_furls_alone() -> void:
+	var a := Props.instance("ship")
+	var b := Props.instance("ship")
+	District.set_furl(a, 1.0)
+	District.set_furl(b, 0.0)
+	var fa := 0.0
+	var fb := 1.0
+	for g: GeometryInstance3D in a.find_children("*", "GeometryInstance3D", true, false):
+		var v: Variant = Mats.param_of(g, "psx_sail.gdshader", &"furl")
+		if v != null:
+			fa = v
+	for g: GeometryInstance3D in b.find_children("*", "GeometryInstance3D", true, false):
+		var v: Variant = Mats.param_of(g, "psx_sail.gdshader", &"furl")
+		if v != null:
+			fb = v
+	a.free()
+	b.free()
+	check(is_equal_approx(fa, 1.0) and is_equal_approx(fb, 0.0), "furling one ship furls another: %.1f, %.1f" % [fa, fb])

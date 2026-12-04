@@ -700,6 +700,10 @@ MATERIALS = {
     # straw sheet over the plain only lightens as a gust runs over it.
     "steppe_sway": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
     "steppe_field": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
+    # The priest's dark vestment: the robe's cloth and colour on the ordinary lit
+    # shader. "robe" is psx_ghost (the dream's shrouded figure, which dissolves);
+    # on a living man it left his body to the instance-uniform fade.
+    "vestment": ("psx_lit", "cloth", "#3a3640", (0.5, 0.5)),
 }
 # psx_sway materials: (lean of a tip in a full gust in m, lightening, rooted)
 SWAY = {"steppe_sway": (0.32, 0.3, True), "steppe_field": (0.0, 0.26, False)}
