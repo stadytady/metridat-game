@@ -63,6 +63,7 @@ func begin(how: String, player: Node3D, dir := DIR) -> void:
 	Game.prologue_changed.connect(func(on: bool) -> void: write("prologue", "start" if on else "end"))
 	Game.dream_changed.connect(func(on: bool) -> void: write("dream", "start" if on else "end"))
 	Game.coin_struck.connect(func(quality: String) -> void: write("coin", quality))
+	Game.job_done.connect(func(id: String) -> void: write("job", "%s, %d obols" % [id, Game.obols]))
 	Achievements.unlocked_signal.connect(func(id: String) -> void: write("achievement", id))
 
 

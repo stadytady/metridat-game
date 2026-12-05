@@ -67,7 +67,13 @@ func test_every_trade_is_in_the_right_talk() -> void:
 			continue  # set on the ledge, not given in a talk (LedgeSpot)
 		var text := _dialogue(who)
 		check(text.contains('Game.can_give("%s")' % d) and text.contains('Game.give("%s")' % d), "deed %s is missing from %s" % [d, who])
-	for npc: String in ["potter", "fisher", "baker", "wine_seller", "priest", "sailor", "sage"]:
+	for j: String in G.JOBS:
+		var job: Array = G.JOBS[j]
+		var giver := _dialogue(String(job[0]))
+		check(giver.contains('Game.can_take_job("%s")' % j) and giver.contains('Game.take_job("%s")' % j), "job %s is not offered by %s" % [j, job[0]])
+		var to := _dialogue(String(job[2]))
+		check(to.contains('Game.can_deliver("%s")' % j) and to.contains('Game.deliver("%s")' % j), "job %s is not paid for by %s" % [j, job[2]])
+	for npc: String in ["potter", "fisher", "baker", "wine_seller", "priest", "sailor", "sage", "measurer"]:
 		var lines := _dialogue(npc).split("\n")
 		var choices: Array[String] = []
 		for l: String in lines:
@@ -79,6 +85,34 @@ func test_every_trade_is_in_the_right_talk() -> void:
 			if choices[i].contains("_CHOICE_SAW"):
 				saw = i
 		check(saw == choices.size() - 1, "%s has a choice after the remark on a find" % npc)
+
+
+## Odd jobs: take the thing, carry it, get paid; a few times a walk, never
+## twice at once, and the carried thing is not for sale.
+func test_odd_jobs_pay_a_few_times() -> void:
+	for j: String in G.JOBS:
+		var job: Array = G.JOBS[j]
+		var thing := String(job[1])
+		check(G.LIST.has(thing) and G.price(thing) == 0, "%s carries %s, which is unnamed or for sale" % [j, thing])
+		check(job[0] != job[2], "%s is carried to its own giver" % j)
+		var bag := {}
+		var jobs := {}
+		var obols := 1
+		for n in int(job[4]):
+			check(G.can_take_job(j, bag, jobs), "%s cannot be taken a %d time" % [j, n + 1])
+			bag = G.after_take_job(j, bag)
+			check(not G.can_take_job(j, bag, jobs), "%s is taken twice at once" % j)
+			check(G.can_deliver(j, bag), "%s cannot be delivered" % j)
+			var after: Array = G.after_deliver(j, obols, bag, jobs)
+			check(int(after[0]) == obols + int(job[3]), "%s pays %d" % [j, int(after[0]) - obols])
+			obols = after[0]
+			bag = after[1]
+			jobs = after[2]
+			check(not bag.has(thing), "%s stays in the bag after it is handed over" % thing)
+		check(not G.can_take_job(j, bag, jobs), "%s is offered more than %d times" % [j, job[4]])
+		check(not G.can_deliver(j, bag), "%s is paid for with nothing carried" % j)
+		var same: Array = G.after_deliver(j, obols, bag, jobs)
+		check(int(same[0]) == obols and same[2] == jobs, "delivering nothing pays")
 
 
 func test_every_name_is_translated() -> void:
@@ -106,19 +140,23 @@ func test_things_lie_where_a_player_reaches_them() -> void:
 
 
 func test_the_purse_and_bag_come_back_with_a_save() -> void:
-	var was := [Game.obols, Game.bag.duplicate(), Game.deeds.duplicate()]
+	var was := [Game.obols, Game.bag.duplicate(), Game.deeds.duplicate(), Game.jobs.duplicate()]
 	Game.obols = 3
 	Game.bag = {"bread": 2}
 	Game.deeds = {"fish_supper": true}
+	Game.jobs = {"wine_round": 1}
 	var snap := SaveGame.snapshot(Vector3.ZERO, 0.0)
 	Game.obols = 0
 	Game.bag = {}
 	Game.deeds = {}
+	Game.jobs = {}
 	SaveGame.apply(snap)
 	check(Game.obols == 3 and Game.bag.get("bread", 0) == 2 and Game.deed("fish_supper"), "the save loses the purse, the bag or the deeds")
+	check(int(Game.jobs.get("wine_round", 0)) == 1, "the save forgets the jobs done")
 	# an older save, without them: a new walk's purse
 	SaveGame.apply({"version": SaveGame.VERSION, "found": []})
-	check(Game.obols == G.START_OBOLS and Game.bag.is_empty() and Game.deeds.is_empty(), "an old save keeps a stale purse")
+	check(Game.obols == G.START_OBOLS and Game.bag.is_empty() and Game.deeds.is_empty() and Game.jobs.is_empty(), "an old save keeps a stale purse")
+	Game.jobs = was[3]
 	Game.obols = was[0]
 	Game.bag = was[1]
 	Game.deeds = was[2]

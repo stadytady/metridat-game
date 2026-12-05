@@ -36,6 +36,7 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 		"obols": Game.obols,
 		"bag": Game.bag.duplicate(),
 		"deeds": Game.deeds.duplicate(),
+		"jobs": Game.jobs.duplicate(),
 		"pos": player_pos,
 		"yaw": player_yaw,
 	}
@@ -89,6 +90,7 @@ static func apply(data: Dictionary) -> void:
 	Game.obols = int(data.get("obols", Goods.START_OBOLS))
 	Game.bag = (data.get("bag", {}) as Dictionary).duplicate()
 	Game.deeds = (data.get("deeds", {}) as Dictionary).duplicate()
+	Game.jobs = (data.get("jobs", {}) as Dictionary).duplicate()
 	var lit: Array = data.get("lamps", [])
 	for l: Node in Game.lamps:
 		if lamp_key((l as Node3D).global_position) in lit:
