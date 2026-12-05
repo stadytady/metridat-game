@@ -61,8 +61,7 @@ func test_a_woman_wears_hair_and_a_skirt() -> void:
 func _materials(joint: Node3D) -> Array[String]:
 	var out: Array[String] = []
 	for mi: MeshInstance3D in joint.find_children("*", "MeshInstance3D", false, false):
-		for i in mi.mesh.get_surface_count():
-			out.append(mi.mesh.surface_get_material(i).resource_name)
+		out.append_array(Array(MeshKit.materials_of(mi.mesh)))
 	return out
 
 
