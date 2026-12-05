@@ -3,6 +3,8 @@
 # GPU), so the frames their shot() takes land in the report next to the steps.
 #   tools/qa_shots.sh OUT_DIR [scenario ...]     (all of them by default)
 #   RES=1280x800 tools/qa_shots.sh OUT_DIR       (another window: Steam Deck)
+#   SHARD=2/3 tools/qa_shots.sh OUT_DIR          (every third scenario from the
+#                                                 second: CI runs three in parallel)
 # Writes scenario_<name>.json and shots/ into OUT_DIR and rebuilds its
 # index.html, so it can run over a folder tools/test.sh already filled.
 set -uo pipefail
@@ -20,6 +22,15 @@ mkdir -p "$out"
 names=("$@")
 if [[ ${#names[@]} -eq 0 ]]; then
   mapfile -t names < <(ls tests/scenarios/*.gd | xargs -n1 basename | sed 's/\.gd$//')
+fi
+# one shard of them: k/n takes the k-th of every n, in name order
+if [[ -n "${SHARD:-}" ]]; then
+  k="${SHARD%/*}"; n="${SHARD#*/}"
+  picked=()
+  for i in "${!names[@]}"; do
+    (( i % n == k - 1 )) && picked+=("${names[$i]}")
+  done
+  names=("${picked[@]}")
 fi
 if [[ -z "${DISPLAY:-}" ]]; then
   icd="$(compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json' | head -n1 || true)"
