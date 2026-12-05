@@ -23,6 +23,9 @@ Kallias: NPC_POTTER_2
 - LOC_POTTER_BUY_CUP [if Game.can_buy("cup")]
 	Kallias: LOC_POTTER_CUP_1
 	do Game.buy("cup")
+- LOC_JOB_CUPS_ASK [if Game.can_take_job("cups_round")]
+	Kallias: LOC_JOB_CUPS_GIVE
+	do Game.take_job("cups_round")
 - LOC_POTTER_CHOICE_SAW [if Game.has_found("amphora_stamped")]
 	Kallias: LOC_POTTER_SAW_1
 	Kallias: LOC_POTTER_SAW_2

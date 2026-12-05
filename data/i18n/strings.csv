@@ -558,3 +558,18 @@ DEED_SAGE_OIL,Oil for the hermit's lamp,Масло для светильника
 UI_GOALS_TAB_MAP,Map,Карта
 UI_MAP_NORTH,N,С
 UI_MAP_NOTE,Named are the places you have reached; the numbers say how many of their finds you hold. The arrow is you.,"Подписаны места, где ты уже был; числа — сколько их находок у тебя. Стрелка — это ты."
+GOODS_BREAD_BASKET,basket of flatbread for Nikon,корзина лепёшек для Никона
+GOODS_WINE_JAR,jar of wine for Damon,кувшин вина для Дамона
+GOODS_LIBATION_CUPS,cups for the priest,чаши для жреца
+LOC_JOB_BREAD_ASK,Is there anything I could carry for you?,"Может, что-нибудь отнести?"
+LOC_JOB_BREAD_GIVE,"Nikon at the grain quay buys bread for his porters. Take him this basket — he pays at the quay, two obols.","Никон у зерна на берегу берёт лепёшки для грузчиков. Отнеси ему корзину — он заплатит там же, два обола."
+LOC_JOB_BREAD_BRING,Myrto sent bread for your porters.,Мирто прислала лепёшки для твоих грузчиков.
+LOC_JOB_BREAD_PAID,"Still warm. Here, two obols — and tell her the same tomorrow.","Ещё тёплые. Держи два обола — и скажи ей, завтра так же."
+LOC_JOB_WINE_ASK,Is there any work for me?,Найдётся для меня работа?
+LOC_JOB_WINE_GIVE,"Damon on the pier ordered a jar for the crossing. Carry it to him without spilling a drop, and he will give you two obols.","Дамон с пристани заказал кувшин в дорогу. Донеси, не расплескав, — он даст тебе два обола."
+LOC_JOB_WINE_BRING,Phormion sends your jar.,Формион прислал твой кувшин.
+LOC_JOB_WINE_PAID,Sealed and full — he is honest today. Two obols for your legs.,Запечатан и полон — сегодня он честен. Два обола за твои ноги.
+LOC_JOB_CUPS_ASK,Can I help you with something?,Помочь тебе чем-нибудь?
+LOC_JOB_CUPS_GIVE,The priest on the hill wants new cups for the pouring. Take these up — mind the steps — and he will pay you two obols.,"Жрецу на холме нужны новые чаши для возлияний. Отнеси их наверх — осторожно на ступенях, — он заплатит два обола."
+LOC_JOB_CUPS_BRING,Kallias sends the cups for the pouring.,Каллий прислал чаши для возлияний.
+LOC_JOB_CUPS_PAID,"Not one cracked. The god is pleased, and so am I: two obols.","Ни одной трещины. Бог доволен, и я тоже: два обола."

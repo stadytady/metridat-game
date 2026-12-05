@@ -17,6 +17,9 @@ Hippias: NPC_PRIEST_1
 - LOC_PRIEST_GIVE_OIL [if Game.can_give("oil_offering")]
 	Hippias: LOC_PRIEST_OIL_1
 	do Game.give("oil_offering")
+- LOC_JOB_CUPS_BRING [if Game.can_deliver("cups_round")]
+	Hippias: LOC_JOB_CUPS_PAID
+	do Game.deliver("cups_round")
 - LOC_PRIEST_CHOICE_SAW [if Game.has_found("votive_figurine")]
 	Hippias: LOC_PRIEST_SAW_1
 	Hippias: LOC_PRIEST_SAW_2

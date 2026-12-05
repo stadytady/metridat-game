@@ -28,6 +28,9 @@ Damon: NPC_SAILOR_1
 - LOC_SAILOR_GIVE_WINE [if Game.can_give("damon_cup")]
 	Damon: LOC_SAILOR_WINE_1
 	do Game.give("damon_cup")
+- LOC_JOB_WINE_BRING [if Game.can_deliver("wine_round")]
+	Damon: LOC_JOB_WINE_PAID
+	do Game.deliver("wine_round")
 - LOC_SAILOR_CHOICE_SAW [if Game.has_found("anchor_stock")]
 	Damon: LOC_SAILOR_SAW_1
 	Damon: LOC_SAILOR_SAW_2

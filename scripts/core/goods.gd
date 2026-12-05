@@ -5,7 +5,8 @@ extends RefCounted
 ## who make or catch things (the potter, the fisherman, the baker, the wine
 ## seller) in their talk, swaps a thing picked up in the town for something,
 ## and gives some of what they have to someone, which starts a scene of its own
-## (a deed).
+## (a deed). Odd jobs pay: something carried from one townsman to another for
+## a couple of obols, a few times a walk, so the purse fills as it empties.
 ##
 ## Pure rules here; Game holds the purse, the bag and the deeds (all saved) and
 ## the dialogues call Game.can_buy/buy, can_swap/swap and can_give/give.
@@ -24,6 +25,9 @@ const LIST := {
 	"wine": ["GOODS_WINE", 1, "wine_seller"],
 	"amber": ["GOODS_AMBER", 0, ""],
 	"wool": ["GOODS_WOOL", 0, ""],
+	"bread_basket": ["GOODS_BREAD_BASKET", 0, ""],
+	"wine_jar": ["GOODS_WINE_JAR", 0, ""],
+	"libation_cups": ["GOODS_LIBATION_CUPS", 0, ""],
 }
 
 ## Swaps: id -> [what the player gives, what they get, with whom].
@@ -48,6 +52,17 @@ const DEEDS := {
 	"oil_offering": ["oil", "priest"],
 	"damon_cup": ["wine", "sailor"],
 	"sage_oil": ["oil", "sage"],
+}
+
+
+## Odd jobs: id -> [who gives the work, what is carried, to whom, pay in obols,
+## times a walk]. Myrto's bread for Nikon's porters at the grain quay, a jar of
+## Formion's wine for Damon's crossing, Kallias's cups for the priest's pouring
+## on the hill. The carried thing goes in the bag and cannot be sold.
+const JOBS := {
+	"bread_round": ["baker", "bread_basket", "measurer", 2, 2],
+	"wine_round": ["wine_seller", "wine_jar", "sailor", 2, 2],
+	"cups_round": ["potter", "libation_cups", "priest", 2, 2],
 }
 
 
@@ -110,3 +125,37 @@ static func after_give(deed: String, bag: Dictionary) -> Dictionary:
 	if int(b[thing]) <= 0:
 		b.erase(thing)
 	return b
+
+
+## Work to take: the job is there, not done its times this walk, and the
+## player is not carrying it already.
+static func can_take_job(job: String, bag: Dictionary, jobs: Dictionary) -> bool:
+	if not JOBS.has(job):
+		return false
+	var j: Array = JOBS[job]
+	return int(jobs.get(job, 0)) < int(j[4]) and int(bag.get(String(j[1]), 0)) == 0
+
+
+static func after_take_job(job: String, bag: Dictionary) -> Dictionary:
+	var b := bag.duplicate()
+	var thing := String(JOBS[job][1])
+	b[thing] = int(b.get(thing, 0)) + 1
+	return b
+
+
+static func can_deliver(job: String, bag: Dictionary) -> bool:
+	return JOBS.has(job) and int(bag.get(String(JOBS[job][1]), 0)) > 0
+
+
+## [obols, bag, jobs] after the carried thing is handed over and paid for.
+static func after_deliver(job: String, obols: int, bag: Dictionary, jobs: Dictionary) -> Array:
+	var b := bag.duplicate()
+	var j := jobs.duplicate()
+	if not can_deliver(job, bag):
+		return [obols, b, j]
+	var thing := String(JOBS[job][1])
+	b[thing] = int(b[thing]) - 1
+	if int(b[thing]) <= 0:
+		b.erase(thing)
+	j[job] = int(j.get(job, 0)) + 1
+	return [obols + int(JOBS[job][3]), b, j]
