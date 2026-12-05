@@ -27,6 +27,7 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 	return {
 		"version": VERSION,
 		"found": Game.found.keys(),
+		"visited": Game.visited.keys(),
 		"talked": Game.talked.duplicate(),
 		"talks": Game.talks.duplicate(),
 		"quests": Game.quests.duplicate(),
@@ -73,6 +74,10 @@ static func apply(data: Dictionary) -> void:
 	Game.found.clear()
 	for id: Variant in data.get("found", []):
 		Game.found[StringName(id)] = true
+	# a save from before the map: the places of its finds are known, the rest come back as walked
+	Game.visited.clear()
+	for loc: Variant in data.get("visited", []):
+		Game.visited[String(loc)] = true
 	Game.talked = (data.get("talked", {}) as Dictionary).duplicate()
 	Game.talks = (data.get("talks", {}) as Dictionary).duplicate()
 	Game.quests.clear()

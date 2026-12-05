@@ -55,6 +55,8 @@ const LANGUAGES := ["en", "ru"]
 ## id -> Discovery, filled by inspectables as they enter the tree.
 var registry := {}
 var found := {}
+## Places the walk has reached (LOC_* keys of the zones), for the way-book's map.
+var visited := {}
 ## The walk's weather (Weather.rain_at): drawn at a new walk, kept in the save;
 ## 0 is a dry walk, which is what automation always gets.
 var weather_seed := 0
@@ -113,6 +115,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_settings()
+	location_entered.connect(func(title: String) -> void: visited[title] = true)
 
 
 func _exit_tree() -> void:
