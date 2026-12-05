@@ -1,12 +1,15 @@
 extends CanvasLayer
 ## Start screen over the live view from the hill: the name cut as an inscription
 ## between two bands of Greek key (meander), the name again in the player's
-## language below, and a menu of words - start (or continue), a new walk, credits, quit -
+## language below, and a menu of words - start (or continue), walks, credits, quit -
 ## the chosen one gold between two lozenges. On opening the bands run out from
 ## the middle, the letters are cut one by one, the menu comes up. The world keeps
 ## moving behind (sea, ships); the HUD and the player wait. The cursor shows only
 ## once the mouse moves; a click on empty space, Enter, Space or E takes the
 ## chosen item (START unless another is chosen).
+## Walks (SaveGame.SLOTS of them): START continues the latest, WALKS lists the
+## slots in place of the menu - a saved one continues, an empty one starts a new
+## walk there, and FORGET A WALK turns the next choice into wiping one.
 ## Skipped in automation (shots, walkthrough, trailer).
 
 signal started
@@ -24,16 +27,24 @@ var _sub: Label
 var _menu: VBoxContainer
 var _start: Button
 var _new: Button
+var _slots: Array[Button] = []
+var _forget: Button
+var _back: Button
+## The slot list is up in place of the menu; the next slot chosen is wiped.
+var _listing := false
+var _forgetting := false
 var _quit: Button
 var _credits: Button
 ## The credits page is up over the title: hidden, but still open.
 var _away := false
 var _mark: Control
 var _intro: Tween
-## A saved walk is waiting: START reads "Continue", and "New walk" starts over.
+## A saved walk is waiting: START reads "Continue" and goes on with the latest.
 var has_save := false
-## Which save "New walk" forgets (tests point it elsewhere, not at the player's).
-var save_path := SaveGame.PATH
+## The slots' files (tests point them elsewhere, not at the player's saves).
+var paths: Array = range(SaveGame.SLOTS).map(func(i: int) -> String: return SaveGame.slot_path(i))
+## The slot START goes on with, or starts in.
+var _slot := 0
 var _bands: Array[Control] = []
 var _fading := false
 ## How far the meander bands have run out from the middle (0..1), on opening.
@@ -88,9 +99,22 @@ func _ready() -> void:
 	col.add_child(_menu)
 	_start = _item("UI_START", 34)
 	_start.pressed.connect(start)
-	_new = _item("UI_NEW_GAME", 26)
-	_new.pressed.connect(start_over)
+	_new = _item("UI_WALKS", 26)
+	_new.pressed.connect(show_slots.bind(true))
 	_new.visible = false
+	for i in SaveGame.SLOTS:
+		var b := _item("", 24)
+		b.pressed.connect(choose_slot.bind(i))
+		b.visible = false
+		_slots.append(b)
+	_forget = _item("UI_SLOT_FORGET", 22)
+	_forget.pressed.connect(func() -> void:
+		_forgetting = not _forgetting
+		_slot_rows())
+	_forget.visible = false
+	_back = _item("UI_BACK", 22)
+	_back.pressed.connect(show_slots.bind(false))
+	_back.visible = false
 	_credits = _item("UI_TITLE_CREDITS", 26)
 	_credits.pressed.connect(show_credits)
 	_quit = _item("UI_QUIT", 26)
@@ -103,6 +127,8 @@ func _ready() -> void:
 	_mark.draw.connect(_draw_mark)
 	_root.add_child(_mark)
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: _mark.queue_redraw())
+	# the slot list swaps the menu's items: the marks follow once it is laid out again
+	_menu.sort_children.connect(func() -> void: _mark.queue_redraw())
 	# the build's number in the corner, so a playtester's notes say which one
 	var ver := Label.new()
 	ver.text = "v" + SessionLog.version()
@@ -174,8 +200,9 @@ func _label(b: Button, key: String) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and _menu != null:
-		for b: Button in [_start, _new, _credits, _quit]:
+		for b: Button in [_start, _new, _credits, _quit, _forget, _back]:
 			_label(b, String(b.get_meta(&"key")))
+		_slot_rows()
 
 
 ## Two small lozenges either side of the chosen item.
@@ -267,10 +294,12 @@ func back_from_credits() -> void:
 	_credits.grab_focus()
 
 
-func open(saved := false) -> void:
-	has_save = saved
-	_label(_start, "UI_CONTINUE" if saved else "UI_START")
-	_new.visible = saved
+func open() -> void:
+	var last := SaveGame.latest(paths)
+	has_save = last >= 0
+	_slot = maxi(last, 0)
+	_label(_start, "UI_CONTINUE" if has_save else "UI_START")
+	show_slots(false)
 	_root.visible = true
 	_root.modulate.a = 1.0
 	_fading = false
@@ -327,6 +356,7 @@ func start() -> void:
 	Game.ui_blocking = false
 	Game.mark_ui_closed()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	SaveGame.slot = _slot
 	if has_save:
 		continued.emit()
 	else:
@@ -338,12 +368,60 @@ func start() -> void:
 		_fading = false)
 
 
-## "New walk": forget the saved one and start from the pier.
-func start_over() -> void:
+## The slot list in place of the menu (or the menu back).
+func show_slots(on: bool) -> void:
+	_listing = on
+	_forgetting = false
+	for b: Button in [_start, _credits]:
+		b.visible = not on
+	_quit.visible = not on and not OS.has_feature("web")
+	_new.visible = not on and has_save
+	for b: Button in _slots:
+		b.visible = on
+	_forget.visible = on and SaveGame.latest(paths) >= 0
+	_back.visible = on
+	_slot_rows()
+	if _root.visible:
+		(_slots[_slot] if on else (_new if _new.visible else _start)).grab_focus()
+	if _mark != null:
+		_mark.queue_redraw()
+
+
+## Each slot's line: what it holds (finds, when it was saved) or a new walk.
+func _slot_rows() -> void:
+	for i in _slots.size():
+		_slots[i].text = slot_text(i, SaveGame.read(String(paths[i])), Game.total(), _forgetting).to_upper()
+
+
+static func slot_text(i: int, data: Dictionary, total: int, forgetting: bool) -> String:
+	if data.is_empty():
+		return String(TranslationServer.translate("UI_SLOT_EMPTY")) % (i + 1)
+	var found := Array(data.get("found", [])).size()
+	var when := ""
+	if data.has("saved_at"):
+		var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+		var d := Time.get_datetime_dict_from_unix_time(int(data["saved_at"]) + bias)
+		when = "%02d.%02d %02d:%02d" % [d.day, d.month, d.hour, d.minute]
+	var line := String(TranslationServer.translate("UI_SLOT_USED")) % [i + 1, found, maxi(total, found), when]
+	return (String(TranslationServer.translate("UI_SLOT_FORGET_ROW")) % line) if forgetting else line
+
+
+## A slot chosen from the list: wiped (after FORGET A WALK), gone on with if it
+## holds a walk, or a new walk started in it.
+func choose_slot(i: int) -> void:
 	if not _root.visible or _fading:
 		return
-	SaveGame.erase(save_path)
-	has_save = false
+	var path := String(paths[i])
+	if _forgetting:
+		SaveGame.erase(path)
+		_forgetting = false
+		has_save = SaveGame.latest(paths) >= 0
+		_label(_start, "UI_CONTINUE" if has_save else "UI_START")
+		_forget.visible = has_save
+		_slot_rows()
+		return
+	_slot = i
+	has_save = SaveGame.exists(path)
 	start()
 
 
@@ -353,6 +431,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _listing and event.is_action_pressed(&"back"):
+		get_viewport().set_input_as_handled()
+		show_slots(false)
+		return
 	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
 	var key: bool = event.is_action_pressed(&"interact") or event.is_action_pressed(&"jump") or event.is_action_pressed(&"ui_accept")
 	if not (click or key):
@@ -362,21 +444,17 @@ func _input(event: InputEvent) -> void:
 	if intro_running():
 		finish_intro()
 		return
-	var item := _start
-	if click:
-		var at := (event as InputEventMouseButton).position
-		for b: Button in [_new, _credits, _quit]:
-			if b.visible and b.get_global_rect().has_point(at):
-				item = b
-	else:
-		var f := get_viewport().gui_get_focus_owner()
-		if f == _new or f == _credits or f == _quit:
-			item = f
-	if item == _new:
-		start_over()
-	elif item == _credits:
-		show_credits()
-	elif item == _quit:
-		get_tree().quit()
-	else:
-		start()
+	# the item under the click, or the chosen one; on empty space START (the
+	# slot list has no default: a stray click there does nothing)
+	var item: Button = null if _listing else _start
+	var f := get_viewport().gui_get_focus_owner()
+	for b: Node in _menu.get_children():
+		var btn := b as Button
+		if btn == null or not btn.visible:
+			continue
+		if click and btn.get_global_rect().has_point((event as InputEventMouseButton).position):
+			item = btn
+		elif not click and btn == f:
+			item = btn
+	if item != null:
+		item.pressed.emit()

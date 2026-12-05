@@ -34,7 +34,8 @@ func test_meander_is_one_connected_hook() -> void:
 func test_the_first_key_finishes_the_opening() -> void:
 	var title: CanvasLayer = load("res://scripts/ui/title_screen.gd").new()
 	Engine.get_main_loop().root.add_child(title)
-	title.open(false)
+	title.paths = ["user://no_save_here.cfg", "user://no_save_here.cfg", "user://no_save_here.cfg"]
+	title.open()
 	check(title.intro_running(), "the opening does not play")
 	check(title._title.reveal < 0.01 and title._menu.modulate.a < 0.01, "the title is drawn before the opening")
 	var started := [false]

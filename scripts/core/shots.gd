@@ -299,7 +299,21 @@ func _ui_shots(player: CharacterBody3D) -> void:
 	var title := _open_title()
 	await _frames(10)
 	_save("ui_title")
+	# the walks: one saved, two empty (scratch files, not the player's saves)
+	var slot_files: Array = ["user://shot_slot_1.cfg", "user://shot_slot_2.cfg", "user://shot_slot_3.cfg"]
+	SaveGame.write({"version": SaveGame.VERSION, "found": ["coin_stater", "sherd_kerch", "anchor_stock"],
+			"saved_at": int(Time.get_unix_time_from_system())}, slot_files[0])
+	title.paths = slot_files
+	title.open()
+	title.finish_intro()
+	title.show_slots(true)
+	await _frames(6)
+	_save("ui_slots")
+	for f: String in slot_files:
+		SaveGame.erase(f)
+	title.show_slots(false)
 	title.start()
+	SaveGame.slot = 0
 	title.queue_free()
 	hud.set_visible_ui(true)
 	var stele: Node3D = _inspectables().get("inscription_stele")

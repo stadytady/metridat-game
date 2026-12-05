@@ -6,9 +6,39 @@ extends RefCounted
 ## an errand, a lamp, every AUTOSAVE_SECONDS) and on quit; never in the
 ## prologue or the dream, which are left and entered behind their own fades.
 
+## The first slot's file: the one save there was before slots, so it carries on.
 const PATH := "user://save.cfg"
+const SLOTS := 3
 const VERSION := 1
 const AUTOSAVE_SECONDS := 20.0
+
+
+## The slot this walk is saved in: the title sets it as a walk is started or
+## continued, and Main writes there.
+static var slot := 0
+
+
+static func slot_path(i: int) -> String:
+	return PATH if i == 0 else "user://save_%d.cfg" % (i + 1)
+
+
+static func current() -> String:
+	return slot_path(slot)
+
+
+## The most recently saved of these files (its index), or -1 when none holds a walk.
+static func latest(paths: Array) -> int:
+	var best := -1
+	var at := -INF
+	for i in paths.size():
+		var d := read(String(paths[i]))
+		if d.is_empty():
+			continue
+		var t := float(d.get("saved_at", FileAccess.get_modified_time(String(paths[i]))))
+		if t > at:
+			at = t
+			best = i
+	return best
 
 
 ## A lamp is known by where it stands (a decimetre grid): its index in
@@ -37,12 +67,14 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 		"bag": Game.bag.duplicate(),
 		"deeds": Game.deeds.duplicate(),
 		"jobs": Game.jobs.duplicate(),
+		"saved_at": int(Time.get_unix_time_from_system()),
 		"pos": player_pos,
 		"yaw": player_yaw,
 	}
 
 
-static func write(data: Dictionary, path := PATH) -> Error:
+static func write(data: Dictionary, path := "") -> Error:
+	path = path if path != "" else current()
 	var cfg := ConfigFile.new()
 	for k: String in data:
 		cfg.set_value("save", k, data[k])
@@ -50,7 +82,8 @@ static func write(data: Dictionary, path := PATH) -> Error:
 
 
 ## The saved state, or {} when there is none or it is from another version.
-static func read(path := PATH) -> Dictionary:
+static func read(path := "") -> Dictionary:
+	path = path if path != "" else current()
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK or int(cfg.get_value("save", "version", 0)) != VERSION:
 		return {}
@@ -60,11 +93,12 @@ static func read(path := PATH) -> Dictionary:
 	return out
 
 
-static func exists(path := PATH) -> bool:
+static func exists(path := "") -> bool:
 	return not read(path).is_empty()
 
 
-static func erase(path := PATH) -> void:
+static func erase(path := "") -> void:
+	path = path if path != "" else current()
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

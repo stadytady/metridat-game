@@ -48,6 +48,8 @@ const TEXT_MIN := 1.0
 const TEXT_MAX := 1.4
 ## A sound asks for its caption (HUD draws it): a translation key.
 signal caption_requested(key: String)
+## Townspeople talk among themselves (TownTalk): who (a name key) and the line.
+signal bark_requested(who: String, line: String)
 ## The same caption is not repeated sooner than this (ms, wall clock).
 const CAPTION_GAP_MS := 7000
 var _caption_at := {}

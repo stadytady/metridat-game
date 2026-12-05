@@ -73,35 +73,73 @@ func test_a_find_the_world_no_longer_has_does_not_count() -> void:
 	check(after == before, "a find the world does not have counted: %d -> %d" % [before, after])
 
 
-func test_the_title_offers_continue_only_with_a_save() -> void:
+const SLOT_PATHS := ["user://test_slot_1.cfg", "user://test_slot_2.cfg", "user://test_slot_3.cfg"]
+
+
+func _title() -> CanvasLayer:
+	for p: String in SLOT_PATHS:
+		SaveGame.erase(p)
 	var title: CanvasLayer = load("res://scripts/ui/title_screen.gd").new()
+	title.paths = SLOT_PATHS.duplicate()
 	Engine.get_main_loop().root.add_child(title)
-	title.open(false)
+	return title
+
+
+func _done(title: CanvasLayer) -> void:
+	title.free()
+	Game.ui_blocking = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	SaveGame.slot = 0
+	for p: String in SLOT_PATHS:
+		SaveGame.erase(p)
+
+
+func test_the_title_offers_continue_only_with_a_save() -> void:
+	var title := _title()
+	title.open()
 	var fresh: bool = title._start.get_meta(&"key") == "UI_START" and not title._new.visible
-	title.open(true)
+	SaveGame.write({"version": SaveGame.VERSION, "found": [], "saved_at": 100}, SLOT_PATHS[1])
+	title.open()
 	var saved: bool = title._start.get_meta(&"key") == "UI_CONTINUE" and title._new.visible
 	var which := [""]
 	title.started.connect(func() -> void: which[0] = "started")
 	title.continued.connect(func() -> void: which[0] = "continued")
 	title.start()
-	title.free()
-	Game.ui_blocking = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var slot := SaveGame.slot
+	_done(title)
 	check(fresh, "the title offers Continue with no save")
-	check(saved, "the title does not offer Continue and New walk with a save")
-	check(which[0] == "continued", "START on a saved walk does not continue it (%s)" % which[0])
+	check(saved, "the title does not offer Continue and Walks with a save")
+	check(which[0] == "continued" and slot == 1, "START on a saved walk does not continue it (%s, slot %d)" % [which[0], slot])
 
 
-## Arrowed onto "New walk", Enter starts over (and forgets the save): it must
-## not continue the old walk.
-func test_enter_on_new_walk_starts_over() -> void:
-	SaveGame.write({"version": SaveGame.VERSION, "found": []}, PATH)
-	var title: CanvasLayer = load("res://scripts/ui/title_screen.gd").new()
-	Engine.get_main_loop().root.add_child(title)
-	title.save_path = PATH
-	title.open(true)
+## START goes on with the walk saved last, whichever slot it is in.
+func test_continue_takes_the_latest_walk() -> void:
+	SaveGame.write({"version": SaveGame.VERSION, "found": [], "saved_at": 300}, SLOT_PATHS[0])
+	SaveGame.write({"version": SaveGame.VERSION, "found": [], "saved_at": 900}, SLOT_PATHS[2])
+	SaveGame.write({"version": SaveGame.VERSION, "found": [], "saved_at": 500}, SLOT_PATHS[1])
+	var latest := SaveGame.latest(SLOT_PATHS)
+	for p: String in SLOT_PATHS:
+		SaveGame.erase(p)
+	check(latest == 2, "the latest walk is slot %d" % latest)
+	check(SaveGame.latest(SLOT_PATHS) == -1, "a walk is found in empty slots")
+	check(SaveGame.slot_path(0) == SaveGame.PATH, "the first slot is not the old save's file")
+	var paths := {}
+	for i in SaveGame.SLOTS:
+		paths[SaveGame.slot_path(i)] = true
+	check(paths.size() == SaveGame.SLOTS, "two slots share a file")
+
+
+## Arrowed onto an empty slot in the list, Enter starts a new walk there and
+## leaves the saved one alone; FORGET A WALK then a slot wipes that one.
+func test_a_new_walk_goes_in_an_empty_slot() -> void:
+	var title := _title()
+	SaveGame.write({"version": SaveGame.VERSION, "found": [&"coin_stater"], "saved_at": 100}, SLOT_PATHS[0])
+	title.open()
 	title.finish_intro()  # the first key only finishes the opening
-	title._new.grab_focus()
+	title.show_slots(true)
+	var listed: bool = title._slots[0].visible and not title._start.visible and title._forget.visible
+	var rows: Array = title._slots.map(func(b: Button) -> String: return b.text)
+	title._slots[1].grab_focus()
 	var which := [""]
 	title.started.connect(func() -> void: which[0] = "started")
 	title.continued.connect(func() -> void: which[0] = "continued")
@@ -109,13 +147,35 @@ func test_enter_on_new_walk_starts_over() -> void:
 	ev.action = &"ui_accept"
 	ev.pressed = true
 	title._input(ev)
-	var gone := not SaveGame.exists(PATH)
-	title.free()
-	Game.ui_blocking = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	SaveGame.erase(PATH)
-	check(which[0] == "started", "Enter on New walk did %s" % which[0])
-	check(gone, "New walk did not forget the saved walk")
+	var slot := SaveGame.slot
+	var kept := SaveGame.exists(SLOT_PATHS[0])
+	_done(title)
+	check(listed, "Walks does not list the slots")
+	check(String(rows[0]).contains("1/") or String(rows[0]).contains("1 /") or String(rows[0]).contains(" 1"), "the saved slot's line: %s" % rows[0])
+	check(String(rows[1]) == (tr("UI_SLOT_EMPTY") % 2).to_upper(), "the empty slot's line: %s" % rows[1])
+	check(which[0] == "started" and slot == 1, "Enter on an empty slot did %s in slot %d" % [which[0], slot])
+	check(kept, "a new walk wiped the saved one")
+
+
+func test_forget_a_walk_wipes_the_chosen_slot() -> void:
+	var title := _title()
+	SaveGame.write({"version": SaveGame.VERSION, "found": [], "saved_at": 100}, SLOT_PATHS[2])
+	title.open()
+	title.finish_intro()
+	title.show_slots(true)
+	var which := [""]
+	title.started.connect(func() -> void: which[0] = "started")
+	title.continued.connect(func() -> void: which[0] = "continued")
+	title._forget.pressed.emit()
+	var marked: bool = title._slots[2].text.begins_with((tr("UI_SLOT_FORGET_ROW") % "").to_upper())
+	title.choose_slot(2)
+	var gone := not SaveGame.exists(SLOT_PATHS[2])
+	var reads: String = title._start.get_meta(&"key")
+	_done(title)
+	check(marked, "FORGET A WALK does not mark the rows")
+	check(gone, "the chosen walk was not forgotten")
+	check(which[0] == "", "forgetting a walk started one (%s)" % which[0])
+	check(reads == "UI_START", "with no walk left START reads %s" % reads)
 
 
 func test_automation_never_writes_a_save() -> void:
