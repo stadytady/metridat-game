@@ -33,6 +33,12 @@ static func axis(core_min: float, core_max: float, outer: float) -> PackedFloat3
 
 
 func _ready() -> void:
+	# pure geometry from Topo: ready-made in an exported build (Baked)
+	Baked.into(self, "terrain", _build)
+
+
+func _build() -> Node3D:
+	var root := Node3D.new()
 	# fine cells out to the Royal Kurgan's terrace on the steppe (Topo.KURGAN_CENTER)
 	var xs := axis(-180.0, 90.0, 1200.0)
 	var zs := axis(-120.0, 120.0, 1200.0)
@@ -72,14 +78,15 @@ func _ready() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = kit.commit()
-	add_child(mi)
+	root.add_child(mi)
 	var body := StaticBody3D.new()
 	body.name = "Collision"
 	body.set_meta(&"surface", &"dirt")
 	var cs := CollisionShape3D.new()
 	cs.shape = mi.mesh.create_trimesh_shape()
 	body.add_child(cs)
-	add_child(body)
+	root.add_child(body)
+	return root
 
 
 func _material(mid: Vector3, n: Vector3, patch: FastNoiseLite) -> String:
