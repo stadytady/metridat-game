@@ -265,6 +265,7 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 		_segment(kit, name, cloth, look)
 		var mi := MeshInstance3D.new()
 		mi.mesh = kit.commit()
+		_lod(mi, name)
 		if name in ["chest", "pelvis"]:
 			mi.scale = Vector3(bw, 1.0, lerpf(1.0, bw, 0.6))
 		elif name != "head":
@@ -277,8 +278,24 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 			var hat := MeshInstance3D.new()
 			hat.name = "Hat"
 			hat.mesh = hk.commit()
+			_lod(hat, "hat")
 			j.add_child(hat)
 	return joints
+
+
+## Past this a person is a few pixels in the haze and is not drawn at all; a
+## figure is ~20 draw calls, and the hill saw every one in town (docs/AUDIT.md).
+const DRAW_RANGE := 90.0
+## Which parts cast a shadow: the body and the legs ground a figure; the arms'
+## and the hat's shadows are a few pixels and cost a pass each.
+const SHADOW_PARTS := ["pelvis", "chest", "head", "l_hip", "r_hip", "l_knee", "r_knee"]
+
+
+static func _lod(mi: MeshInstance3D, part: String) -> void:
+	mi.visibility_range_end = DRAW_RANGE
+	mi.visibility_range_end_margin = 4.0
+	if not part in SHADOW_PARTS:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A hat on the head (in the head's frame): the pilos, a felt cap rising to a

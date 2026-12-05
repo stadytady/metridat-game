@@ -155,7 +155,7 @@ func _ready() -> void:
 	for h: Array in HAWTHORNS:
 		hawthorn(kit, Vector3(h[0], Topo.lowest_ground(h[0], h[1], 0.4), h[1]), h[2], trng)
 	kit.color = Color.WHITE
-	add_child(kit.build("Flora", &"dirt"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Flora", &"dirt")))
 
 
 ## A blade both ways round (no back faces), from a to the tip, w wide at the foot.

@@ -214,7 +214,7 @@ func _ready() -> void:
 	_rock(outer, inner)
 	_furnish(inner)
 	add_child(outer.build("SageRock"))
-	var deep := inner.build("SageCave")
+	var deep: Node3D = preload("res://scripts/world/world.gd").shadowless(inner.build("SageCave"))
 	add_child(deep)
 	_underground(deep)
 	_sage()

@@ -69,6 +69,12 @@ func _ready() -> void:
 		_walker = Figure.build(w, "chiton", walker_look, hash(String(name) + "driver") | 1)
 		Figure.apply_pose(_walker, "walk")
 	_t = float(hash(name) % 1000) / 100.0
+	# the beast's body past the riders' range is a speck too; its legs cast no
+	# shadow worth a pass (Figure.DRAW_RANGE, docs/AUDIT.md)
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mi.visibility_range_end <= 0.0:
+			mi.visibility_range_end = Figure.DRAW_RANGE + 30.0
+			mi.visibility_range_end_margin = 4.0
 	step(0.0)
 
 

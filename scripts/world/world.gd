@@ -19,6 +19,64 @@ func _ready() -> void:
 	_zone("LOC_SANCTUARY", Topo.SANCT_CENTER, Topo.SANCT_HALF, Topo.SANCT_H)
 	_zone("LOC_SHORE", Vector2(64, 0), Vector2(6, 75), 1.0, 12.0)
 	_zone("LOC_KURGAN", Topo.KURGAN_CENTER, Topo.KURGAN_PAD, Topo.KURGAN_H, 14.0)
+	tune(self)
+
+
+## Small things are not drawn past SMALL_RANGE (a hen, a jar, a find at 200 m is
+## a pixel in the haze); lamps and fires stop lighting past LIGHT_FADE (their
+## flames still glow, only the light on the walls round them goes). Things that
+## glow are left alone: the town's lamps at night are the view from the hill.
+## Runs once the districts are built (their _ready come before the world's).
+const SMALL_RANGE := 80.0
+const SMALL_SIZE := 1.6
+const LIGHT_FADE := 70.0
+const GLOWS := ["flame", "fire", "window_glow", "wisp", "lamp_glow", "glow", "marker", "void"]
+
+
+static func tune(root: Node) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.visibility_range_end > 0.0:
+			continue
+		if mi.get_aabb().size.length() > SMALL_SIZE or _glows(mi):
+			continue
+		mi.visibility_range_end = SMALL_RANGE
+		mi.visibility_range_end_margin = 4.0
+	for l: Light3D in root.find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D:
+			continue
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = LIGHT_FADE
+		l.distance_fade_length = 20.0
+		l.distance_fade_shadow = 40.0
+
+
+## No shadow from anything under `n`: grass, flowers, a sheet lying on the ground,
+## rock the sun never reaches. Their shadows are specks (or nothing at all) and
+## the shadow pass draws every one of their triangles again. Returns `n`.
+static func shadowless(n: Node) -> Node:
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+static func _glows(mi: MeshInstance3D) -> bool:
+	var mats: Array[Material] = [mi.material_override]
+	for s in mi.mesh.get_surface_count():
+		mats.append(mi.get_active_material(s))
+	for m: Material in mats:
+		if m == null:
+			continue
+		var n := m.resource_name
+		for g: String in GLOWS:
+			if n.contains(g):
+				return true
+		if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+			var p := (m as ShaderMaterial).shader.resource_path
+			if p.contains("lamp") or p.contains("haze") or p.contains("unlit"):
+				return true
+	return false
 
 
 func _zone(title: String, c: Vector2, half: Vector2, y: float, h: float = 6.0) -> void:
