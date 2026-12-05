@@ -262,6 +262,7 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 		joints[name] = j
 		var kit := MeshKit.new()
 		kit.tints = tints
+		kit.atlas = true
 		_segment(kit, name, cloth, look)
 		var mi := MeshInstance3D.new()
 		mi.mesh = kit.commit()
@@ -274,6 +275,7 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 		if name == "head" and String(look.get("hat", "")) != "":
 			# its own mesh, so a load carried on the head can take its place (Npc)
 			var hk := MeshKit.new()
+			hk.atlas = true
 			_hat(hk, String(look.hat))
 			var hat := MeshInstance3D.new()
 			hat.name = "Hat"
@@ -284,7 +286,8 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 
 
 ## Past this a person is a few pixels in the haze and is not drawn at all; a
-## figure is ~20 draw calls, and the hill saw every one in town (docs/AUDIT.md).
+## figure is ~12 draw calls (the atlas, MeshKit.atlas), and the hill saw every
+## one in town (docs/AUDIT.md).
 const DRAW_RANGE := 90.0
 ## Which parts cast a shadow: the body and the legs ground a figure; the arms'
 ## and the hat's shadows are a few pixels and cost a pass each.

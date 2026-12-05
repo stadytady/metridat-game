@@ -558,3 +558,4 @@ DEED_SAGE_OIL,Oil for the hermit's lamp,Масло для светильника
 UI_GOALS_TAB_MAP,Map,Карта
 UI_MAP_NORTH,N,С
 UI_MAP_NOTE,Named are the places you have reached; the numbers say how many of their finds you hold. The arrow is you.,"Подписаны места, где ты уже был; числа — сколько их находок у тебя. Стрелка — это ты."
+UI_MUSIC,Music  %d%%,Музыка  %d%%

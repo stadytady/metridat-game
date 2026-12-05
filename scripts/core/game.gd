@@ -33,6 +33,9 @@ var pad := false
 var invert_y := false
 ## Master volume, 0 (mute) .. 1; set_volume() applies it to the Master bus.
 var master_volume := 1.0
+## The music's own level under the master, 0 (off) .. 1, on the Music bus.
+var music_volume := 0.7
+const MUSIC_BUS := &"Music"
 var psx_effects := true
 ## Camera sway: the head bob and the widening when running. Off for anyone who
 ## gets sick from it; the view then moves only where the player moves it.
@@ -343,6 +346,7 @@ func load_settings() -> void:
 		mouse_sensitivity = clampf(float(cfg.get_value("input", "mouse_sensitivity", 1.0)), 0.1, 4.0)
 		invert_y = bool(cfg.get_value("input", "invert_y", false))
 		master_volume = clampf(float(cfg.get_value("audio", "master_volume", 1.0)), 0.0, 1.0)
+		music_volume = clampf(float(cfg.get_value("audio", "music_volume", 0.7)), 0.0, 1.0)
 		psx_effects = bool(cfg.get_value("video", "psx_effects", true))
 		language = String(cfg.get_value("ui", "language", ""))
 		fov = clampf(float(cfg.get_value("video", "fov", 72.0)), FOV_MIN, FOV_MAX)
@@ -371,6 +375,27 @@ func apply_volume() -> void:
 	var bus := AudioServer.get_bus_index(&"Master")
 	AudioServer.set_bus_mute(bus, master_volume <= 0.0)
 	AudioServer.set_bus_volume_db(bus, volume_db(master_volume))
+	var m := music_bus()
+	AudioServer.set_bus_mute(m, music_volume <= 0.0)
+	AudioServer.set_bus_volume_db(m, volume_db(music_volume))
+
+
+## The Music bus, made on first use and sent to Master: the project has no bus
+## layout file, and the music wants a level of its own.
+static func music_bus() -> int:
+	var i := AudioServer.get_bus_index(MUSIC_BUS)
+	if i < 0:
+		i = AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, MUSIC_BUS)
+		AudioServer.set_bus_send(i, &"Master")
+	return i
+
+
+func set_music_volume(v: float) -> void:
+	music_volume = clampf(v, 0.0, 1.0)
+	apply_volume()
+	save_settings()
 
 
 func set_volume(v: float) -> void:
@@ -422,6 +447,7 @@ func save_settings() -> void:
 	cfg.set_value("input", "mouse_sensitivity", mouse_sensitivity)
 	cfg.set_value("input", "invert_y", invert_y)
 	cfg.set_value("audio", "master_volume", master_volume)
+	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("video", "psx_effects", psx_effects)
 	cfg.set_value("ui", "language", language)
 	cfg.set_value("video", "fov", fov)
