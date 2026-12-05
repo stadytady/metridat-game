@@ -133,6 +133,12 @@ static func park_ok(p: Vector2, ctx: Dictionary = {}) -> bool:
 
 
 func _ready() -> void:
+	# one mesh from constants and seeds: ready-made in an exported build (Baked)
+	Baked.into(self, "flora", _build)
+
+
+func _build() -> Node3D:
+	var root := Node3D.new()
 	var kit := MeshKit.new()
 	var all := spots()
 	for kind: String in all:
@@ -155,7 +161,8 @@ func _ready() -> void:
 	for h: Array in HAWTHORNS:
 		hawthorn(kit, Vector3(h[0], Topo.lowest_ground(h[0], h[1], 0.4), h[1]), h[2], trng)
 	kit.color = Color.WHITE
-	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Flora", &"dirt")))
+	root.add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Flora", &"dirt")))
+	return root
 
 
 ## A blade both ways round (no back faces), from a to the tip, w wide at the foot.
