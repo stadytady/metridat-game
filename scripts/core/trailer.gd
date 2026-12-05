@@ -246,9 +246,21 @@ func _set_time(shot: Dictionary) -> void:
 		Sea.swell = Weather.STORM_SWELL
 	else:
 		Sea.swell = 1.0
+	if weather != Weather.SHOWER and weather != Weather.STORM:
+		_uncover(get_tree().root)
 	if shot.get("lamps", false):
 		for lamp: Lamp in Game.lamps:
 			lamp.interact()
+
+
+## A cut is not a look away: those who took cover in the rain shot would wait
+## for the camera to turn (Weather.duty) and leave the next shot empty. Send
+## them back out at the cut.
+static func _uncover(n: Node) -> void:
+	if n.has_meta(&"cover"):
+		n.set_meta(&"cover", false)
+	for c in n.get_children():
+		_uncover(c)
 
 
 static func _ease(x: float) -> float:
