@@ -135,15 +135,12 @@ func test_the_face_is_painted_on_the_front() -> void:
 		var want := Figure.face_of(look)
 		var found := false
 		for mi: MeshInstance3D in (joints["head"] as Node3D).find_children("*", "MeshInstance3D", false, false):
-			for s in mi.mesh.get_surface_count():
-				if mi.mesh.surface_get_material(s).resource_name != want:
-					continue
-				found = true
-				var v: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-				for i in range(0, v.size(), 3):
-					var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
-					check(n.z < 0.0, "%s faces into the head" % want)
-					check(v[i].z < -0.105, "%s sits inside the head at z %.3f" % [want, v[i].z])
+			var v := MeshKit.vertices_of(mi.mesh, want)
+			found = found or not v.is_empty()
+			for i in range(0, v.size(), 3):
+				var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i])
+				check(n.z < 0.0, "%s faces into the head" % want)
+				check(v[i].z < -0.105, "%s sits inside the head at z %.3f" % [want, v[i].z])
 		check(found, "no %s on the head" % want)
 		# every part hangs something off its joint
 		for name: String in Figure.RIG:

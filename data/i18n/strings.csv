@@ -606,3 +606,4 @@ UI_SLOT_EMPTY,%d · a new walk,%d · новая прогулка
 UI_SLOT_USED,%d · finds %d/%d · %s,%d · находки %d/%d · %s
 UI_SLOT_FORGET,Forget a walk,Забыть прогулку
 UI_SLOT_FORGET_ROW,forget: %s,забыть: %s
+UI_MUSIC,Music  %d%%,Музыка  %d%%

@@ -68,6 +68,13 @@ func _ready() -> void:
 		title.name = "TitleScreen"
 		add_child(title)
 		$HUD.set_visible_ui(false)
+		# the music lives only in the live game: automation and the trailer go without
+		var music := Music.new()
+		music.name = "Music"
+		add_child(music)
+		music.title(true)
+		title.started.connect(music.title.bind(false))
+		title.continued.connect(music.title.bind(false))
 		title.credits_requested.connect($PauseMenu.open_credits)
 		$PauseMenu.credits_closed.connect(title.back_from_credits)
 		title.started.connect(func() -> void:
