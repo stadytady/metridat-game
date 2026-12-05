@@ -109,7 +109,7 @@ func _field() -> void:
 			kit.quad("steppe_field", a, b, c, d, PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]))
 			z += FIELD_CELL
 		x -= FIELD_CELL
-	add_child(kit.build("Field"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Field")))
 
 
 ## Long ridges on the skyline: a unit dome scaled wide and low, so the steppe rolls
@@ -214,7 +214,7 @@ func _near() -> void:
 		kit.color = Color(0.85, 0.83, 0.78)
 		kit.blob("rock", Vector3(x, Topo.terrain(x, z) + rad * 0.2, z), Vector3(rad * 1.3, rad * 0.6, rad), 0.3, rng)
 	kit.color = Color.WHITE
-	add_child(kit.build("NearSteppe"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("NearSteppe")))
 
 
 ## Whether (x, z) is open steppe: not on the hill's terrace or the park, not on
@@ -258,7 +258,7 @@ func _grass() -> void:
 			var a2 := a + PI * 0.5
 			var d2 := Vector3(cos(a2), 0, sin(a2)) * w
 			k.quad("steppe_sway", p - d2, p + d2, p + d2 + up, p - d2 + up, BLADE_UV)
-	add_child(kit.build("Grass"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Grass")))
 
 
 func _flock() -> void:
