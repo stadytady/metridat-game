@@ -13,6 +13,17 @@ const TRANSITION := 12.0
 ## the moon casts none.
 const UNDERGROUND := 1 << 10
 
+
+## Puts `n` and everything under it on the UNDERGROUND layer, out of the sun's
+## and the moon's reach: their shadows leak a little through rock and the moon
+## casts none, so a tomb or a cave would glow. Used by the dream and the cave.
+static func underground(n: Node) -> Node:
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		g.layers = UNDERGROUND
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).layers = UNDERGROUND
+	return n
+
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var env: Environment
