@@ -8,7 +8,7 @@ extends CanvasLayer
 const CARD := Vector2(1180, 720)
 const PAGES := 4
 ## The map's height on its page: what the card has left under the tabs and the note.
-const MAP_H := 470.0
+const MAP_H := 420.0
 
 var _card: PanelContainer
 var _title: Label
@@ -155,6 +155,7 @@ func _quests() -> void:
 			_quest_row(String(Quests.LIST[id]["title"]), s - Quests.TAKEN, Quests.DONE - Quests.TAKEN)
 	var note := UiStyle.label(tr("UI_QUEST_NOTE"), 18, UiStyle.MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = CARD.x - 60.0  # a wrapping label with no width asks a word per line
 	_body.add_child(note)
 
 
@@ -275,6 +276,7 @@ func _map() -> void:
 	_body.add_child(m)
 	var note := UiStyle.label(tr("UI_MAP_NOTE"), 18, UiStyle.MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = CARD.x - 60.0  # a wrapping label with no width asks a word per line
 	_body.add_child(note)
 
 

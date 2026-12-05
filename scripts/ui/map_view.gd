@@ -8,6 +8,8 @@ extends Control
 ## themselves are never marked: where to look is the journal's hint, not a dot.
 ## North (−z) is up, the strait (+x) on the right.
 
+const STEPPE := preload("res://scripts/world/steppe.gd")
+const PARK := preload("res://scripts/world/park.gd")
 ## The part of the world the sketch shows (x, z).
 const WORLD := Rect2(-190.0, -80.0, 300.0, 160.0)
 const INK := Color("#3a2a18")
@@ -23,9 +25,9 @@ static var _shore: PackedVector2Array
 ## The named places: zone key, where its name goes (x, z).
 static func places() -> Array:
 	return [
-		["LOC_HILL", Topo.HILL_CENTER + Vector2(0, -12)],
-		["LOC_STREET", Vector2(-38.0, -7.0)],
-		["LOC_AGORA", Topo.AGORA_CENTER],
+		["LOC_HILL", Topo.HILL_CENTER + Vector2(4, -13)],
+		["LOC_STREET", Vector2(-34.0, 10.0)],
+		["LOC_AGORA", Topo.AGORA_CENTER + Vector2(0, -16)],
 		["LOC_SANCTUARY", Topo.SANCT_CENTER + Vector2(0, -11)],
 		["LOC_SHORE", Vector2(58.0, 30.0)],
 		["LOC_KURGAN", Topo.KURGAN_CENTER],
@@ -102,8 +104,9 @@ func _poly(pts: Array, width: float, col: Color) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
-	var lo := _m(WORLD.position)
-	var hi := _m(WORLD.end)
+	# the world is fitted by its height; the paper and the strait run on to the box's sides
+	var lo := Vector2.ZERO
+	var hi := size
 	# the strait
 	var sea := PackedVector2Array()
 	for p: Vector2 in shore():
@@ -112,19 +115,19 @@ func _draw() -> void:
 	sea.append(Vector2(hi.x, sea[0].y))
 	draw_colored_polygon(sea, SEA)
 	draw_polyline(sea.slice(0, shore().size()), INK, 2.0)
+	var n := shore().size()
 	for i in 6:
-		var y := lerpf(lo.y, hi.y, (i + 0.5) / 6.0)
-		var x := _m(Vector2(Topo.waterline_x(lerpf(WORLD.position.y, WORLD.end.y, (i + 0.5) / 6.0)), 0)).x
-		draw_line(Vector2(x + 18, y), Vector2(hi.x - 10, y), Color(INK, 0.25), 1.0)
+		var at := _m(shore()[int((i + 0.5) / 6.0 * n)])
+		draw_line(Vector2(at.x + 18, at.y), Vector2(hi.x - 10, at.y), Color(INK, 0.25), 1.0)
 	# the steppe's barrows, then the Royal Kurgan
-	for k: Array in Steppe.KURGANS:
+	for k: Array in STEPPE.KURGANS:
 		var c := Vector2(k[0], k[1])
 		if WORLD.has_point(c):
 			_circle(c, k[2] * 0.6, PAPER_DARK, FAINT)
 	_circle(Topo.KURGAN_CENTER, RoyalKurgan.MOUND_R, PAPER_DARK, INK)
 	# the park's walks, the street, the squares
 	for side: float in [1.0, -1.0]:
-		for w: Array in Park.walks(side):
+		for w: Array in PARK.walks(side):
 			_poly(w[0], 2.0, FAINT)
 	_poly(Topo.STREET, 6.0, INK)
 	_rect(Topo.HILL_CENTER, Topo.HILL_HALF, PAPER_DARK, INK)
@@ -135,7 +138,7 @@ func _draw() -> void:
 	_rect(pier_c, Vector2((Topo.pier_x1() - Topo.pier_x0()) / 2.0, Topo.PIER_HALF * 2.0), PAPER_DARK, INK)
 	draw_rect(Rect2(lo, hi - lo), INK, false, 3.0)
 	_names()
-	_compass(Vector2(hi.x - 34, lo.y + 40))
+	_compass(Vector2(hi.x - 34, lo.y + 60))
 	_you()
 
 
@@ -144,7 +147,8 @@ func _text(at: Vector2, s: String, px: int, col: Color) -> void:
 	var fs := UiStyle.scaled(px)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := at + Vector2(-w / 2.0, fs * 0.35)
-	draw_string(f, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PAPER, 0.9))
+	for o: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		draw_string(f, p + o * 1.5, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PAPER)
 	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
@@ -159,7 +163,7 @@ func _names() -> void:
 		var all_found := t.y > 0 and t.x == t.y
 		_text(at, tr(loc), 20, DONE if all_found else INK)
 		if t.y > 0:
-			_text(at + Vector2(0, UiStyle.scaled(22)), "%d / %d" % [t.x, t.y], 17, DONE if all_found else FAINT)
+			_text(at + Vector2(0, UiStyle.scaled(22)), "%d / %d" % [t.x, t.y], 17, DONE if all_found else INK)
 
 
 func _compass(c: Vector2) -> void:
