@@ -4,11 +4,11 @@ extends Node
 ## --write-movie + --fixed-fps make every frame exact, however slow the GPU.
 ##
 ## Afternoon to night, as the game goes, in eight long, slow shots: a crane
-## over the terraced city to the strait, down the slope to the Royal Kurgan's
-## stone front, a storm driving rain down the street to the strait, along the
-## pier to the moored ship at sunset, the masked chorus in the hill theatre at
-## night, Hecate's temple, the dream's stair down into the mound, and the hill
-## at night. A shot may also set the weather ("weather": a Weather kind); the
+## over the terraced city to the strait, low over the steppe in the wind to the
+## Royal Kurgan, a storm driving rain down the street to the strait, the Street
+## of Jars at work late in the day, the masked chorus in the hill theatre at
+## night, the hermit by his lamp under the steppe, the dream's stair down into
+## the mound, and the hill at night. A shot may also set the weather ("weather": a Weather kind); the
 ## storm shot sets the lightning clock so a bolt falls inside it, and the swell
 ## at its height, and both are given back after it. Each
 ## shot sets its own hour (the atmosphere snaps to it) and, after dusk, the
@@ -37,30 +37,31 @@ const SHOTS := [
 	{"t": [0.0, 4.4], "hour": 0.0, "fov": [52.0, 48.0], "caption": "The Cimmerian Bosporus, 4th century BCE",
 		"pos": [Vector3(-54, 37, 54), Vector3(-46, 34, 47), Vector3(-38, 31, 40)],
 		"look": [Vector3(20, 2, 10), Vector3(30, 1.5, 7), Vector3(40, 1, 5)]},
-	# down the slope below the park to the Royal Kurgan: the mound, the cut
-	# between its rubble walls, the stone front with the dromos's narrow mouth
+	# low over the steppe in the wind, the feather grass bowing in waves, to the
+	# Royal Kurgan's mound beyond
 	{"t": [4.4, 8.2], "hour": 0.1, "fov": [46.0, 40.0], "caption": "",
-		"pos": [Vector3(-119.0, 28.8, 50.5), Vector3(-124.5, 27.6, 51.3), Vector3(-129.5, 25.2, 51.8)],
-		"look": [Vector3(-141.0, 26.5, 52.0), Vector3(-141.5, 25.8, 52.0), Vector3(-142.0, 25.2, 52.0)]},
+		"pos": [Vector3(-134.0, 22.6, 1.0), Vector3(-136.5, 22.0, 5.5), Vector3(-139.0, 21.6, 10.0)],
+		"look": [Vector3(-152.0, 26.0, 50.0), Vector3(-152.5, 25.8, 51.0), Vector3(-153.0, 25.6, 52.0)]},
 	# a storm off the strait: down the street between the houses, rain slanting
 	# inland, the swell heavy below, lightning over the water
 	{"t": [8.2, 12.2], "hour": 0.35, "weather": 2, "fov": [54.0, 50.0], "caption": "",
 		"pos": [Vector3(-14.0, 10.3, -0.4), Vector3(-10.0, 9.6, -0.5), Vector3(-6.0, 8.6, -0.8)],
 		"look": [Vector3(40.0, 3.0, 2.0), Vector3(45.0, 2.5, 1.0), Vector3(50.0, 2.0, 0.0)]},
-	# sunset: along the middle of the pier to the Swallow, her crew and the skipper
-	{"t": [12.2, 16.6], "hour": 0.62, "fov": [50.0, 46.0], "caption": "",
-		"pos": [Vector3(70.0, 4.05, -5.6), Vector3(74.0, 4.0, -5.8), Vector3(77.5, 3.95, -6.0)],
-		"look": [Vector3(86.0, 3.4, -8.0), Vector3(87.5, 3.35, -8.2), Vector3(89.0, 3.3, -8.4)]},
+	# late afternoon up the Street of Jars: the cobbler at his last, the fig
+	# seller on her step, people with sacks and jars, Phormion's jars up the hill
+	{"t": [12.2, 16.6], "hour": 0.45, "fov": [50.0, 46.0], "caption": "",
+		"pos": [Vector3(-15.0, 12.3, -0.9), Vector3(-17.0, 12.6, -0.7), Vector3(-19.0, 12.95, -0.5)],
+		"look": [Vector3(-28.0, 12.0, 1.4), Vector3(-30.0, 12.4, 1.0), Vector3(-32.0, 12.8, 0.6)]},
 	# night: the play in the hill theatre, from behind the audience on the tiers,
 	# the masked chorus in the orchestra and the lit city beyond
 	{"t": [16.6, 19.6], "hour": 1.0, "lamps": true, "fov": [48.0, 42.0], "caption": "",
 		"pos": [Vector3(-98.6, 30.9, -1.0), Vector3(-97.8, 30.6, -0.4), Vector3(-97.0, 30.3, 0.2)],
 		"look": [Vector3(-89.0, 28.9, 0.3), Vector3(-88.6, 28.8, 0.1), Vector3(-88.2, 28.7, 0.0)]},
-	# Hecate's temple at night, straight on: the altar fire, the torches, and
-	# through the open doors the triple goddess glowing inside; a slow push-in
-	{"t": [19.6, 22.2], "hour": 1.0, "lamps": true, "fov": [50.0, 40.0], "caption": "",
-		"pos": [Vector3(46.0, 11.3, -17.8), Vector3(46.0, 11.15, -18.9), Vector3(46.0, 11.0, -19.9)],
-		"look": [Vector3(46.0, 9.8, -27.5), Vector3(46.0, 9.85, -29.0), Vector3(46.0, 9.9, -31.0)]},
+	# under the steppe: the hermit's chamber, the old man on his stone by his
+	# lamp, the only light; a slow push-in from the foot of the steps
+	{"t": [19.6, 22.2], "hour": 1.0, "lamps": true, "fov": [56.0, 48.0], "caption": "",
+		"pos": [Vector3(-107.6, 27.3, 72.2), Vector3(-107.1, 27.15, 71.9), Vector3(-106.6, 27.0, 71.6)],
+		"look": [Vector3(-104.3, 26.5, 70.0), Vector3(-104.3, 26.45, 70.0), Vector3(-104.3, 26.4, 70.0)]},
 	# the dream: down the mound's stair under the stepped vault, towards the
 	# lamp in the chamber where someone sleeps
 	{"t": [22.2, 25.4], "hour": 1.25, "lamps": true, "fov": [58.0, 54.0], "caption": "",
@@ -73,6 +74,8 @@ const SHOTS := [
 ]
 
 var _t := 0.0
+## --trailer-from=S: start S seconds in, to frame one shot without the whole film.
+var _from := 0.0
 ## --benchmark: same camera path in real time (no fixed fps), frame times recorded.
 var benchmark := "--benchmark" in OS.get_cmdline_user_args()
 var psx := benchmark or "--psx" in OS.get_cmdline_user_args()
@@ -110,6 +113,13 @@ func _ready() -> void:
 		if n.marker:
 			n.marker.queue_free()
 			n.marker = null
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--trailer-from="):
+			_from = a.trim_prefix("--trailer-from=").to_float()
+	_t = _from
+	# the hermit's lamp burns full in the film, as with oil from the player (not saved)
+	Game.deeds["sage_oil"] = true
+	Game.deed_done.emit("sage_oil")
 	_cam = Camera3D.new()
 	_cam.name = "TrailerCamera"
 	_cam.far = 4000.0
@@ -126,7 +136,7 @@ func _ready() -> void:
 	add_child(music)
 	if not benchmark:
 		music.play()
-	_apply(0.0)
+	_apply(_t)
 
 
 func _build_overlay(vp: SubViewport) -> void:
