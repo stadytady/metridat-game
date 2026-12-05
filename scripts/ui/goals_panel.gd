@@ -1,11 +1,14 @@
 class_name GoalsPanel
 extends CanvasLayer
 ## Tab opens the way-book: what is left to do in the city (quests), what has
-## already been earned (achievements), and the bag: the things in it
-## and the deeds done with them (Goods). Three pages, one card, keys in the footer.
+## already been earned (achievements), the bag: the things in it and the
+## deeds done with them (Goods), and the map of the places reached (MapView).
+## Four pages, one card, keys in the footer.
 
 const CARD := Vector2(1180, 720)
-const PAGES := 3
+const PAGES := 4
+## The map's height on its page: what the card has left under the tabs and the note.
+const MAP_H := 420.0
 
 var _card: PanelContainer
 var _title: Label
@@ -110,6 +113,7 @@ func _refresh() -> void:
 	_tab_buttons[0].text = tr("UI_GOALS_TAB_QUESTS")
 	_tab_buttons[1].text = tr("UI_GOALS_TAB_ACH")
 	_tab_buttons[2].text = tr("UI_GOALS_TAB_BAG")
+	_tab_buttons[3].text = tr("UI_GOALS_TAB_MAP")
 	for i in _tab_buttons.size():
 		# The open page is lit like a pressed key; the other stays plain.
 		_tab_buttons[i].set_pressed_no_signal(i == _page)
@@ -124,8 +128,10 @@ func _refresh() -> void:
 		_quests()
 	elif _page == 1:
 		_achievements()
-	else:
+	elif _page == 2:
 		_bag()
+	else:
+		_map()
 
 
 ## What the slice asks of the player, with a bar for each.
@@ -149,6 +155,7 @@ func _quests() -> void:
 			_quest_row(String(Quests.LIST[id]["title"]), s - Quests.TAKEN, Quests.DONE - Quests.TAKEN)
 	var note := UiStyle.label(tr("UI_QUEST_NOTE"), 18, UiStyle.MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = CARD.x - 60.0  # a wrapping label with no width asks a word per line
 	_body.add_child(note)
 
 
@@ -261,6 +268,18 @@ func _bag() -> void:
 
 
 ## The bag as [name key, count] rows, in the catalogue's order.
+func _map() -> void:
+	var m := MapView.new()
+	m.name = "Map"
+	m.custom_minimum_size = Vector2(0, MAP_H)
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.add_child(m)
+	var note := UiStyle.label(tr("UI_MAP_NOTE"), 18, UiStyle.MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = CARD.x - 60.0  # a wrapping label with no width asks a word per line
+	_body.add_child(note)
+
+
 static func bag_lines(bag: Dictionary) -> Array:
 	var out := []
 	for id: String in Goods.LIST:

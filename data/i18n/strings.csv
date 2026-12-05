@@ -555,4 +555,7 @@ LOC_SAGE_LAMP_1,It does. Tonight I read three sherds that had waited a month for
 LOC_SAGE_CHOICE_SAW,I saw the blocks they cut for the king's tomb.,"Я видел блоки, которые тешут для царской гробницы."
 LOC_SAGE_SAW_1,"They take the stone from over my head and lay it over a dead king. So the hill walks out onto the steppe, one block at a time.","Камень берут у меня над головой и кладут над мёртвым царём. Так холм и уходит в степь, по одному камню."
 DEED_SAGE_OIL,Oil for the hermit's lamp,Масло для светильника отшельника
+UI_GOALS_TAB_MAP,Map,Карта
+UI_MAP_NORTH,N,С
+UI_MAP_NOTE,Named are the places you have reached; the numbers say how many of their finds you hold. The arrow is you.,"Подписаны места, где ты уже был; числа — сколько их находок у тебя. Стрелка — это ты."
 UI_MUSIC,Music  %d%%,Музыка  %d%%
