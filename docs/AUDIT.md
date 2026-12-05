@@ -58,9 +58,9 @@
 
 ## 4. Технический долг
 
-- [x] `scripts/core/director.gd` — 1518 строк: обход, кадры, шеренги, клипы в одном файле. Разделить. Кадры и клипы — `scripts/core/shots.gd`, в `director.gd` остался обход (1150 строк).
-- [x] `scripts/world/backdrop.gd` — 1322 строки: вынести прохожих и сторожа. Люди переулков — `scripts/world/lane_folk.gd` (`LaneFolk`).
-- [x] `_underground` скопирован в `dream.gd` и `sage_cave.gd` — одно место: `Atmosphere.underground()`.
+- [x] `scripts/core/director.gd` — 1518 строк: обход, кадры, шеренги, клипы в одном файле. Разделить. Кадры и клипы — `scripts/core/shots.gd`, в `director.gd` остался обход (1150 строк) (#147).
+- [x] `scripts/world/backdrop.gd` — 1322 строки: вынести прохожих и сторожа. Люди переулков — `scripts/world/lane_folk.gd` (`LaneFolk`) (#147).
+- [x] `_underground` скопирован в `dream.gd` и `sage_cave.gd` — одно место: `Atmosphere.underground()` (#147).
 
 ## 5. Что добавить
 
