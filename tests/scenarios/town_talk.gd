@@ -17,9 +17,15 @@ func run() -> void:
 			heard.append(who + "|" + line)
 	Game.bark_requested.connect(on_bark)
 	step("Kallias and the boy")
-	var t0 := Time.get_ticks_msec()
-	while heard.size() < 2 and Time.get_ticks_msec() - t0 < 20000:
+	var talk: TownTalk = main().world.get_node("TownTalk")
+	# TownTalk keeps game time, and the hill's pair may have taken the town's
+	# turn at spawn: forget it, and wait in game seconds, not on the wall clock
+	# (a rendered run at --fixed-fps 15 on a slow GPU gets far fewer frames)
+	talk._last_any = -INF
+	var waited := 0.0
+	while heard.size() < 2 and waited < TownTalk.LINE_EVERY * 4.0 + 5.0:
 		await seconds(0.25)
+		waited += 0.25
 	check(heard.size() >= 2, "the wheel was quiet: %s" % [heard])
 	if heard.size() >= 2:
 		check(heard[0].split("|")[0] in ["NPC_POTTER_NAME", "NPC_BOY_NAME"], "a stranger talked at the wheel: %s" % heard[0])
@@ -27,7 +33,6 @@ func run() -> void:
 	check(hud.bark_shown().contains(":"), "the HUD shows no line: '%s'" % hud.bark_shown())
 	await shot("wheel_talk")
 	step("quiet after dusk")
-	var talk: TownTalk = main().world.get_node("TownTalk")
 	while not talk._on.is_empty():
 		await seconds(0.25)  # an exchange under way is let finish
 	Game.time_override = DayCycle.LAMPS_ON + 0.02
