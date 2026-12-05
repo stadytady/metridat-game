@@ -6,8 +6,9 @@ extends "res://tests/test_case.gd"
 
 ## Surfaces drawn from the hill's lookout (a shadow-casting one twice: the
 ## shadow pass draws it again). Measured 3592 surfaces / ~5500 draws before
-## draw ranges; keep a margin over what it is now, not over what it was.
-const HILL_BUDGET := 3300
+## draw ranges, ~3000 after, ~2400 with the figure atlas; keep a margin over
+## what it is now, not over what it was.
+const HILL_BUDGET := 2700
 ## Triangles that cast a shadow, the whole world: the shadow pass draws them all
 ## again. Grass, flowers and the straw sheet cast none (World.shadowless): with
 ## them it was ~320k, without ~230k (terrain, houses, park, mounds).

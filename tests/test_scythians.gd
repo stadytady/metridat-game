@@ -64,10 +64,7 @@ func _materials(root: Node, joint: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var j: Node = root.find_child(joint, true, false)
 	for mi: MeshInstance3D in j.find_children("*", "MeshInstance3D", false, false):
-		for i in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(i)
-			if m != null:
-				out.append(m.resource_name)
+		out.append_array(MeshKit.materials_of(mi.mesh))
 	return out
 
 
