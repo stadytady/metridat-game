@@ -740,7 +740,8 @@ def materials():
 SR = 22050
 
 
-LOOPS = {"wind", "waves", "fire", "dream_drone", "market", "wheel", "cicada", "symposium", "chorus", "rain", "gale"}
+LOOPS = {"wind", "waves", "fire", "dream_drone", "market", "wheel", "cicada", "symposium", "chorus", "rain", "gale",
+         "music_title"}
 
 
 def write_wav(name: str, x: np.ndarray) -> None:
@@ -1666,6 +1667,12 @@ def main() -> None:
     drips(np.random.default_rng(559))
     # the cobbler at his door on the Street of Jars (StreetLife)
     cobbler(np.random.default_rng(560))
+    # the music (Music): the title, dusk, the dream, a find, phrases by day
+    music_title(np.random.default_rng(561))
+    music_dusk(np.random.default_rng(562))
+    music_dream(np.random.default_rng(563))
+    music_find(np.random.default_rng(564))
+    music_day(np.random.default_rng(565))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")
@@ -1947,6 +1954,148 @@ def cobbler(rng):
     write_wav("cobbler", norm(out, 0.6))
 
 
+# ---------------------------------------------------------------- music
+# Lyre (Karplus-Strong, `pluck`) and aulos (a double reed: odd-heavy harmonics
+# through a reedy band, breath, a late vibrato) in D Dorian - the trailer's
+# key, so the game and its trailer sound of one place. No sources are claimed:
+# the tunes are the game's own, the instruments only what they were.
+
+# D Dorian from D3: D E F G A B C D ... (index 7 = D4, 14 = D5)
+MUSIC_SCALE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63,
+               293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25,
+               587.33, 659.25, 698.46]
+
+
+def _put(out: np.ndarray, x: np.ndarray, at: float, wrap: bool = False) -> None:
+    """Adds `x` at `at` seconds; with `wrap` the tail comes round to the start
+    (a loop's last notes ring on into its first bars)."""
+    i = int(at * SR)
+    if wrap:
+        np.add.at(out, (np.arange(len(x)) + i) % len(out), x)
+    else:
+        j = min(len(out), i + len(x))
+        out[i:j] += x[:j - i]
+
+
+def aulos(freq: float, dur: float, rng, vib: float = 5.2, bright: float = 1.0) -> np.ndarray:
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    f = freq * (1 + 0.007 * np.sin(2 * np.pi * vib * t) * np.clip((t - 0.25) / 0.5, 0, 1))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tone = np.zeros(n)
+    for k in range(1, 11):
+        tone += (1.0 if k % 2 else 0.55) / k ** (1.1 - 0.25 * bright) * np.sin(k * ph)
+    tone = bandpass(tone, 280, 2400 + 1200 * bright) + 0.04 * bandpass(rng.standard_normal(n), 1500, 4500)
+    env = np.clip(t / 0.07, 0, 1) * np.clip((dur - t) / 0.18, 0, 1)
+    return tone * env
+
+
+def _drone(n: int, freqs, loop: bool = False) -> np.ndarray:
+    """A soft drone; looped, each partial makes whole cycles over the loop."""
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for f, a in freqs:
+        if loop:
+            f = round(f * n / SR) * SR / n
+        ph = 2 * np.pi * f * t
+        out += a * (np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.1 * np.sin(3 * ph))
+    return out
+
+
+def _wrap_reverb(x: np.ndarray, rng, seconds: float = 2.2, mix: float = 0.35) -> np.ndarray:
+    """Reverb that wraps round, for a loop: the tail of the end lands on the start."""
+    n = len(x)
+    m = int(SR * seconds)
+    ir = rng.standard_normal(m) * np.exp(-np.arange(m) / (SR * seconds / 5))
+    wet = np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(ir, n), n)
+    return x * (1 - mix) + norm(wet, np.max(np.abs(x))) * mix
+
+
+def _phrase(out, notes, beat, at, rng, gain=0.6, wrap=False, ring=2.8):
+    """notes: (beat, scale index) pairs, played on the lyre, each a little
+    early or late and louder or softer, as a hand plays."""
+    for b, k in notes:
+        p = pluck(MUSIC_SCALE[k], ring, rng) * gain * rng.uniform(0.8, 1.05)
+        _put(out, p, at + b * beat + rng.uniform(-0.012, 0.012), wrap)
+
+
+def music_title(rng):
+    """The title screen: a slow lyre tune over a quiet drone, 38.4 s, looping
+    without a seam (the drone makes whole cycles, the last notes and the
+    reverb ring on into the first bars)."""
+    beat = 0.6
+    dur = 64 * beat
+    n = int(SR * dur)
+    out = 0.16 * _drone(n, ((73.42, 1.0), (110.0, 0.5), (146.83, 0.3)), loop=True)
+    a = [(0, 11), (2, 14), (3, 13), (4, 11), (6, 10), (7, 9), (8, 8), (10, 7), (12, 11), (14, 9)]
+    b = [(0, 9), (1, 10), (2, 11), (4, 13), (6, 11), (7, 10), (8, 9), (9, 8), (10, 9), (12, 7), (12, 4)]
+    for at, notes, gain in ((0, a, 0.6), (16, b, 0.55), (32, a, 0.6), (48, b, 0.5)):
+        _phrase(out, notes, beat, at * beat, rng, gain, wrap=True)
+    # a low string under the start of each half
+    for at in (0, 32):
+        _put(out, pluck(MUSIC_SCALE[0], 4.0, rng, 0.998) * 0.5, at * beat, wrap=True)
+    write_wav("music_title", norm(_wrap_reverb(out, rng), 0.7))
+
+
+def music_dusk(rng):
+    """When the lamps are lit: the aulos over its own drone pipe, slower and
+    lower than the day, the lyre answering; 26 s, fading out."""
+    dur = 26.0
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    _put(out, aulos(MUSIC_SCALE[7], dur - 1.0, rng, vib=4.0, bright=0.3) * 0.22, 0.5)
+    tune = [(0.8, 11, 1.6), (2.4, 10, 0.8), (3.2, 9, 1.2), (4.4, 8, 0.6), (5.0, 9, 2.4),
+            (8.0, 11, 1.0), (9.0, 12, 0.8), (9.8, 11, 1.2), (11.0, 10, 0.8), (11.8, 9, 3.0),
+            (15.6, 9, 0.8), (16.4, 8, 0.8), (17.2, 7, 4.0)]
+    for at, k, d in tune:
+        _put(out, aulos(MUSIC_SCALE[k], d + 0.15, rng, bright=0.8) * 0.5, at)
+    _phrase(out, [(0, 7), (0.05, 11), (1.5, 9), (3, 7)], 1.0, 21.0, rng, 0.45, ring=4.0)
+    out *= np.clip(t / 1.5, 0, 1) * np.clip((dur - t) / 4.0, 0, 1)
+    write_wav("music_dusk", norm(reverb(out, rng, 2.4, 0.4), 0.65))
+
+
+def music_dream(rng):
+    """Falling asleep in the sanctuary: low single strings far apart, an aulos
+    a long way off bending down to D, much reverb; 28 s, played over the
+    dream's own drone."""
+    dur = 28.0
+    n = int(SR * dur)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for at, k in ((0.5, 0), (4.0, 4), (8.5, 2), (13.0, 0), (17.5, 3), (22.0, 0)):
+        _put(out, pluck(MUSIC_SCALE[k], 5.0, rng, 0.998) * 0.55, at)
+    for at, k, d in ((6.0, 11, 3.0), (14.5, 10, 2.5), (19.0, 9, 2.0), (21.2, 7, 4.5)):
+        _put(out, lowpass(aulos(MUSIC_SCALE[k], d, rng, vib=3.5, bright=0.2), 1200) * 0.3, at)
+    out *= np.clip(t / 2.0, 0, 1) * np.clip((dur - t) / 5.0, 0, 1)
+    write_wav("music_dream", norm(reverb(out, rng, 3.5, 0.55), 0.6))
+
+
+def music_find(rng):
+    """A find: the lyre runs up D - A - D and rests on A and D together; 3.2 s."""
+    dur = 3.2
+    out = np.zeros(int(SR * dur))
+    _phrase(out, [(0, 7), (1, 11), (2, 14), (3.2, 11), (3.24, 14)], 0.12, 0.02, rng, 0.6, ring=2.6)
+    t = np.arange(len(out)) / SR
+    out *= np.clip((dur - t) / 0.6, 0, 1)
+    write_wav("music_find", norm(reverb(out, rng, 1.8, 0.3), 0.6))
+
+
+def music_day(rng):
+    """Phrases by day, one now and then when a new place is reached: three
+    short lyre tunes, 9-11 s each, each from the same mode but its own."""
+    tunes = [
+        [(0, 11), (1, 13), (2, 14), (4, 13), (5, 11), (6, 10), (8, 11)],
+        [(0, 7), (1, 9), (2, 11), (3, 10), (4, 9), (6, 8), (7, 7), (7.05, 4)],
+        [(0, 14), (1.5, 13), (2, 11), (3, 12), (4, 11), (5, 9), (6, 10), (8, 9), (8.05, 7)],
+    ]
+    for i, notes in enumerate(tunes):
+        dur = notes[-1][0] * 0.62 + 3.5
+        out = np.zeros(int(SR * dur))
+        _phrase(out, notes, 0.62, 0.05, rng, 0.55)
+        t = np.arange(len(out)) / SR
+        out *= np.clip((dur - t) / 1.5, 0, 1)
+        write_wav("music_day_%d" % i, norm(reverb(out, rng, 2.0, 0.35), 0.55))
 # The figure atlas: the textures people are made of, packed into one 128 px
 # sheet so each limb of a figure is one surface (one draw call) instead of two
 # or three (docs/AUDIT.md). texture name -> (x, y, size) in pixels; each texture
