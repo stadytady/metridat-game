@@ -20,6 +20,8 @@ var _sens_label: Label
 var _sens: HSlider
 var _vol_label: Label
 var _vol: HSlider
+var _music_label: Label
+var _music: HSlider
 var _fov_label: Label
 var _fov: HSlider
 var _invert: CheckBox
@@ -101,6 +103,10 @@ func _build_main() -> VBoxContainer:
 	left.add_child(_vol_label)
 	_vol = _slider(0.0, 1.0, 0.05, _on_volume)
 	left.add_child(_vol)
+	_music_label = UiStyle.label("", 24)
+	left.add_child(_music_label)
+	_music = _slider(0.0, 1.0, 0.05, _on_music)
+	left.add_child(_music)
 	_fov_label = UiStyle.label("", 24)
 	left.add_child(_fov_label)
 	_fov = _slider(Game.FOV_MIN, Game.FOV_MAX, 1.0, _on_fov)
@@ -411,6 +417,7 @@ func _notification(what: int) -> void:
 func _labels() -> void:
 	_sens_label.text = tr("UI_SENSITIVITY") % Game.mouse_sensitivity
 	_vol_label.text = tr("UI_VOLUME") % roundi(Game.master_volume * 100.0)
+	_music_label.text = tr("UI_MUSIC") % roundi(Game.music_volume * 100.0)
 	_fov_label.text = tr("UI_FOV") % roundi(Game.fov)
 	_text_label.text = tr("UI_TEXT_SIZE") % roundi(Game.text_scale * 100.0)
 
@@ -422,6 +429,7 @@ func is_open() -> bool:
 func open() -> void:
 	_sens.set_value_no_signal(Game.mouse_sensitivity)
 	_vol.set_value_no_signal(Game.master_volume)
+	_music.set_value_no_signal(Game.music_volume)
 	_fov.set_value_no_signal(Game.fov)
 	_labels()
 	_invert.set_pressed_no_signal(Game.invert_y)
@@ -482,6 +490,11 @@ func _on_text(v: float) -> void:
 func _on_volume(v: float) -> void:
 	Game.set_volume(v)
 	_vol_label.text = tr("UI_VOLUME") % roundi(v * 100.0)
+
+
+func _on_music(v: float) -> void:
+	Game.set_music_volume(v)
+	_music_label.text = tr("UI_MUSIC") % roundi(v * 100.0)
 
 
 func _on_fov(v: float) -> void:
