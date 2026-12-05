@@ -85,7 +85,7 @@ func _ready() -> void:
 			$HUD.set_visible_ui(true)
 			_restore(SaveGame.read())
 			_start_saving("continued"))
-		title.open(SaveGame.exists())
+		title.open()
 
 
 ## How big the world's image is for a window (canvas) of this size, and the

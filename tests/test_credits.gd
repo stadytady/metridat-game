@@ -50,7 +50,8 @@ func test_the_title_opens_the_credits_and_gets_them_back() -> void:
 	var events := []
 	title.started.connect(func() -> void: events.append("started"))
 	menu.closed.connect(func() -> void: events.append("closed"))
-	title.open(false)
+	title.paths = ["user://no_save_here.cfg", "user://no_save_here.cfg", "user://no_save_here.cfg"]
+	title.open()
 	title.finish_intro()
 	title._credits.grab_focus()
 	var ev := InputEventAction.new()
