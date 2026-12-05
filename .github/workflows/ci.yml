@@ -158,7 +158,13 @@ jobs:
     # one adds the pictures to its report and uploads it as -full.
     needs: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 45  # 19 scenarios rendered on lavapipe ran past 35
+    # three shards in parallel: 24 scenarios in one job took 30 of its 45 minutes
+    # and every new one added more (tools/qa_shots.sh SHARD=k/n)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Cache Godot
@@ -189,10 +195,10 @@ jobs:
       - name: Scenarios with frames
         run: |
           godot --headless --path . --import >/dev/null 2>&1 || true
-          tools/qa_shots.sh build/qa
+          SHARD=${{ matrix.shard }}/3 tools/qa_shots.sh build/qa
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: panticapaeum-qa-report-full
+          name: panticapaeum-qa-report-full-${{ matrix.shard }}
           path: build/qa
           if-no-files-found: warn
