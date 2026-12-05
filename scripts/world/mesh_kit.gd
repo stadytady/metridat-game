@@ -15,6 +15,27 @@ var color := Color.WHITE
 ## Per-material tints on top of `color` (material name -> Color; alpha ignored):
 ## one person's skin, hair and dye shade without a material of their own.
 var tints := {}
+## Route materials drawn from one of ATLAS_TILES into the single `figure_atlas`
+## surface (material tint baked into the vertex colour, uv_scale into the UV,
+## the tile in CUSTOM0): a figure segment of skin, cloth, belt and face is one
+## draw call instead of three or four.
+var atlas := false
+
+const ATLAS := "figure_atlas"
+const ATLAS_SIZE := 128.0
+## texture -> [x, y, size] in pixels; the same layout as ATLAS_TILES in
+## tools/gen_assets.py, which draws the sheet (test_figure_atlas compares).
+const ATLAS_TILES := {
+	"chiton": [0, 0, 64],
+	"skin": [64, 0, 32], "hair": [96, 0, 32],
+	"fleece": [64, 32, 32], "basket": [96, 32, 32],
+	"fur": [0, 64, 32], "white": [32, 64, 32], "face_bare": [64, 64, 32], "face_short": [96, 64, 32],
+	"face_beard": [0, 96, 32], "face_woman": [32, 96, 32],
+}
+static var _atlas_of := {}
+## Atlas materials in the order met: CUSTOM0.w holds the index, so a mesh still
+## tells which material each triangle was (hem from belt, though both are white).
+static var _atlas_names: Array[String] = []
 
 var _tools := {}
 var _colliders: Array = []
@@ -25,8 +46,66 @@ func _st(mat: String) -> SurfaceTool:
 	if st == null:
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		if mat == ATLAS:
+			st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 		_tools[mat] = st
 	return st
+
+
+## [tile (x, y, size in 0..1, material index), linear tint, uv_scale] for a psx_lit material
+## whose texture is on the atlas; empty for any other.
+static func atlas_entry(mat: String) -> Array:
+	if _atlas_of.has(mat):
+		return _atlas_of[mat]
+	var e := []
+	var m := Mats.get_mat(mat) as ShaderMaterial
+	if m != null and m.shader != null and m.shader.resource_path.ends_with("psx_lit.gdshader"):
+		var tex := m.get_shader_parameter("albedo_tex") as Texture2D
+		var key := tex.resource_path.get_file().get_basename() if tex != null else ""
+		if ATLAS_TILES.has(key):
+			var t: Array = ATLAS_TILES[key]
+			var tint: Color = m.get_shader_parameter("tint")
+			var sc: Vector2 = m.get_shader_parameter("uv_scale")
+			# the shader reads `tint` as source_color: sRGB, so linear it here
+			e = [Color(t[0] / ATLAS_SIZE, t[1] / ATLAS_SIZE, t[2] / ATLAS_SIZE, _atlas_names.size()),
+				tint.srgb_to_linear(), sc]
+			_atlas_names.append(mat)
+	_atlas_of[mat] = e
+	return e
+
+
+## Vertices (three per triangle) that `mesh` draws with material `mat`, on its
+## own surface or on the atlas: tests look for a face or a belt either way.
+static func vertices_of(mesh: Mesh, mat: String) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s in mesh.get_surface_count():
+		var name := mesh.surface_get_material(s).resource_name
+		var a := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if name == mat:
+			out.append_array(v)
+		elif name == ATLAS:
+			var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+			for i in v.size():
+				if _atlas_names[int(c[i * 4 + 3])] == mat:
+					out.append(v[i])
+	return out
+
+
+## Every material `mesh` draws with, those on the atlas by their own name.
+static func materials_of(mesh: Mesh) -> PackedStringArray:
+	var out := PackedStringArray()
+	for s in mesh.get_surface_count():
+		var name := mesh.surface_get_material(s).resource_name
+		if name != ATLAS:
+			out.append(name)
+			continue
+		var c: PackedFloat32Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_CUSTOM0]
+		for i in range(3, c.size(), 4):
+			var m := _atlas_names[int(c[i])]
+			if not m in out:
+				out.append(m)
+	return out
 
 
 func is_empty() -> bool:
@@ -41,15 +120,25 @@ func tri(mat: String, a: Vector3, b: Vector3, c: Vector3, ua: Vector2, ub: Vecto
 	if n.length_squared() < 1e-12:
 		return
 	n = n.normalized()
-	var st := _st(mat)
 	var col := color
 	if tints.has(mat):
 		var t: Color = tints[mat]
 		col = Color(color.r * t.r, color.g * t.g, color.b * t.b, color.a)
+	var e := atlas_entry(mat) if atlas else []
+	if not e.is_empty():
+		var k: Color = e[1]
+		var sc: Vector2 = e[2]
+		col = Color(col.r * k.r, col.g * k.g, col.b * k.b, col.a)
+		ua *= sc
+		ub *= sc
+		uc *= sc
+	var st := _st(ATLAS if not e.is_empty() else mat)
 	for v: Array in [[pa, ua], [pc, uc], [pb, ub]]:
 		st.set_normal(n)
 		st.set_color(col)
 		st.set_uv(v[1])
+		if not e.is_empty():
+			st.set_custom(0, e[0])
 		st.add_vertex(v[0])
 
 

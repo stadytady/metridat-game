@@ -708,6 +708,9 @@ MATERIALS = {
     # fleece, coloured per person by vertex tint (Figure). "hair" is near black
     # and no tint can lighten it.
     "hair_pale": ("psx_lit", "fleece", "#ffffff", (2.0, 2.0)),
+    # The figures' sheet (figure_atlas()): each part keeps its own material's
+    # tint and scale, carried per vertex; the tile comes in CUSTOM0 (psx_atlas).
+    "figure_atlas": ("psx_atlas", "figure_atlas", "#ffffff", (1.0, 1.0)),
 }
 # psx_sway materials: (lean of a tip in a full gust in m, lightening, rooted)
 SWAY = {"steppe_sway": (0.32, 0.3, True), "steppe_field": (0.0, 0.26, False)}
@@ -1670,6 +1673,8 @@ def main() -> None:
     music_dream(np.random.default_rng(563))
     music_find(np.random.default_rng(564))
     music_day(np.random.default_rng(565))
+    # the figures' parts in one texture, so a person draws in a call a limb
+    figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")
 
 
@@ -2091,6 +2096,31 @@ def music_day(rng):
         t = np.arange(len(out)) / SR
         out *= np.clip((dur - t) / 1.5, 0, 1)
         write_wav("music_day_%d" % i, norm(reverb(out, rng, 2.0, 0.35), 0.55))
+# The figure atlas: the textures people are made of, packed into one 128 px
+# sheet so each limb of a figure is one surface (one draw call) instead of two
+# or three (docs/AUDIT.md). texture name -> (x, y, size) in pixels; each texture
+# is scaled (nearest) to fill its tile once. `cloth` (64 px) stays out: it would
+# have to be halved, and few wear it. MeshKit.ATLAS_TILES mirrors this layout;
+# test_figure_atlas compares them.
+ATLAS_TILES = {
+    "chiton": (0, 0, 64),
+    "skin": (64, 0, 32), "hair": (96, 0, 32),
+    "fleece": (64, 32, 32), "basket": (96, 32, 32),
+    "fur": (0, 64, 32), "white": (32, 64, 32), "face_bare": (64, 64, 32), "face_short": (96, 64, 32),
+    "face_beard": (0, 96, 32), "face_woman": (32, 96, 32),
+}
+
+
+def figure_atlas():
+    """Composes the sheet from the textures already written; no rng, so it
+    changes only when one of them does."""
+    sheet = np.zeros((128, 128, 3), np.uint8)
+    for name, (x, y, size) in ATLAS_TILES.items():
+        img = Image.open(TEX / f"{name}.png").convert("RGB")
+        # one repeat of the texture fills the tile, so UVs keep their scale
+        a = np.asarray(img.resize((size, size), Image.NEAREST))
+        sheet[y:y + size, x:x + size] = a
+    save("figure_atlas", sheet)
 
 
 if __name__ == "__main__":

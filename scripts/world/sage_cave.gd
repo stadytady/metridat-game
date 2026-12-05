@@ -216,7 +216,7 @@ func _ready() -> void:
 	add_child(outer.build("SageRock"))
 	var deep: Node3D = preload("res://scripts/world/world.gd").shadowless(inner.build("SageCave"))
 	add_child(deep)
-	_underground(deep)
+	ATM.underground(deep)
 	_sage()
 	_light()
 	var drip := AudioStreamPlayer3D.new()
@@ -303,14 +303,7 @@ func _sage() -> void:
 	var d := SAGE - SAGE_FACES
 	n.rotation.y = atan2(d.x, d.y)
 	add_child(n)
-	_underground(n)
-
-
-## Out of the sun's and the moon's reach: their shadows leak a little through
-## rock and the moon casts none, and the chamber would glow (ATM.UNDERGROUND).
-static func _underground(n: Node) -> void:
-	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
-		g.layers = ATM.UNDERGROUND
+	ATM.underground(n)
 
 
 func _light() -> void:

@@ -38,7 +38,6 @@ func _run() -> void:
 	# the walkthrough's bot, idle: no mode flag, so it only lends its steps
 	bot = DIRECTOR.new()
 	bot.name = "Director"
-	bot._out = out.path_join("shots")
 	get_parent().add_child(bot)
 	_scenario = script.new()
 	_scenario.runner = self

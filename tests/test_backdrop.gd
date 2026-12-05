@@ -120,7 +120,7 @@ func test_the_voices_stand_at_the_walls() -> void:
 ## the route comes back to where it started.
 func test_the_walkers_keep_to_their_streets() -> void:
 	var houses: Array = B.plan()
-	var routes: Array = B.walker_routes()
+	var routes: Array = LaneFolk.walker_routes()
 	check(routes.size() >= 4, "only %d walkers on the terrace streets" % routes.size())
 	var lanes: Array = B.streets() + B.stairs()
 	var streets := {}
@@ -148,13 +148,13 @@ func test_the_walkers_keep_to_their_streets() -> void:
 ## one kind, and each has somebody at it whose pose really exists.
 func test_the_porches_hold_work_that_can_be_seen() -> void:
 	var houses: Array = B.plan()
-	var scenes: Array = B.porch_scenes(houses)
+	var scenes: Array = LaneFolk.porch_scenes(houses)
 	check(scenes.size() >= 3, "only %d porch scenes" % scenes.size())
 	var kinds := {}
 	for s: Dictionary in scenes:
 		var at: Vector3 = s.pos
 		check(absf(at.y - Topo.surface(at.x, at.z)) < 0.01, "a %s stands off the ground at %s" % [s.kind, at])
-		check(B.on_house(houses, at.x, at.z, B.PORCH_OUT + 0.5), "a %s stands away from its wall (%s)" % [s.kind, at])
+		check(B.on_house(houses, at.x, at.z, LaneFolk.PORCH_OUT + 0.5), "a %s stands away from its wall (%s)" % [s.kind, at])
 		check(B._dist_to(B.streets(), Vector2(at.x, at.z)) > B.LANE_HALF - 0.45,
 				"a %s blocks the lane at %s" % [s.kind, at])
 		check(not Topo.is_reserved(at.x, at.z, 1.0), "a %s stands on the walked ground at %s" % [s.kind, at])
@@ -165,7 +165,7 @@ func test_the_porches_hold_work_that_can_be_seen() -> void:
 	var walls: Array = B.terrace_walls(houses)
 	check(not walls.is_empty(), "no retaining walls to keep clear of")
 	for s: Dictionary in scenes:
-		for p: Dictionary in B.porch_people(s):
+		for p: Dictionary in LaneFolk.porch_people(s):
 			var d: float = B.terrace_wall_distance(walls, Vector2(p.pos.x, p.pos.z))
 			check(d > 0.9, "someone at a %s sits %.2f m behind a retaining wall at %s" % [s.kind, d, p.pos])
 		# beside the door, never on its threshold and steps
@@ -173,7 +173,7 @@ func test_the_porches_hold_work_that_can_be_seen() -> void:
 		for s: Dictionary in scenes:
 			var basis := Basis.from_euler(Vector3(0, hs.yaw, 0))
 			var local: Vector3 = basis.inverse() * (s.pos - Vector3(hs.pos.x, s.pos.y, hs.pos.y))
-			if absf(local.z - (hs.d / 2.0 + B.PORCH_OUT)) < 0.05 and absf(local.x) < hs.w / 2.0:
+			if absf(local.z - (hs.d / 2.0 + LaneFolk.PORCH_OUT)) < 0.05 and absf(local.x) < hs.w / 2.0:
 				check(absf(local.x - float(hs.opts.get("door_x", 0.0))) > 1.0, "a %s sits on a doorstep at %s" % [s.kind, s.pos])
 	# the poses the scenes put people in must be real ones
 	for pose: String in ["weave", "mender", "sit", "stoke", "sit_think", "think"]:
@@ -186,15 +186,15 @@ func test_the_porches_hold_work_that_can_be_seen() -> void:
 func test_porch_people_face_their_work_and_sit_on_something() -> void:
 	var houses: Array = B.plan()
 	var faced_wall := 0
-	for s: Dictionary in B.porch_scenes(houses):
+	for s: Dictionary in LaneFolk.porch_scenes(houses):
 		var out := Basis.from_euler(Vector3(0, float(s.yaw), 0)) * Vector3(0, 0, 1)
-		var people: Array = B.porch_people(s)
+		var people: Array = LaneFolk.porch_people(s)
 		check(not people.is_empty(), "a %s scene with nobody at it" % s.kind)
 		for p: Dictionary in people:
 			var at: Vector3 = p.pos
 			check(absf(at.y - Topo.surface(at.x, at.z)) < 0.01, "someone at a %s stands %.2f off the ground" % [s.kind, at.y - Topo.surface(at.x, at.z)])
 			check(not B.on_house(houses, at.x, at.z, 0.0), "someone at a %s is inside a house at %s" % [s.kind, at])
-			var yaw := B.face_yaw(at, p.faces)
+			var yaw := LaneFolk.face_yaw(at, p.faces)
 			var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 			var want: Vector3 = (p.faces as Vector3) - at
 			want.y = 0.0
@@ -229,13 +229,13 @@ func test_the_distance_to_a_retaining_wall() -> void:
 func test_the_walkers_are_neighbours_not_a_crowd() -> void:
 	var looks := {}
 	var loads := 0
-	for r: Dictionary in B.walker_routes():
-		var kind: Dictionary = B.WALKERS[int(r.kind) % B.WALKERS.size()]
+	for r: Dictionary in LaneFolk.walker_routes():
+		var kind: Dictionary = LaneFolk.WALKERS[int(r.kind) % LaneFolk.WALKERS.size()]
 		looks[str(kind.look)] = true
 		if String(kind.load) != "":
 			loads += 1
-	check(looks.size() == B.walker_routes().size(), "%d walkers share %d looks" % [B.walker_routes().size(), looks.size()])
-	check(B.walker_routes().size() >= 6, "only %d walkers on the terrace streets" % B.walker_routes().size())
+	check(looks.size() == LaneFolk.walker_routes().size(), "%d walkers share %d looks" % [LaneFolk.walker_routes().size(), looks.size()])
+	check(LaneFolk.walker_routes().size() >= 6, "only %d walkers on the terrace streets" % LaneFolk.walker_routes().size())
 	check(loads >= 3, "only %d walkers carry anything" % loads)
 
 
@@ -271,7 +271,7 @@ func test_the_lane_has_its_own_well() -> void:
 ## there is more than one kind of them.
 func test_the_back_streets_have_their_animals() -> void:
 	var houses: Array = B.plan()
-	var spots: Array = B.animal_spots(houses)
+	var spots: Array = LaneFolk.animal_spots(houses)
 	check(spots.size() >= 2, "only %d animal spots in the back streets" % spots.size())
 	var kinds := {}
 	for s: Dictionary in spots:
@@ -285,7 +285,7 @@ func test_the_back_streets_have_their_animals() -> void:
 ## The watchman paces a real stretch of street, on the ground, clear of walls.
 func test_the_watchman_has_somewhere_to_pace() -> void:
 	var houses: Array = B.plan()
-	var route: Array[Vector3] = B.watch_route(houses)
+	var route: Array[Vector3] = LaneFolk.watch_route(houses)
 	check(route.size() >= 2, "the watchman has nowhere to walk")
 	for p: Vector3 in route:
 		check(absf(p.y - Topo.surface(p.x, p.z)) < 0.01, "the watchman walks off the ground at %s" % p)
@@ -302,7 +302,7 @@ func test_the_watchman_has_somewhere_to_pace() -> void:
 			var a := Vector2(route[i].x, route[i].z)
 			var b := Vector2(route[i + 1].x, route[i + 1].z)
 			var c := Geometry2D.get_closest_point_to_segment(Vector2(q.x, q.z), a, b)
-			check(c.distance_to(Vector2(q.x, q.z)) >= B.WATCH_HERM_CLEAR - 0.01,
+			check(c.distance_to(Vector2(q.x, q.z)) >= LaneFolk.WATCH_HERM_CLEAR - 0.01,
 					"the watchman walks through the herm at %s (%.2f m off)" % [q, c.distance_to(Vector2(q.x, q.z))])
 
 
