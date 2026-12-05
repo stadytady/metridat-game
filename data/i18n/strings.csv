@@ -304,7 +304,6 @@ LOC_STRIKER_NIGHT_1,"Not by lamplight. Miss by a hair in the dark and the coin g
 LOC_STRIKER_NIGHT_2,"After dusk I sit by the furnace and let my arm go quiet. The street likes me better then, too.","С темнотой сижу у печи и жду, пока рука затихнет. Улица меня в это время тоже больше любит."
 UI_VOLUME,Volume  %d%%,Громкость  %d%%
 UI_CONTINUE,Continue,Продолжить
-UI_NEW_GAME,New walk,Новая прогулка
 UI_CONTROLS,Controls,Управление
 UI_BIND_FORWARD,Walk forward,Вперёд
 UI_BIND_BACK,Walk back,Назад
@@ -555,4 +554,56 @@ LOC_SAGE_LAMP_1,It does. Tonight I read three sherds that had waited a month for
 LOC_SAGE_CHOICE_SAW,I saw the blocks they cut for the king's tomb.,"Я видел блоки, которые тешут для царской гробницы."
 LOC_SAGE_SAW_1,"They take the stone from over my head and lay it over a dead king. So the hill walks out onto the steppe, one block at a time.","Камень берут у меня над головой и кладут над мёртвым царём. Так холм и уходит в степь, по одному камню."
 DEED_SAGE_OIL,Oil for the hermit's lamp,Масло для светильника отшельника
+UI_GOALS_TAB_MAP,Map,Карта
+UI_MAP_NORTH,N,С
+UI_MAP_NOTE,Named are the places you have reached; the numbers say how many of their finds you hold. The arrow is you.,"Подписаны места, где ты уже был; числа — сколько их находок у тебя. Стрелка — это ты."
+GOODS_BREAD_BASKET,basket of flatbread for Nikon,корзина лепёшек для Никона
+GOODS_WINE_JAR,jar of wine for Damon,кувшин вина для Дамона
+GOODS_LIBATION_CUPS,cups for the priest,чаши для жреца
+LOC_JOB_BREAD_ASK,Is there anything I could carry for you?,"Может, что-нибудь отнести?"
+LOC_JOB_BREAD_GIVE,"Nikon at the grain quay buys bread for his porters. Take him this basket — he pays at the quay, two obols.","Никон у зерна на берегу берёт лепёшки для грузчиков. Отнеси ему корзину — он заплатит там же, два обола."
+LOC_JOB_BREAD_BRING,Myrto sent bread for your porters.,Мирто прислала лепёшки для твоих грузчиков.
+LOC_JOB_BREAD_PAID,"Still warm. Here, two obols — and tell her the same tomorrow.","Ещё тёплые. Держи два обола — и скажи ей, завтра так же."
+LOC_JOB_WINE_ASK,Is there any work for me?,Найдётся для меня работа?
+LOC_JOB_WINE_GIVE,"Damon on the pier ordered a jar for the crossing. Carry it to him without spilling a drop, and he will give you two obols.","Дамон с пристани заказал кувшин в дорогу. Донеси, не расплескав, — он даст тебе два обола."
+LOC_JOB_WINE_BRING,Phormion sends your jar.,Формион прислал твой кувшин.
+LOC_JOB_WINE_PAID,Sealed and full — he is honest today. Two obols for your legs.,Запечатан и полон — сегодня он честен. Два обола за твои ноги.
+LOC_JOB_CUPS_ASK,Can I help you with something?,Помочь тебе чем-нибудь?
+LOC_JOB_CUPS_GIVE,The priest on the hill wants new cups for the pouring. Take these up — mind the steps — and he will pay you two obols.,"Жрецу на холме нужны новые чаши для возлияний. Отнеси их наверх — осторожно на ступенях, — он заплатит два обола."
+LOC_JOB_CUPS_BRING,Kallias sends the cups for the pouring.,Каллий прислал чаши для возлияний.
+LOC_JOB_CUPS_PAID,"Not one cracked. The god is pleased, and so am I: two obols.","Ни одной трещины. Бог доволен, и я тоже: два обола."
+BARK_WHO_SAILOR,a sailor,матрос
+BARK_WHO_COBBLER,the cobbler,сапожник
+BARK_WHO_FIGS,the fig seller,торговка смоквами
+BARK_WHO_MASON,the mason,каменщик
+BARK_WHO_PORTER,a porter,грузчик
+BARK_WHEEL_1A,Slower with the foot. A pot hurried is a pot cracked.,Тише ногой. Поспешишь — горшок треснет.
+BARK_WHEEL_1B,Yesterday you said faster.,Вчера ты говорил — быстрее.
+BARK_WHEEL_2A,Is tomorrow's clay under the wet cloth?,Глина на завтра под мокрой тряпкой?
+BARK_WHEEL_2B,"Under two. And a stone on top, for the hens.",Под двумя. И камень сверху — от кур.
+BARK_PIER_1A,"This rope was spliced by a drunk, skipper.","Этот конец сплёл пьяный, кормчий."
+BARK_PIER_1B,"Then splice it sober, and quickly.","Так сплети трезвым, и побыстрее."
+BARK_PIER_2A,"If the wind holds, we sail at first light.","Если ветер удержится, уйдём с первым светом."
+BARK_PIER_2B,It held last time too. Until the cape.,В прошлый раз тоже держался. До мыса.
+BARK_STREET_1A,Your hammer has been at that sole since morning.,Твой молоток с утра стучит по одной подошве.
+BARK_STREET_1B,A good sole takes a morning. Your figs took a summer.,Хорошая подошва — это утро. Твои смоквы — целое лето.
+BARK_STREET_2A,Give me two figs and I'll mend your sandal for nothing.,Дай две смоквы — и я починю тебе сандалию даром.
+BARK_STREET_2B,You said that last month. I still go barefoot.,Ты это и в прошлом месяце говорил. Хожу босиком.
+BARK_KURGAN_1A,Each course a hand further in. Not a finger more.,Каждый ряд на ладонь внутрь. Ни пальцем больше.
+BARK_KURGAN_1B,And if the stone says otherwise?,А если камень скажет иначе?
+BARK_KURGAN_2A,The cart is late again. I've nothing left to set.,Подвода опять опаздывает. Мне нечего класть.
+BARK_KURGAN_2B,"Then dress the blocks you have. Kings wait for nobody, but stone does.","Тогда теши, что есть. Цари никого не ждут, а камень ждёт."
+BARK_QUAY_1A,"The sacks get heavier towards noon, Nikon.","К полудню мешки тяжелеют, Никон."
+BARK_QUAY_1B,The sacks weigh the same. It's your legs that get lighter on wine.,Мешки те же. Это ноги от вина легчают.
+BARK_QUAY_2A,"Level the measure — the stick, not your thumb.","Ровняй меру — палкой, не пальцем."
+BARK_QUAY_2B,My thumb is honest. It's only fat.,Мой палец честный. Он просто толстый.
+BARK_HILL_1A,"Priest, will you come tonight? I die in the third act.","Жрец, придёшь вечером? Я умираю в третьем действии."
+BARK_HILL_1B,I see enough men die by their own folly. Without a mask.,"Я и так вижу, как люди гибнут от своей глупости. Без маски."
+BARK_HILL_2A,"Rehearse more quietly. The god is listening, not the steppe.","Репетируй потише. Слушает бог, а не степь."
+BARK_HILL_2B,The god sits in the back row. He must hear too.,Бог сидит в последнем ряду. Ему тоже надо слышать.
+UI_WALKS,Walks,Прогулки
+UI_SLOT_EMPTY,%d · a new walk,%d · новая прогулка
+UI_SLOT_USED,%d · finds %d/%d · %s,%d · находки %d/%d · %s
+UI_SLOT_FORGET,Forget a walk,Забыть прогулку
+UI_SLOT_FORGET_ROW,forget: %s,забыть: %s
 UI_MUSIC,Music  %d%%,Музыка  %d%%

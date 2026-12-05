@@ -29,6 +29,9 @@ Nikon: NPC_MEASURER_1
 - LOC_MEASURER_CHOICE_SHIP [if Game.ship_in()]
 	Nikon: LOC_MEASURER_SHIP_1
 	Nikon: LOC_MEASURER_SHIP_2
+- LOC_JOB_BREAD_BRING [if Game.can_deliver("bread_round")]
+	Nikon: LOC_JOB_BREAD_PAID
+	do Game.deliver("bread_round")
 - LOC_MEASURER_CHOICE_SAW [if Game.has_found("grain_pithos")]
 	Nikon: LOC_MEASURER_SAW_1
 => END

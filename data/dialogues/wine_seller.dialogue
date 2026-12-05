@@ -22,6 +22,9 @@ Phormion: NPC_WINE_1
 - LOC_WINE_SWAP_AMBER [if Game.can_swap("amber_oil")]
 	Phormion: LOC_WINE_AMBER_1
 	do Game.swap("amber_oil")
+- LOC_JOB_WINE_ASK [if Game.can_take_job("wine_round")]
+	Phormion: LOC_JOB_WINE_GIVE
+	do Game.take_job("wine_round")
 - LOC_WINE_CHOICE_SAW [if Game.has_found("amphora_stamped")]
 	Phormion: LOC_WINE_SAW_1
 => END

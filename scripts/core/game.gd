@@ -48,6 +48,8 @@ const TEXT_MIN := 1.0
 const TEXT_MAX := 1.4
 ## A sound asks for its caption (HUD draws it): a translation key.
 signal caption_requested(key: String)
+## Townspeople talk among themselves (TownTalk): who (a name key) and the line.
+signal bark_requested(who: String, line: String)
 ## The same caption is not repeated sooner than this (ms, wall clock).
 const CAPTION_GAP_MS := 7000
 var _caption_at := {}
@@ -58,6 +60,8 @@ const LANGUAGES := ["en", "ru"]
 ## id -> Discovery, filled by inspectables as they enter the tree.
 var registry := {}
 var found := {}
+## Places the walk has reached (LOC_* keys of the zones), for the way-book's map.
+var visited := {}
 ## The walk's weather (Weather.rain_at): drawn at a new walk, kept in the save;
 ## 0 is a dry walk, which is what automation always gets.
 var weather_seed := 0
@@ -83,6 +87,9 @@ signal quest_changed(id: String, state: int)
 var obols := Goods.START_OBOLS
 var bag := {}
 var deeds := {}
+## Odd jobs done this walk: id -> times (Goods.JOBS).
+var jobs := {}
+signal job_done(id: String)
 signal bag_changed(id: String, delta: int)
 signal purse_changed(obols: int)
 signal deed_done(id: String)
@@ -116,6 +123,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_settings()
+	location_entered.connect(func(title: String) -> void: visited[title] = true)
 
 
 func _exit_tree() -> void:
@@ -254,6 +262,33 @@ func has_item(id: String) -> bool:
 
 func deed(id: String) -> bool:
 	return deeds.get(id, false)
+
+
+func can_take_job(job: String) -> bool:
+	return Goods.can_take_job(job, bag, jobs)
+
+
+func take_job(job: String) -> void:
+	if not can_take_job(job):
+		return
+	bag = Goods.after_take_job(job, bag)
+	bag_changed.emit(String(Goods.JOBS[job][1]), 1)
+
+
+func can_deliver(job: String) -> bool:
+	return Goods.can_deliver(job, bag)
+
+
+func deliver(job: String) -> void:
+	if not can_deliver(job):
+		return
+	var after: Array = Goods.after_deliver(job, obols, bag, jobs)
+	obols = after[0]
+	bag = after[1]
+	jobs = after[2]
+	bag_changed.emit(String(Goods.JOBS[job][1]), -1)
+	purse_changed.emit(obols)
+	job_done.emit(job)
 
 
 ## A thing picked up in the town (Pickup).
