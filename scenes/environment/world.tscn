@@ -1,4 +1,4 @@
-[gd_scene load_steps=42 format=3]
+[gd_scene load_steps=43 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/world/atmosphere.gd" id="2_atm"]
@@ -41,6 +41,7 @@
 [ext_resource type="Script" path="res://scripts/world/sage_cave.gd" id="39_sage"]
 [ext_resource type="Script" path="res://scripts/world/flora.gd" id="40_flora"]
 [ext_resource type="Script" path="res://scripts/world/horizon.gd" id="41_horizon"]
+[ext_resource type="Script" path="res://scripts/world/town_talk.gd" id="42_talk"]
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
@@ -155,6 +156,9 @@ script = ExtResource("40_flora")
 
 [node name="Horizon" type="Node3D" parent="."]
 script = ExtResource("41_horizon")
+
+[node name="TownTalk" type="Node" parent="."]
+script = ExtResource("42_talk")
 
 [node name="Lamps" type="Node3D" parent="."]
 script = ExtResource("14_lamps")

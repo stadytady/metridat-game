@@ -573,3 +573,32 @@ LOC_JOB_CUPS_ASK,Can I help you with something?,Помочь тебе чем-н�
 LOC_JOB_CUPS_GIVE,The priest on the hill wants new cups for the pouring. Take these up — mind the steps — and he will pay you two obols.,"Жрецу на холме нужны новые чаши для возлияний. Отнеси их наверх — осторожно на ступенях, — он заплатит два обола."
 LOC_JOB_CUPS_BRING,Kallias sends the cups for the pouring.,Каллий прислал чаши для возлияний.
 LOC_JOB_CUPS_PAID,"Not one cracked. The god is pleased, and so am I: two obols.","Ни одной трещины. Бог доволен, и я тоже: два обола."
+BARK_WHO_SAILOR,a sailor,матрос
+BARK_WHO_COBBLER,the cobbler,сапожник
+BARK_WHO_FIGS,the fig seller,торговка смоквами
+BARK_WHO_MASON,the mason,каменщик
+BARK_WHO_PORTER,a porter,грузчик
+BARK_WHEEL_1A,Slower with the foot. A pot hurried is a pot cracked.,Тише ногой. Поспешишь — горшок треснет.
+BARK_WHEEL_1B,Yesterday you said faster.,Вчера ты говорил — быстрее.
+BARK_WHEEL_2A,Is tomorrow's clay under the wet cloth?,Глина на завтра под мокрой тряпкой?
+BARK_WHEEL_2B,"Under two. And a stone on top, for the hens.",Под двумя. И камень сверху — от кур.
+BARK_PIER_1A,"This rope was spliced by a drunk, skipper.","Этот конец сплёл пьяный, кормчий."
+BARK_PIER_1B,"Then splice it sober, and quickly.","Так сплети трезвым, и побыстрее."
+BARK_PIER_2A,"If the wind holds, we sail at first light.","Если ветер удержится, уйдём с первым светом."
+BARK_PIER_2B,It held last time too. Until the cape.,В прошлый раз тоже держался. До мыса.
+BARK_STREET_1A,Your hammer has been at that sole since morning.,Твой молоток с утра стучит по одной подошве.
+BARK_STREET_1B,A good sole takes a morning. Your figs took a summer.,Хорошая подошва — это утро. Твои смоквы — целое лето.
+BARK_STREET_2A,Give me two figs and I'll mend your sandal for nothing.,Дай две смоквы — и я починю тебе сандалию даром.
+BARK_STREET_2B,You said that last month. I still go barefoot.,Ты это и в прошлом месяце говорил. Хожу босиком.
+BARK_KURGAN_1A,Each course a hand further in. Not a finger more.,Каждый ряд на ладонь внутрь. Ни пальцем больше.
+BARK_KURGAN_1B,And if the stone says otherwise?,А если камень скажет иначе?
+BARK_KURGAN_2A,The cart is late again. I've nothing left to set.,Подвода опять опаздывает. Мне нечего класть.
+BARK_KURGAN_2B,"Then dress the blocks you have. Kings wait for nobody, but stone does.","Тогда теши, что есть. Цари никого не ждут, а камень ждёт."
+BARK_QUAY_1A,"The sacks get heavier towards noon, Nikon.","К полудню мешки тяжелеют, Никон."
+BARK_QUAY_1B,The sacks weigh the same. It's your legs that get lighter on wine.,Мешки те же. Это ноги от вина легчают.
+BARK_QUAY_2A,"Level the measure — the stick, not your thumb.","Ровняй меру — палкой, не пальцем."
+BARK_QUAY_2B,My thumb is honest. It's only fat.,Мой палец честный. Он просто толстый.
+BARK_HILL_1A,"Priest, will you come tonight? I die in the third act.","Жрец, придёшь вечером? Я умираю в третьем действии."
+BARK_HILL_1B,I see enough men die by their own folly. Without a mask.,"Я и так вижу, как люди гибнут от своей глупости. Без маски."
+BARK_HILL_2A,"Rehearse more quietly. The god is listening, not the steppe.","Репетируй потише. Слушает бог, а не степь."
+BARK_HILL_2B,The god sits in the back row. He must hear too.,Бог сидит в последнем ряду. Ему тоже надо слышать.

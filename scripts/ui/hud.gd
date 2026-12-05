@@ -12,6 +12,10 @@ var _toast_tween: Tween
 var _caption: Label
 var _caption_tween: Tween
 var _caption_key := ""
+## A line of the town talking among itself (TownTalk), over the caption line.
+var _bark: Label
+var _bark_tween: Tween
+var _bark_keys: Array[String] = []
 var _perf: Label
 var _target: Node
 var _legend_tween: Tween
@@ -89,6 +93,15 @@ func _ready() -> void:
 	_caption.modulate.a = 0.0
 	root.add_child(_caption)
 	Game.caption_requested.connect(show_caption)
+	_bark = UiStyle.label("", 24, UiStyle.TEXT)
+	_bark.name = "Bark"
+	_bark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bark.position += Vector2(-700, -176)
+	_bark.size = Vector2(1400, 40)
+	_bark.modulate.a = 0.0
+	root.add_child(_bark)
+	Game.bark_requested.connect(show_bark)
 
 	# The controls legend: key caps in one quiet strip along the bottom.
 	_hint = KeysBar.new()
@@ -135,6 +148,8 @@ func _notification(what: int) -> void:
 			_toast.text = _toast_text()
 		if _caption_key != "":
 			_caption.text = tr(_caption_key)
+		if not _bark_keys.is_empty():
+			_bark.text = bark_text(_bark_keys[0], _bark_keys[1])
 
 
 func _process(_delta: float) -> void:
@@ -240,6 +255,28 @@ func show_caption(key: String) -> void:
 	_caption_tween.tween_property(_caption, "modulate:a", 1.0, 0.25)
 	_caption_tween.tween_interval(3.0)
 	_caption_tween.tween_property(_caption, "modulate:a", 0.0, 0.8)
+
+
+## "Who: line", the speaker's name with a capital (names like "a sailor" start low).
+static func bark_text(who: String, line: String) -> String:
+	var name := String(TranslationServer.translate(who))
+	return "%s: %s" % [name.left(1).to_upper() + name.substr(1), TranslationServer.translate(line)]
+
+
+## A neighbour's line: in, held long enough to read, out; the next replaces it.
+func show_bark(who: String, line: String) -> void:
+	_bark_keys = [who, line]
+	_bark.text = bark_text(who, line)
+	if _bark_tween:
+		_bark_tween.kill()
+	_bark_tween = create_tween()
+	_bark_tween.tween_property(_bark, "modulate:a", 1.0, 0.2)
+	_bark_tween.tween_interval(TownTalk.LINE_EVERY - 0.6)
+	_bark_tween.tween_property(_bark, "modulate:a", 0.0, 0.4)
+
+
+func bark_shown() -> String:
+	return _bark.text if _bark.modulate.a > 0.01 or (_bark_tween != null and _bark_tween.is_running()) else ""
 
 
 func caption_text() -> String:
