@@ -114,7 +114,7 @@ func test_the_watch_lights_at_dusk_and_signals() -> void:
 
 
 func test_the_lantern_lights_the_ground_not_the_sky() -> void:
-	var b: Node3D = B.new()
+	var b: Node3D = LaneFolk.new()
 	var lantern: Node3D = b._lantern()
 	var light: SpotLight3D = lantern.get_node("Light")
 	var down := light.transform.basis * Vector3.FORWARD  # a spot shines down its -z

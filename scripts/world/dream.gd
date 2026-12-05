@@ -133,7 +133,7 @@ func _ready() -> void:
 	_tomb(tk)
 	var tomb := tk.build("Tomb", &"stone")
 	add_child(tomb)
-	_underground(tomb)
+	ATM.underground(tomb)
 	_trees(rng)
 	_olives()
 	_figures()
@@ -418,14 +418,6 @@ func _chamber(kit: MeshKit, shade: Callable) -> void:
 	kit.color = Color.WHITE
 
 
-## Out of the sun's and the moon's reach (see ATM.UNDERGROUND).
-static func _underground(n: Node) -> void:
-	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
-		g.layers = ATM.UNDERGROUND
-	if n is GeometryInstance3D:
-		(n as GeometryInstance3D).layers = ATM.UNDERGROUND
-
-
 func _tomb_contents() -> void:
 	var c := ORIGIN + chamber_center()
 	sleeper = TombSleeper.new()
@@ -438,16 +430,16 @@ func _tomb_contents() -> void:
 	# grave goods: an amphora in each back corner, a krater by the couch's foot,
 	# a gold wreath laid by the sleeper's head
 	for sx: float in [-1.0, 1.0]:
-		_underground(place("amphora", c + Vector3(sx * 1.75, 0, 1.75), sx * 30.0, Vector3.ONE * 0.9))
-	_underground(place("krater", c + Vector3(1.55, 0, 0.0), 20.0))
-	_underground(sleeper)
+		ATM.underground(place("amphora", c + Vector3(sx * 1.75, 0, 1.75), sx * 30.0, Vector3.ONE * 0.9))
+	ATM.underground(place("krater", c + Vector3(1.55, 0, 0.0), 20.0))
+	ATM.underground(sleeper)
 	var wk := MeshKit.new()
 	for i in 10:
 		var a := TAU * i / 10.0
 		wk.box("gold", c + Vector3(-0.55 + cos(a) * 0.14, 0.57, 0.55 + sin(a) * 0.14), Vector3(0.07, 0.02, 0.04), [])
 	var wreath := wk.build("Wreath")
 	add_child(wreath)
-	_underground(wreath)
+	ATM.underground(wreath)
 	# the lamp in its niche lights the chamber; another, on a ledge halfway
 	# down the stair, keeps the way from being black
 	_tomb_lamp("TombLamp", c + Vector3(-CHAMBER_HALF + 0.12, 0.95, 0.2), 6.5, 1.4)
@@ -457,7 +449,7 @@ func _tomb_contents() -> void:
 	lk.box("limestone", ledge + Vector3(0.0, -0.04, 0), Vector3(0.24, 0.08, 0.36), [])
 	var shelf := lk.build("StairLedge")
 	add_child(shelf)
-	_underground(shelf)
+	ATM.underground(shelf)
 	_tomb_lamp("StairLamp", ledge, 5.0, 0.9)
 
 
@@ -467,7 +459,7 @@ func _tomb_lamp(name_: String, at: Vector3, reach: float, energy: float) -> void
 	lk.box("flame", at + Vector3(0.09, 0.1, 0), Vector3(0.04, 0.07, 0.04), [])
 	var lamp := lk.build(name_)
 	add_child(lamp)
-	_underground(lamp)
+	ATM.underground(lamp)
 	var glow := OmniLight3D.new()
 	glow.position = at + Vector3(0.4, 0.3, 0)
 	glow.light_color = Color(1, 0.66, 0.36)
