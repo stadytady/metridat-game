@@ -181,11 +181,17 @@ static func key_name(k: Key) -> String:
 	if KEY_NAMES.has(k):
 		return KEY_NAMES[k]
 	var shown := k
-	if DisplayServer.get_name() != "headless":
+	if layout_known():
 		var local := DisplayServer.keyboard_get_keycode_from_physical(k)
 		if local >= KEY_A and local <= KEY_Z:
 			shown = local
 	return OS.get_keycode_string(shown).to_upper()
+
+
+## Whether the display server can map a physical key to this keyboard's
+## layout: the web's cannot, and asking prints an engine error per key cap.
+static func layout_known(server := DisplayServer.get_name(), web := OS.has_feature("web")) -> bool:
+	return server != "headless" and not web
 
 
 ## The name of what to press for an action: its key, or its pad button.

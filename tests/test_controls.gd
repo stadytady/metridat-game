@@ -155,3 +155,12 @@ func test_the_pause_menu_takes_a_new_key() -> void:
 	check(still_waiting, "the menu took the arrow key or stopped listening")
 	check(kept_e, "Esc did not keep E")
 	check(moved and shown == "G", "the key did not move to G (button %s)" % shown)
+
+
+func test_the_web_does_not_ask_for_the_layout() -> void:
+	# the web display server has no layout lookup: asking prints an engine
+	# error per key cap, so the browser's console filled with them
+	check(not Keys.layout_known("Web", true), "the web asks the layout")
+	check(not Keys.layout_known("headless", false), "headless asks the layout")
+	check(Keys.layout_known("Windows", false), "a desktop does not read the layout")
+	check(Keys.key_name(KEY_W) == "W", "W reads %s" % Keys.key_name(KEY_W))

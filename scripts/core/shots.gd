@@ -3,7 +3,7 @@ extends Node
 ##   --shots [--out=DIR] [--only=a,b] [--lang=ru] [--time=0..1] [--lamps]   save a PNG per viewpoint of World.viewpoints()
 ##                                      (the final composited frame: world + post + UI)
 ##   --at=x,z --yaw=deg [--pitch=deg --name=x]   one frame from anywhere
-##   --clip=VIEW [--seconds=N]          hold a viewpoint for N s (record with --write-movie)
+##   --clip=VIEW [--seconds=N] [--lamps]  hold a viewpoint for N s (record with --write-movie)
 ## Director adds it next to itself; the walkthrough stays in director.gd.
 
 var _out := "user://shots"
@@ -420,6 +420,9 @@ func _clip(view: String) -> void:
 	var player: CharacterBody3D = _main().player()
 	player.set_physics_process(false)
 	_main().get_node("HUD").visible = false
+	if "--lamps" in OS.get_cmdline_user_args():
+		for lamp: Lamp in Game.lamps:
+			lamp.interact()
 	var vp: Array = _main().world.viewpoints()[view]
 	player.global_position = vp[0] - Vector3(0, 1.6, 0)
 	player.look_at_point(vp[1])
