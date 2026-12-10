@@ -22,7 +22,7 @@ const LIFE := preload("res://scripts/world/life.gd")
 ## [kind, x along the street, side (+1 south, -1 north)]. On the level
 ## stretches (-50..-42, -28..-20), between the street's lamps.
 const TRADES := [
-	["wine", -45.0, -1.0],
+	["wine", -42.5, -1.0],
 	["cobbler", -24.0, 1.0],
 	["figs", -26.8, -1.0],
 ]

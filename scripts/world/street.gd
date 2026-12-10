@@ -7,6 +7,8 @@ const START_X := -64.0
 const END_X := 3.0
 
 var courtyards: Array[Transform3D] = []
+## Every courtyard in the plan's order, null where the crossing leaves it out.
+var _yards: Array = []
 var _glow: Node3D
 var _glow_kit := MeshKit.new()
 var _atm: Node
@@ -20,6 +22,8 @@ func _ready() -> void:
 	for h: Dictionary in plan(rng):
 		if not h.open:
 			_build(kit, h)
+		elif h.courtyard:
+			_yards.append(null)  # its jars are still drawn, so the rest stay put
 	add_child(kit.build("Street"))
 	_glow = _glow_kit.build("WindowGlow")
 	add_child(_glow)
@@ -33,11 +37,11 @@ static func _street_dir(x: float) -> Vector3:
 
 
 ## Where a terrace street of the back lanes (Backdrop.streets()) runs across
-## the Street of Jars: the houses over it are left out on both sides, so the
-## lane goes through instead of ending at a back wall.
-const CROSSING := Vector2(-13.0, 0.0)
-## How wide the opening is kept along the street (m).
-const CROSSING_HALF := 1.2
+## the Street of Jars, by Phormion's jars: the house the lane runs into is left
+## out on each side, so it goes through instead of ending at a back wall. Only
+## the one whose front the lane's middle meets: the courtyard next to it on the
+## south holds the stamped amphora and stays.
+const CROSSING := Vector2(-47.0, 0.0)
 
 
 ## The street's houses, both sides, in the order the rng draws them:
@@ -57,7 +61,7 @@ static func plan(rng: RandomNumberGenerator) -> Array:
 				break
 			var d := rng.randf_range(5.0, 7.0)
 			var h := {"cx": cx, "w": w, "d": d, "side": side, "courtyard": courtyard,
-				"open": absf(cx - CROSSING.x) < w / 2.0 + CROSSING_HALF}
+				"open": absf(cx - CROSSING.x) < w / 2.0}
 			if not courtyard:
 				h.h = rng.randf_range(3.3, 4.6)
 				h.opts = {
@@ -96,6 +100,7 @@ func _build(kit: MeshKit, h: Dictionary) -> void:
 	if h.courtyard:
 		Arch.courtyard(kit, xf, w, d, 2.4, drop)
 		courtyards.append(xf)
+		_yards.append(xf)
 	else:
 		var opts: Dictionary = h.opts.duplicate()
 		opts["drop"] = drop
@@ -106,7 +111,12 @@ func _build(kit: MeshKit, h: Dictionary) -> void:
 ## Storage jars, amphorae and a tree in each courtyard; jars along house walls.
 func _furnish(rng: RandomNumberGenerator) -> void:
 	var first := true
-	for xf in courtyards:
+	for yard: Variant in _yards:
+		if yard == null:
+			for i in 6:
+				rng.randf_range(0, 360)
+			continue
+		var xf: Transform3D = yard
 		var p := func(local: Vector3) -> Vector3:
 			return xf * local
 		place("pithos", p.call(Vector3(-1.8, 0, -3.8)), rng.randf_range(0, 360), Vector3.ONE, 0.5, 1.3)

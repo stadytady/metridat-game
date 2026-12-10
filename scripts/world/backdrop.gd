@@ -249,8 +249,16 @@ static func lanes(houses: Array) -> Array:
 				var p0 := a.lerp(b, float(k) / n)
 				var p1 := a.lerp(b, float(k + 1) / n)
 				var m := (p0 + p1) / 2.0
-				if _lane_ok(houses, m) or crosses_street(houses, m):
+				if _lane_ok(houses, m):
 					out.append([p0, p1])
+					continue
+				# through the street's strip in quarters, so the lane reaches the
+				# paving's edge instead of stopping a piece short of it
+				for q in 4:
+					var q0 := p0.lerp(p1, q / 4.0)
+					var q1 := p0.lerp(p1, (q + 1) / 4.0)
+					if crosses_street(houses, (q0 + q1) / 2.0):
+						out.append([q0, q1])
 	return out
 
 
@@ -258,7 +266,9 @@ static func lanes(houses: Array) -> Array:
 ## where the street leaves out its houses): its lane runs on through
 ## the street's reserved strip, up to the paving's edge.
 static func crosses_street(houses: Array, m: Vector2) -> bool:
-	if absf(m.x - JARS.CROSSING.x) > JARS.CROSSING_HALF + 1.5 or absf(m.y - JARS.CROSSING.y) > 14.0:
+	# the terrace is a contour and bends: it meets the street at CROSSING and
+	# swings ~2.5 m east by the backs of the houses
+	if absf(m.x - JARS.CROSSING.x) > 3.5 or absf(m.y - Topo.street_z(m.x)) > 10.5:
 		return false
 	if absf(m.y - Topo.street_z(m.x)) < Topo.STREET_HALF + 0.3:
 		return false  # the street's own paving
