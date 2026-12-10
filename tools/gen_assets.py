@@ -741,7 +741,7 @@ SR = 22050
 
 
 LOOPS = {"wind", "waves", "fire", "dream_drone", "market", "wheel", "cicada", "symposium", "chorus", "rain", "gale",
-         "music_title"}
+         "music_title", "hoop"}
 
 
 def write_wav(name: str, x: np.ndarray) -> None:
@@ -1673,6 +1673,9 @@ def main() -> None:
     music_dream(np.random.default_rng(563))
     music_find(np.random.default_rng(564))
     music_day(np.random.default_rng(565))
+    # the crossroads (Crossroads): the children's hoop, the barber's strop
+    hoop(np.random.default_rng(566))
+    strop(np.random.default_rng(567))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")
@@ -1952,6 +1955,40 @@ def cobbler(rng):
         out[i0:i0 + ln] += (thud + ring)[: max(0, min(ln, n - i0))] * g
         at += rng.uniform(0.18, 0.32)
     write_wav("cobbler", norm(out, 0.6))
+
+
+def hoop(rng):
+    """A bronze hoop rolling over stone: a low rumble of the rim on the ground
+    and an uneven run of small bright ticks where it jumps a joint. A loop
+    (filtered circularly), played while it rolls (Crossroads)."""
+    n = int(SR * 2.0)
+    out = lowpass(rng.standard_normal(n), 260) * 0.5
+    out *= 0.7 + 0.3 * periodic_env(n, 6, rng, 1.0)
+    for _ in range(int(rng.integers(9, 13))):
+        ln = int(SR * 0.05)
+        t = np.arange(ln) / SR
+        tick = np.sin(2 * np.pi * rng.uniform(2200, 3400) * t) * np.exp(-t * 140)
+        tick += lowpass(rng.standard_normal(ln), 1800) * np.exp(-t * 200) * 0.6
+        i = int(rng.uniform(0, 1) * n)
+        np.add.at(out, (np.arange(ln) + i) % n, tick * rng.uniform(0.4, 1.0))
+    write_wav("hoop", norm(out, 0.5))
+
+
+def strop(rng):
+    """A razor stropped on a leather strap: four quick strokes, each a soft
+    rising-falling swish, the blade turned between them. One-shot (Crossroads)."""
+    dur = 1.5
+    n = int(SR * dur)
+    out = np.zeros(n)
+    at = 0.03
+    for i in range(4):
+        ln = int(SR * rng.uniform(0.17, 0.22))
+        t = np.linspace(0, 1, ln)
+        swish = bandpass(rng.standard_normal(ln), 1800, 5200) * np.sin(np.pi * t) ** 1.5
+        i0 = int(at * SR)
+        out[i0:i0 + ln] += swish[: max(0, min(ln, n - i0))] * (1.0 if i % 2 == 0 else 0.8)
+        at += ln / SR + rng.uniform(0.08, 0.14)
+    write_wav("strop", norm(out, 0.5))
 
 
 # ---------------------------------------------------------------- music
