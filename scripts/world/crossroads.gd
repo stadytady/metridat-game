@@ -62,6 +62,8 @@ const HERM := Vector2(-44.6, 3.5)
 const HERM_FACES := Vector2(-46.9, 0.4)
 const HERM_H := 1.35
 const HEAP_SIDE := 0.55
+## Simias strops his razor every this many seconds while he works.
+const STROP_EVERY := 11.0
 
 var _people: Array[Npc] = []
 var _herm_lamp: Node3D
@@ -71,6 +73,10 @@ var _hoop: Node3D
 var _stick: Node3D
 var _roll := 0.0
 var _hoop_at := Vector3.INF
+var _rolling := false
+var _rattle: AudioStreamPlayer3D
+var _strop: AudioStreamPlayer3D
+var _t := 0.0
 var _barber: Npc
 var _atm: Node
 
@@ -139,6 +145,14 @@ func _barbers(kit: MeshKit) -> void:
 	var bp := barber_pos()
 	var n := _person("barber", bp, _ground(bp), faces, "shave", {"beard": 1, "hair": 2, "cloth": "chiton_blue"}, "barber")
 	_barber = n
+	_strop = AudioStreamPlayer3D.new()
+	_strop.name = "Strop"
+	_strop.stream = preload("res://assets/audio/strop.wav")
+	_strop.unit_size = 2.0
+	_strop.max_distance = 14.0
+	_strop.volume_db = -12.0
+	_strop.position = Vector3(bp.x, _ground(bp) + 1.1, bp.y)
+	add_child(_strop)
 	var razor := MeshInstance3D.new()
 	var rk := MeshKit.new()
 	rk.box("bronze", Vector3(0, 0, -0.06), Vector3(0.012, 0.035, 0.1), [])
@@ -253,6 +267,13 @@ func _children() -> void:
 	_stick.name = "HoopStick"
 	(_stick as MeshInstance3D).mesh = sk.commit()
 	add_child(_stick)
+	_rattle = AudioStreamPlayer3D.new()
+	_rattle.name = "Rattle"
+	_rattle.stream = preload("res://assets/audio/hoop.wav")
+	_rattle.unit_size = 2.0
+	_rattle.max_distance = 16.0
+	_rattle.volume_db = -14.0
+	_hoop.add_child(_rattle)
 	_drive(0.0)
 
 
@@ -263,17 +284,20 @@ func _hand() -> Vector3:
 
 ## Keep the hoop rolling ahead of the boy and the stick from his hand to its
 ## back: turned by the distance it covers, as a wheel is.
-func _drive(_delta: float) -> void:
+func _drive(delta: float) -> void:
 	var boy := _kids[0]
 	_hoop.visible = boy.visible
 	_stick.visible = boy.visible
 	if not boy.visible:
+		_rolls(false)
 		return
 	var fwd := -boy.global_transform.basis.z
 	var at := hoop_pos(boy.global_position, fwd)
 	if _hoop_at != Vector3.INF:
 		var moved := at - _hoop_at
 		_roll += moved.dot(Vector3(fwd.x, 0, fwd.z).normalized()) / HOOP_R
+		if delta > 0.0:
+			_rolls(rolling(Vector2(moved.x, moved.z).length() / delta))
 	_hoop_at = at
 	var yaw := atan2(-fwd.x, -fwd.z)
 	_hoop.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -_roll), at)
@@ -285,6 +309,35 @@ func _drive(_delta: float) -> void:
 		var b := Basis.looking_at(touch - hand, Vector3.UP)
 		b.z *= span  # the 1 m stick drawn out along its own length
 		_stick.global_transform = Transform3D(b, hand)
+
+
+## Whether the hoop rattles: rolling at a run, not swung round at the turn.
+static func rolling(speed: float) -> bool:
+	return speed > HOOP_SPEED * 0.5
+
+
+## Whether a stropping falls between two moments of the barber's clock.
+static func strops(t0: float, t1: float) -> bool:
+	return floori(t1 / STROP_EVERY) != floori(t0 / STROP_EVERY)
+
+
+func _rolls(on: bool) -> void:
+	if on == _rolling:
+		return
+	_rolling = on
+	if on:
+		_rattle.play(randf() * 1.5)
+		Game.caption("CAP_HOOP", _hoop.global_position, 12.0)
+	else:
+		_rattle.stop()
+
+
+func rattling() -> bool:
+	return _rolling
+
+
+func strop_player() -> AudioStreamPlayer3D:
+	return _strop
 
 
 func hoop() -> Node3D:
@@ -395,11 +448,17 @@ func _hour() -> float:
 	return float(_atm.t) if _atm != null else Game.time_target()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var hour := _hour()
 	var work := StreetLife.at_work(hour)
 	var cover := Weather.sheltering(Weather.now(hour))
 	for p: Npc in _people:
 		Weather.duty(p, work, cover)
-	_drive(_delta)
+	_drive(delta)
+	var t0 := _t
+	_t += delta
+	# the barber turns from the man's face to his strap now and then
+	if _barber.visible and strops(t0, _t):
+		_strop.play()
+		Game.caption("CAP_STROP", _strop.global_position, 10.0)
 	_herm_light.visible = herm_lamp_lit(hour)

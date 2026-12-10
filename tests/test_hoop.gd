@@ -119,3 +119,42 @@ func test_the_hoop_rolls_ahead_and_the_stick_reaches_it() -> void:
 	check(worst_ahead < 0.05, "the hoop strays %.2f m from its place ahead of him" % worst_ahead)
 	check(worst_stick > 0.3 and worst_stick < 0.9, "the stick is %.2f m long" % worst_stick)
 	check(closest > 0.4, "the small one runs into the boy (%.2f m apart)" % closest)
+
+
+## The hoop rattles while it rolls at a run, and is quiet once the children
+## have gone home.
+func test_the_hoop_rattles_while_it_rolls() -> void:
+	var c: Crossroads = C.new()
+	var atm := Node.new()
+	atm.set_script(preload("res://tests/fake_hour.gd"))
+	atm.set("t", 0.2)
+	Engine.get_main_loop().root.add_child(c)
+	c._atm = atm
+	var boy: Npc = c.children()[0]
+	var on := 0
+	var frames := 60 * 20
+	for f in frames:
+		boy._process(1.0 / 60.0)
+		c._process(1.0 / 60.0)
+		if c.rattling():
+			on += 1
+	atm.set("t", DayCycle.LAMPS_ON + 0.01)
+	c._process(1.0 / 60.0)
+	var at_night := c.rattling()
+	c.free()
+	atm.free()
+	check(on > frames * 0.6, "the hoop rattles only %d of %d frames of running" % [on, frames])
+	check(on < frames, "the hoop rattles even while he turns at the end")
+	check(not at_night, "the hoop still rattles after the children went home")
+	check(not C.rolling(0.0) and C.rolling(C.HOOP_SPEED), "rolling() does not tell a run from a stop")
+
+
+func test_the_barber_strops_now_and_then() -> void:
+	var n := 0
+	var t := 0.0
+	for f in 60 * 60:
+		if C.strops(t, t + 1.0 / 60.0):
+			n += 1
+		t += 1.0 / 60.0
+	var want := floori(60.0 / C.STROP_EVERY)
+	check(n == want, "the barber strops %d times a minute, want %d" % [n, want])
