@@ -15,6 +15,12 @@ extends District
 ## running behind it with his stick, a smaller one chasing him. The hoop (the
 ## Greek trochos, a bronze ring driven with a stick, on many vase paintings)
 ## rolls ahead of him by the distance it covers; nobody has a body here either.
+##
+## A herm stands on the south corner, between the lane and the house to the
+## east, facing the crossing: Hermes of the ways, with what passers-by leave
+## him - a bowl with figs and a cake at his feet, a heap of stones beside him
+## that grows by one stone from each traveller, and a clay lamp on the plinth
+## that is lit with the town's own lamps (DayCycle.LAMPS_ON).
 
 const NPC := preload("res://scripts/npc/npc.gd")
 
@@ -50,7 +56,16 @@ const CHASE := 2
 const CHASE_SIDE := 0.45
 const CHILD_SCALES := [0.7, 0.6]
 
+## The herm: where it stands, the point it faces (the middle of the crossing),
+## its height, and the stone heap at its side (local x of the herm).
+const HERM := Vector2(-44.6, 3.5)
+const HERM_FACES := Vector2(-46.9, 0.4)
+const HERM_H := 1.35
+const HEAP_SIDE := 0.55
+
 var _people: Array[Npc] = []
+var _herm_lamp: Node3D
+var _herm_light: OmniLight3D
 var _kids: Array[Npc] = []
 var _hoop: Node3D
 var _stick: Node3D
@@ -81,6 +96,7 @@ func _ready() -> void:
 	var kit := MeshKit.new()
 	_barbers(kit)
 	_children()
+	_herm(kit)
 	var mesh := kit.build("Crossroads")
 	mesh.set_meta(&"focus", Vector3(CHAIR.x, _ground(CHAIR), CHAIR.y))
 	add_child(mesh)
@@ -283,6 +299,84 @@ func children() -> Array[Npc]:
 	return _kids
 
 
+## Which way the herm faces (+z of its frame), and its frame.
+static func herm_facing() -> Vector3:
+	return Vector3(HERM_FACES.x - HERM.x, 0, HERM_FACES.y - HERM.y).normalized()
+
+
+static func herm_frame() -> Transform3D:
+	var at := Vector3(HERM.x, Topo.terrain(HERM.x, HERM.y), HERM.y)
+	return Arch.frame(at, Vector3.UP.cross(herm_facing()))
+
+
+## Where the lamp sits: on the plinth's front ledge, before the pillar.
+static func herm_lamp_pos() -> Vector3:
+	return herm_frame() * Vector3(0, HERM_H * 0.1, HERM_H * 0.22 * 0.72)
+
+
+## Whether it burns: with the town's lamps.
+static func herm_lamp_lit(hour: float) -> bool:
+	return hour >= DayCycle.LAMPS_ON
+
+
+func _herm(kit: MeshKit) -> void:
+	var xf := herm_frame()
+	Arch.herm(kit, xf, HERM_H)
+	var foot := HERM_H * 0.22 * 0.9 + 0.12  # just in front of the plinth
+	# a bowl on the ground with figs and a round cake in it
+	kit.xform = xf
+	kit.lathe("clay", PackedVector2Array([Vector2(0.04, 0.0), Vector2(0.11, 0.05), Vector2(0.12, 0.06)]), 10,
+			Vector3(-0.12, 0, foot), 1.0, true, "clay", true)
+	for f: Vector3 in [Vector3(-0.16, 0.06, foot), Vector3(-0.1, 0.06, foot + 0.04), Vector3(-0.11, 0.065, foot - 0.04)]:
+		kit.box("dark", f, Vector3(0.04, 0.04, 0.04), [])  # ripe figs
+	kit.lathe("bread", PackedVector2Array([Vector2(0.07, 0.0), Vector2(0.07, 0.02), Vector2(0.0, 0.03)]), 10,
+			Vector3(0.14, 0, foot - 0.02), 1.0, true, "bread", false)
+	# the stone heap beside him: each traveller adds one
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5600
+	for i in 14:
+		var r := 0.32 * (1.0 - i / 15.0)
+		var a := rng.randf() * TAU
+		var size := Vector3(0.17, 0.12, 0.14) * rng.randf_range(0.75, 1.15)
+		var c := Vector3(HERM_H * 0.22 * 0.9 + HEAP_SIDE + cos(a) * r, i * 0.025 + size.y * 0.4, sin(a) * r)
+		kit.xform = xf * Transform3D(Basis(Vector3.UP, rng.randf() * TAU), c)
+		kit.box("rock", Vector3.ZERO, size, [])
+	kit.xform = xf
+	kit.xform = Transform3D.IDENTITY
+	# the lamp, its nozzle along the ledge (out over the edge it would overhang)
+	var at := herm_lamp_pos()
+	var mi := MeshInstance3D.new()
+	mi.name = "HermLamp"
+	mi.mesh = Props.build("oil_lamp").commit()
+	mi.transform = Transform3D(xf.basis * Basis(Vector3.UP, -PI / 2.0), at)
+	add_child(mi)
+	_herm_lamp = mi
+	var o := OmniLight3D.new()
+	o.name = "HermLight"
+	o.position = mi.transform * Vector3(0, 0.05, -0.097)
+	o.light_color = Color(1, 0.62, 0.3)
+	o.omni_range = 3.5
+	o.set_script(preload("res://scripts/world/flicker.gd"))
+	o.base_energy = 0.8
+	o.amount = 0.3
+	o.visible = false
+	var fk := MeshKit.new()
+	fk.box("flame", Vector3.ZERO, Vector3(0.025, 0.05, 0.025), [])
+	var flame := MeshInstance3D.new()
+	flame.mesh = fk.commit()
+	o.add_child(flame)
+	add_child(o)
+	_herm_light = o
+
+
+func herm_light() -> OmniLight3D:
+	return _herm_light
+
+
+func herm_lamp() -> Node3D:
+	return _herm_lamp
+
+
 ## The tip of the razor, at the man's cheek.
 func razor_tip() -> Vector3:
 	var razor: Node3D = (_barber.joints["r_elbow"] as Node3D).get_node("Razor")
@@ -308,3 +402,4 @@ func _process(_delta: float) -> void:
 	for p: Npc in _people:
 		Weather.duty(p, work, cover)
 	_drive(_delta)
+	_herm_light.visible = herm_lamp_lit(hour)
