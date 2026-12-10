@@ -10,6 +10,11 @@ extends District
 ## talks; nobody here has a body (the ground by the lane stays open). They go
 ## home at the town's dusk (DayCycle.LAMPS_ON) and under cover from rain
 ## (Weather.duty: only while the player is not looking).
+##
+## Children drive a hoop up and down the lane, right across the street: a boy
+## running behind it with his stick, a smaller one chasing him. The hoop (the
+## Greek trochos, a bronze ring driven with a stick, on many vase paintings)
+## rolls ahead of him by the distance it covers; nobody has a body here either.
 
 const NPC := preload("res://scripts/npc/npc.gd")
 
@@ -25,7 +30,32 @@ const BENCH_LEN := 1.2
 const STOOL_H := 0.44
 const BENCH_H := 0.32
 
+## The children's run, down the lane from the north, over the paving at the
+## crossing and on down the lane to the south: points on the lane's middle
+## (Backdrop.lanes), the paving crossed straight.
+const HOOP_RUN := [Vector2(-43.8, -9.1), Vector2(-44.5, -8.0), Vector2(-45.7, -5.5), Vector2(-46.7, -3.0),
+	Vector2(-47.2, 2.0), Vector2(-46.6, 4.5), Vector2(-45.7, 7.0), Vector2(-44.4, 9.5)]
+## A point every STEP m along it, so they follow the lane's bend.
+const HOOP_STEP := 1.0
+## How fast they run, and how long they stop to turn at either end.
+const HOOP_SPEED := 1.5
+const HOOP_TURN := 1.2
+## The hoop: its radius, and how far ahead of the boy it rolls.
+const HOOP_R := 0.3
+const HOOP_AHEAD := 1.05
+## How far behind the boy the small one starts, in route points, and how far
+## to the side of him he runs (to the right going south): there and back, they
+## pass each other at the turn, side by side.
+const CHASE := 2
+const CHASE_SIDE := 0.45
+const CHILD_SCALES := [0.7, 0.6]
+
 var _people: Array[Npc] = []
+var _kids: Array[Npc] = []
+var _hoop: Node3D
+var _stick: Node3D
+var _roll := 0.0
+var _hoop_at := Vector3.INF
 var _barber: Npc
 var _atm: Node
 
@@ -50,6 +80,7 @@ func _ready() -> void:
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	var kit := MeshKit.new()
 	_barbers(kit)
+	_children()
 	var mesh := kit.build("Crossroads")
 	mesh.set_meta(&"focus", Vector3(CHAIR.x, _ground(CHAIR), CHAIR.y))
 	add_child(mesh)
@@ -116,6 +147,142 @@ func _barbers(kit: MeshKit) -> void:
 	_person("barber_waiting", seat, bg, Vector3(seat.x + 5.0, 0, seat.y), "sit_think", {"beard": 2, "hair": 1, "old": true, "cloth": "chiton_dark"})
 
 
+## The children's run there and back as one loop of points (the far end once,
+## the near end once), each point a step apart; `side` m to the right of the
+## lane's middle, as one runs south.
+static func hoop_route(side := 0.0) -> PackedVector3Array:
+	var flat := PackedVector2Array()
+	for i in HOOP_RUN.size() - 1:
+		var a: Vector2 = HOOP_RUN[i]
+		var b: Vector2 = HOOP_RUN[i + 1]
+		var n := maxi(1, roundi(a.distance_to(b) / HOOP_STEP))
+		for k in n:
+			flat.append(a.lerp(b, float(k) / n))
+	flat.append(HOOP_RUN[-1])
+	var down := PackedVector3Array()
+	for i in flat.size():
+		var dir := (flat[mini(i + 1, flat.size() - 1)] - flat[maxi(i - 1, 0)]).normalized()
+		var p := flat[i] + Vector2(-dir.y, dir.x) * side
+		down.append(Vector3(p.x, Topo.surface(p.x, p.y), p.y))
+	var loop := down.duplicate()
+	for i in range(down.size() - 2, 0, -1):
+		loop.append(down[i])
+	return loop
+
+
+## The index in hoop_route() of the far (south) end, where they turn back.
+static func hoop_far() -> int:
+	return (hoop_route().size() + 2) / 2 - 1
+
+
+## Where the hoop rolls for a boy standing at `at` and running along `fwd`.
+static func hoop_pos(at: Vector3, fwd: Vector3) -> Vector3:
+	var flat := Vector3(fwd.x, 0, fwd.z).normalized() * HOOP_AHEAD * float(CHILD_SCALES[0])
+	var c := at + flat
+	c.y = Topo.surface(c.x, c.z) + HOOP_R
+	return c
+
+
+func _children() -> void:
+	var far := hoop_far()
+	for i in 2:
+		var loop := hoop_route(CHASE_SIDE * i)
+		var start := posmod(CHASE - i * CHASE, loop.size())  # the boy ahead, the small one behind
+		var pts := PackedVector3Array()
+		var pauses := PackedFloat32Array()
+		var home := loop[start]
+		for k in loop.size():
+			var j := (start + k) % loop.size()
+			pts.append(loop[j] - home)
+			pauses.append(HOOP_TURN if j == 0 or j == far else 0.0)
+		var n: Npc = NPC.new()
+		n.name = "HoopChild%d" % i
+		n.npc_id = "hoop_child_%d" % i
+		n.name_key = "NPC_SAILOR_NAME"
+		n.look = [{"beard": 0, "hair": 0, "cloth": "chiton"}, {"beard": 0, "hair": 1, "cloth": "chiton_blue"}][i]
+		n.figure_scale = CHILD_SCALES[i]
+		n.solid = false
+		n.talkable = false
+		n.stops_for_player = false
+		n.patrol = pts
+		n.patrol_pauses = pauses
+		n.patrol_poses = PackedStringArray(["stand"])
+		n.patrol_speed = HOOP_SPEED
+		n.follow_ground = true
+		n.position = home
+		if i == 0:
+			n.carrying = true
+			n.carry_pose = "hoop"
+			n.pose = "hoop"
+		var next := loop[(start + 1) % loop.size()]
+		n.rotation.y = StreetLife.face(home, next)
+		add_child(n)
+		_people.append(n)
+		_kids.append(n)
+	# the hoop, a ring of short bronze staves round its axle (local x)
+	var hk := MeshKit.new()
+	var segs := 12
+	for k in segs:
+		var a := TAU * (k + 0.5) / segs
+		var c := Vector3(0, sin(a), cos(a)) * HOOP_R
+		hk.xform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0 - a), c)  # each stave along the rim
+		hk.box("bronze", Vector3.ZERO, Vector3(0.02, 0.025, TAU * HOOP_R / segs + 0.01), [])
+	_hoop = MeshInstance3D.new()
+	_hoop.name = "Hoop"
+	(_hoop as MeshInstance3D).mesh = hk.commit()
+	add_child(_hoop)
+	var sk := MeshKit.new()
+	sk.box("wood", Vector3(0, 0, -0.5), Vector3(0.025, 0.025, 1.0), [])
+	_stick = MeshInstance3D.new()
+	_stick.name = "HoopStick"
+	(_stick as MeshInstance3D).mesh = sk.commit()
+	add_child(_stick)
+	_drive(0.0)
+
+
+## The boy's hand, at the end of his right forearm.
+func _hand() -> Vector3:
+	return (_kids[0].joints["r_elbow"] as Node3D).global_transform * Vector3(0, -0.3, 0)
+
+
+## Keep the hoop rolling ahead of the boy and the stick from his hand to its
+## back: turned by the distance it covers, as a wheel is.
+func _drive(_delta: float) -> void:
+	var boy := _kids[0]
+	_hoop.visible = boy.visible
+	_stick.visible = boy.visible
+	if not boy.visible:
+		return
+	var fwd := -boy.global_transform.basis.z
+	var at := hoop_pos(boy.global_position, fwd)
+	if _hoop_at != Vector3.INF:
+		var moved := at - _hoop_at
+		_roll += moved.dot(Vector3(fwd.x, 0, fwd.z).normalized()) / HOOP_R
+	_hoop_at = at
+	var yaw := atan2(-fwd.x, -fwd.z)
+	_hoop.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -_roll), at)
+	# the stick touches the back of the hoop, a little below its middle
+	var touch := at - Vector3(fwd.x, 0, fwd.z).normalized() * HOOP_R * 0.85 + Vector3(0, -0.05, 0)
+	var hand := _hand()
+	var span := hand.distance_to(touch)
+	if span > 0.05:
+		var b := Basis.looking_at(touch - hand, Vector3.UP)
+		b.z *= span  # the 1 m stick drawn out along its own length
+		_stick.global_transform = Transform3D(b, hand)
+
+
+func hoop() -> Node3D:
+	return _hoop
+
+
+func stick() -> Node3D:
+	return _stick
+
+
+func children() -> Array[Npc]:
+	return _kids
+
+
 ## The tip of the razor, at the man's cheek.
 func razor_tip() -> Vector3:
 	var razor: Node3D = (_barber.joints["r_elbow"] as Node3D).get_node("Razor")
@@ -140,3 +307,4 @@ func _process(_delta: float) -> void:
 	var cover := Weather.sheltering(Weather.now(hour))
 	for p: Npc in _people:
 		Weather.duty(p, work, cover)
+	_drive(_delta)

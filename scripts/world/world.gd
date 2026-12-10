@@ -103,6 +103,7 @@ static func viewpoints() -> Dictionary:
 		"street": [Vector3(-44, Topo.street_height(-44) + 1.6, Topo.street_z(-44)), Vector3(-10, 8, 0)],
 		"street_trades": [Vector3(-38.5, Topo.street_height(-38.5) + 1.6, Topo.street_z(-38.5)), Vector3(-46.0, Topo.street_height(-46.0) + 1.0, Topo.street_z(-46.0) - 1.4)],
 		"barber": [Vector3(-46.9, Topo.street_height(-46.9) + 1.7, Topo.street_z(-46.9) - 1.0), Vector3(-49.6, Topo.terrain(-49.6, -4.9) + 1.0, -4.9)],
+		"hoop": [Vector3(-48.4, Topo.terrain(-48.4, -3.2) + 1.3, -3.2), Vector3(-45.4, Topo.terrain(-45.4, -5.6) + 0.5, -5.6)],
 		"street_cobbler": [Vector3(-31.0, Topo.street_height(-31.0) + 1.7, Topo.street_z(-31.0) - 0.6), Vector3(-24.5, Topo.street_height(-24.5) + 0.8, Topo.street_z(-24.5) + 0.6)],
 		"street_up": [Vector3(-12, Topo.street_height(-12) + 1.6, Topo.street_z(-12)), Vector3(-60, 22, 0)],
 		"agora": [Vector3(11, Topo.AGORA_H + 1.6, 6), Vector3(30, 6, -8)],

@@ -48,6 +48,9 @@ const POSES := {
 	# hugging an amphora against the chest
 	"carry": {"chest": Vector3(4, 0, 0), "l_shoulder": Vector3(50, 0, 24), "r_shoulder": Vector3(50, 0, -14),
 		"l_elbow": Vector3(70, 0, 0), "r_elbow": Vector3(70, 0, 0)},
+	# running behind a hoop, the stick held out low in the right hand
+	"hoop": {"chest": Vector3(-8, 0, 0), "head": Vector3(-6, 0, 0), "r_shoulder": Vector3(55, 0, -8), "r_elbow": Vector3(15, 0, 0),
+		"l_shoulder": Vector3(-18, 0, 10), "l_elbow": Vector3(30, 0, 0)},
 	# an actor declaiming: one arm thrown out to the seats, a mask in the other hand
 	"declaim": {"head": Vector3(8, 0, 0), "r_shoulder": Vector3(115, 0, -25), "r_elbow": Vector3(10, 0, 0),
 		"l_shoulder": Vector3(40, 0, 12), "l_elbow": Vector3(75, 0, 0), "r_hip": Vector3(-10, 0, 0), "l_hip": Vector3(12, 0, 0)},
@@ -123,7 +126,7 @@ const POSES := {
 
 ## Pelvis height for a pose (seated figures sit on something low).
 ## (The rider's "ride" sits on a horse: Rider puts the pelvis on its back.)
-const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "declaim": 0.92, "draw": 0.92,
+const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "hoop": 0.92, "declaim": 0.92, "draw": 0.92,
 	"walk": 0.92, "think": 0.92, "spin": 0.92, "pick": 0.86, "stoke": 0.5, "sit_think": 0.34,
 	"head_carry": 0.92, "pour": 0.92, "sit": 0.3, "weave": 0.54, "gut": 0.4, "strike": 0.46, "ride": 0.92,
 	"shave": 0.92, "shaved": 0.46}
