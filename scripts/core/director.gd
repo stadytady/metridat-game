@@ -118,7 +118,7 @@ func _route() -> Array:
 	var amph: Node3D = items.get("amphora_stamped")
 	# Simias at the crossroads, from the paving's edge (Crossroads)
 	var shave := Crossroads.barber_pos()
-	var shave_stand := Vector2(shave.x + 0.6, Topo.street_z(shave.x) - Topo.STREET_HALF + 0.3)
+	var shave_stand := Vector2(shave.x + 0.6, Topo.street_z(shave.x) - Topo.STREET_HALF - 0.6)
 	# Phormion at his door, a word in passing (StreetLife)
 	var wine: Array = StreetLife.TRADES[0]
 	var wine_at := StreetLife.trade_pos(wine)

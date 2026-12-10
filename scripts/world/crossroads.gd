@@ -55,14 +55,20 @@ func _ready() -> void:
 	add_child(mesh)
 
 
-func _person(id: String, at: Vector2, y: float, faces: Vector3, pose: String, look: Dictionary) -> Npc:
+## A person of the corner; `talk` names their dialogue if they talk (set before
+## they enter the tree: Npc._ready puts up the marker and the ray's layer).
+func _person(id: String, at: Vector2, y: float, faces: Vector3, pose: String, look: Dictionary, talk := "") -> Npc:
 	var n: Npc = NPC.new()
 	n.name = id.capitalize().replace(" ", "")
 	n.npc_id = id
 	n.name_key = "NPC_SAILOR_NAME"
 	n.pose = pose
 	n.look = look
-	n.talkable = false
+	n.talkable = talk != ""
+	if n.talkable:
+		n.name_key = "NPC_%s_NAME" % id.to_upper()
+		n.dialogue = load("res://data/dialogues/%s.dialogue" % talk) as DialogueResource
+		n.stops_for_player = false
 	n.solid = false
 	n.position = Vector3(at.x, y, at.y)
 	n.rotation.y = StreetLife.face(n.position, faces)
@@ -84,12 +90,8 @@ func _barbers(kit: MeshKit) -> void:
 	(client.joints["chest"] as Node3D).add_child(cloth)
 	# Simias behind him, the razor in his right hand
 	var bp := barber_pos()
-	var n := _person("barber", bp, _ground(bp), faces, "shave", {"beard": 1, "hair": 2, "cloth": "chiton_blue"})
-	n.name_key = "NPC_BARBER_NAME"
-	n.talkable = true
-	n.dialogue = load("res://data/dialogues/barber.dialogue") as DialogueResource
+	var n := _person("barber", bp, _ground(bp), faces, "shave", {"beard": 1, "hair": 2, "cloth": "chiton_blue"}, "barber")
 	_barber = n
-	n.stops_for_player = false
 	var razor := MeshInstance3D.new()
 	var rk := MeshKit.new()
 	rk.box("bronze", Vector3(0, 0, -0.06), Vector3(0.012, 0.035, 0.1), [])

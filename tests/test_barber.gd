@@ -78,6 +78,7 @@ func test_they_go_home_at_dusk() -> void:
 	c._atm = atm
 	c._process(0.1)
 	var by_day := c.barber().visible
+	var talks := c.barber().marker != null and c.barber().collision_layer == 2
 	atm.set("t", DayCycle.LAMPS_ON)
 	c._process(0.1)
 	var at_night := false
@@ -86,4 +87,5 @@ func test_they_go_home_at_dusk() -> void:
 	c.free()
 	atm.free()
 	check(by_day, "the barber is not at work by day")
+	check(talks, "the barber has no talk marker or is off the ray's layer")
 	check(not at_night, "someone is still at the barber's after dusk")
