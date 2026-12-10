@@ -168,7 +168,7 @@ NPC = `Npc` (обход `patrol`, позы, разговор) + `Figure` (сег
 | Панель находки и витрина | `ui/info_panel.gd`, `ui/item_viewer.gd` |
 | Разговор | `ui/dialogue_panel.gd` |
 | Журнал (J) | `ui/journal_panel.gd` |
-| «Путь» (Tab): поручения, достижения, сума, карта посещённых мест | `ui/goals_panel.gd`, `ui/map_view.gd`, `ui/achievement_popup.gd` |
+| «Путь» (Tab): поручения, достижения, сума, карта на каменной плите (без надписей) | `ui/goals_panel.gd`, `ui/map_view.gd`, `ui/achievement_popup.gd` |
 | Пауза: настройки, клавиши, авторы и лицензии, папка логов | `ui/pause_menu.gd` |
 | Финальный экран | `ui/end_screen.gd` |
 | Отладочное меню (`~`): час, погода, телепорт по точкам обзора | `ui/admin_panel.gd` |

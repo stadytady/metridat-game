@@ -165,7 +165,18 @@ static func _site_ok(hs: Dictionary, houses: Array, stair_runs: Array, others: A
 ## The houses: rows along both sides of each street, fronts on the street,
 ## neighbours wall to wall with now and then a gap or a yard.
 ## {pos, yaw, w, d, h, opts}.
+## Worked out once (~1 s): Backdrop, LaneFolk and the way-book's map all ask.
+## Backdrop adds "front" to each house as it builds it; nothing else writes.
+static var _plan: Array = []
+
+
 static func plan() -> Array:
+	if _plan.is_empty():
+		_plan = _make_plan()
+	return _plan
+
+
+static func _make_plan() -> Array:
 	var out := []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2024
