@@ -31,6 +31,10 @@ const PAIRS := {
 		[[1, "BARK_QUAY_1A"], [0, "BARK_QUAY_1B"]],
 		[[0, "BARK_QUAY_2A"], [1, "BARK_QUAY_2B"]],
 	]],
+	"barber": ["barber", "barber_client", "NPC_BARBER_NAME", "BARK_WHO_SHAVED", [
+		[[0, "BARK_BARBER_1A"], [1, "BARK_BARBER_1B"]],
+		[[0, "BARK_BARBER_2A"], [1, "BARK_BARBER_2B"]],
+	]],
 	"hill": ["actor", "priest", "NPC_ACTOR_NAME", "NPC_PRIEST_NAME", [
 		[[0, "BARK_HILL_1A"], [1, "BARK_HILL_1B"]],
 		[[1, "BARK_HILL_2A"], [0, "BARK_HILL_2B"]],

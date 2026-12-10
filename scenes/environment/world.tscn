@@ -1,4 +1,4 @@
-[gd_scene load_steps=43 format=3]
+[gd_scene load_steps=44 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/world/atmosphere.gd" id="2_atm"]
@@ -42,6 +42,7 @@
 [ext_resource type="Script" path="res://scripts/world/flora.gd" id="40_flora"]
 [ext_resource type="Script" path="res://scripts/world/horizon.gd" id="41_horizon"]
 [ext_resource type="Script" path="res://scripts/world/town_talk.gd" id="42_talk"]
+[ext_resource type="Script" path="res://scripts/world/crossroads.gd" id="43_cross"]
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
@@ -135,6 +136,9 @@ script = ExtResource("36_wtown")
 
 [node name="StreetLife" type="Node3D" parent="."]
 script = ExtResource("37_slife")
+
+[node name="Crossroads" type="Node3D" parent="."]
+script = ExtResource("43_cross")
 
 [node name="Barter" type="Node3D" parent="."]
 script = ExtResource("38_barter")

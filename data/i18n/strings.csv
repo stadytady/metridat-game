@@ -606,3 +606,17 @@ UI_SLOT_USED,%d · finds %d/%d · %s,%d · находки %d/%d · %s
 UI_SLOT_FORGET,Forget a walk,Забыть прогулку
 UI_SLOT_FORGET_ROW,forget: %s,забыть: %s
 UI_MUSIC,Music  %d%%,Музыка  %d%%
+NPC_BARBER_NAME,Simias the barber,Симий-цирюльник
+NPC_BARBER_1,"Sit down if you're waiting, stand if you only came for the news. The news is free here; the shave isn't.","Ждёшь — садись, пришёл только за новостями — постой. Новости тут даром, бритьё — нет."
+LOC_BARBER_CHOICE_1,What's the news?,Какие новости?
+LOC_BARBER_NEWS_1,"The ship from the south was sighted at dawn, the measurer swears the grain is short again, and the actor has forgotten his lines. Same as yesterday, only louder.","На рассвете с юга видели корабль, мерщик клянётся, что зерна опять недовес, а актёр забыл роль. Всё как вчера, только громче."
+LOC_BARBER_NEWS_2,"Everything that happens in this town passes this corner twice: once going up the hill, once coming down with a story.","Всё, что случается в городе, проходит этот угол дважды: раз — поднимаясь на холм, раз — спускаясь с рассказом."
+LOC_BARBER_CHOICE_2,Will you shave me too?,Побреешь и меня?
+LOC_BARBER_SHAVE_1,"With the road's dust still on you? Wash at the well first. The blade only gets one edge a day, and he's wearing it.","С дорожной пылью на лице? Сперва умойся у колодца. Лезвие правится раз в день, и он его уже стачивает."
+LOC_BARBER_CHOICE_SAW,I saw a stamped jar in the courtyard across the street.,Я видел кувшин с клеймом во дворе через улицу.
+LOC_BARBER_SAW_1,The old man there keeps it like a temple gift. Ask him what the stamp says and you'll lose the afternoon.,"Старик оттуда бережёт его, как дар в храм. Спроси, что на клейме, — и полдня пропало."
+BARK_WHO_SHAVED,the man on the stool,человек на табурете
+BARK_BARBER_1A,Hold still. I'm not paid by the cut.,Не вертись. Мне не за порезы платят.
+BARK_BARBER_1B,"Then talk less, and I'll move less.","Тогда меньше болтай, и я меньше буду вертеться."
+BARK_BARBER_2A,They say the grain ship's late again.,"Говорят, хлебный корабль опять запаздывает."
+BARK_BARBER_2B,"Who says? You said it yesterday, about a different ship.","Кто говорит? Ты сам это вчера говорил, про другой корабль."

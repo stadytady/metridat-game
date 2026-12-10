@@ -46,7 +46,7 @@ const POSES := {
 		"r_shoulder": Vector3(70, 0, -6), "r_elbow": Vector3(15, 0, 0), "l_shoulder": Vector3(40, 0, 10), "l_elbow": Vector3(55, 0, 0),
 		"l_hip": Vector3(25, 0, 6), "r_hip": Vector3(25, 0, -6), "l_knee": Vector3(-115, 0, 0), "r_knee": Vector3(-115, 0, 0)},
 	# hugging an amphora against the chest
-	"carry": {"chest": Vector3(4, 0, 0), "l_shoulder": Vector3(50, 0, 14), "r_shoulder": Vector3(50, 0, -14),
+	"carry": {"chest": Vector3(4, 0, 0), "l_shoulder": Vector3(50, 0, 24), "r_shoulder": Vector3(50, 0, -14),
 		"l_elbow": Vector3(70, 0, 0), "r_elbow": Vector3(70, 0, 0)},
 	# an actor declaiming: one arm thrown out to the seats, a mask in the other hand
 	"declaim": {"head": Vector3(8, 0, 0), "r_shoulder": Vector3(115, 0, -25), "r_elbow": Vector3(10, 0, 0),
@@ -105,6 +105,16 @@ const POSES := {
 		"l_shoulder": Vector3(38, 0, 8), "r_shoulder": Vector3(38, 0, -8),
 		"l_elbow": Vector3(52, 0, 0), "r_elbow": Vector3(52, 0, 0),
 		"l_hip": Vector3(62, 0, 32), "r_hip": Vector3(62, 0, -32), "l_knee": Vector3(-78, 0, 0), "r_knee": Vector3(-78, 0, 0)},
+	# a barber standing over a seated man: the left hand on his head, the right
+	# with the razor at his cheek (Crossroads strokes it on top of the pose)
+	"shave": {"chest": Vector3(-20, 0, 0), "head": Vector3(-22, 0, 0),
+		"l_shoulder": Vector3(50, 0, 24), "l_elbow": Vector3(55, 0, 0),
+		"r_shoulder": Vector3(40, 0, -22), "r_elbow": Vector3(60, 0, 0)},
+	# on a stool being shaved: back straight, the head tipped back to bare the
+	# throat, hands on the knees
+	"shaved": {"chest": Vector3(4, 0, 0), "head": Vector3(20, 0, 0),
+		"l_shoulder": Vector3(22, 0, 8), "r_shoulder": Vector3(22, 0, -8), "l_elbow": Vector3(50, 0, 0), "r_elbow": Vector3(50, 0, 0),
+		"l_hip": Vector3(88, 0, 6), "r_hip": Vector3(88, 0, -6), "l_knee": Vector3(-90, 0, 0), "r_knee": Vector3(-90, 0, 0)},
 	"weave": {"chest": Vector3(-8, 0, 0), "head": Vector3(-10, 0, 0),
 		"l_shoulder": Vector3(74, 0, 12), "r_shoulder": Vector3(74, 0, -12),
 		"l_elbow": Vector3(34, 0, 0), "r_elbow": Vector3(34, 0, 0),
@@ -115,7 +125,8 @@ const POSES := {
 ## (The rider's "ride" sits on a horse: Rider puts the pelvis on its back.)
 const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "declaim": 0.92, "draw": 0.92,
 	"walk": 0.92, "think": 0.92, "spin": 0.92, "pick": 0.86, "stoke": 0.5, "sit_think": 0.34,
-	"head_carry": 0.92, "pour": 0.92, "sit": 0.3, "weave": 0.54, "gut": 0.4, "strike": 0.46, "ride": 0.92}
+	"head_carry": 0.92, "pour": 0.92, "sit": 0.3, "weave": 0.54, "gut": 0.4, "strike": 0.46, "ride": 0.92,
+	"shave": 0.92, "shaved": 0.46}
 
 
 ## How a person looks: "woman", "beard" (0 none, 1 short, 2 full), "hair"
@@ -517,6 +528,14 @@ static func apply_pose(joints: Dictionary, pose: String, extra: Dictionary = {})
 static func motion(pose: String, t: float) -> Dictionary:
 	var q := floorf(t * 15.0) / 15.0
 	match pose:
+		"shave":
+			# short strokes down the cheek, then the blade lifted and wiped
+			var k := fposmod(q * 0.3, 1.0)
+			if k < 0.8:
+				var s := sin(q * 7.0)
+				return {"r_shoulder": Vector3(s * 4, 0, 0), "r_elbow": Vector3(-s * 9, 0, 0), "head": Vector3(0, sin(q * 0.5) * 4, 0)}
+			var lift := sin((k - 0.8) / 0.2 * PI)
+			return {"r_shoulder": Vector3(-lift * 18, 0, lift * 12), "r_elbow": Vector3(lift * 20, 0, 0)}
 		"potter":
 			var s := sin(q * 2.4)
 			return {"l_shoulder": Vector3(s * 7, 0, 0), "r_shoulder": Vector3(-s * 7, 0, 0),

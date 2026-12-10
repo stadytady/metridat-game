@@ -116,11 +116,18 @@ func _route() -> Array:
 	r.append(Vector2(c.x + Topo.HILL_HALF.x - 1.0, 0.0))
 	var items := _inspectables()
 	var amph: Node3D = items.get("amphora_stamped")
+	# Simias at the crossroads, from the paving's edge (Crossroads)
+	var shave := Crossroads.barber_pos()
+	var shave_stand := Vector2(shave.x + 0.6, Topo.street_z(shave.x) - Topo.STREET_HALF + 0.3)
 	# Phormion at his door, a word in passing (StreetLife)
 	var wine: Array = StreetLife.TRADES[0]
 	var wine_at := StreetLife.trade_pos(wine)
 	for i in range(0, Topo.STREET.size()):
 		var p := Topo.STREET[i]
+		if p.x > shave.x and r.find("talk:barber") == -1:
+			r.append(Vector2(shave_stand.x, Topo.street_z(shave_stand.x)))
+			r.append(shave_stand)
+			r.append("talk:barber")
 		if p.x > wine_at.x and r.find("talk:wine_seller") == -1:
 			var stand := Vector2(wine_at.x, Topo.street_z(wine_at.x)).lerp(Vector2(wine_at.x, wine_at.z), 0.35)
 			r.append(stand)
