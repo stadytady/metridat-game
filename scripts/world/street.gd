@@ -17,8 +17,9 @@ func _ready() -> void:
 	Arch.path(kit, Topo.STREET, Topo.STREET_HALF)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
-	for side: float in [1.0, -1.0]:
-		_build_side(kit, rng, side)
+	for h: Dictionary in plan(rng):
+		if not h.open:
+			_build(kit, h)
 	add_child(kit.build("Street"))
 	_glow = _glow_kit.build("WindowGlow")
 	add_child(_glow)
@@ -26,53 +27,80 @@ func _ready() -> void:
 	_furnish(rng)
 
 
-func _street_dir(x: float) -> Vector3:
+static func _street_dir(x: float) -> Vector3:
 	var dz := (Topo.street_z(x + 0.5) - Topo.street_z(x - 0.5))
 	return Vector3(1, 0, dz).normalized()
 
 
-func _build_side(kit: MeshKit, rng: RandomNumberGenerator, side: float) -> void:
-	var x := START_X + (0.0 if side > 0 else 2.5)
-	var slot := 0
-	while x < END_X:
-		var steep := absf(Topo.street_height(x + 3) - Topo.street_height(x - 3)) > 2.0
-		var courtyard := slot % 4 == 2
-		var w := rng.randf_range(6.0, 7.0) if courtyard else (rng.randf_range(4.2, 5.4) if steep else rng.randf_range(5.0, 7.5))
-		var cx := x + w / 2.0
-		if cx + w / 2.0 > END_X:
-			break
-		var dir := _street_dir(cx)
-		var out := Vector3(-dir.z, 0, dir.x) * side  # away from the street
-		var floor_y := Topo.street_height(cx)
-		var front := Vector3(cx, floor_y, Topo.street_z(cx)) + out * (Topo.STREET_HALF + 0.2)
-		# local +z must face the street, i.e. -out
-		var z_axis := -out
-		var x_axis := Vector3.UP.cross(z_axis)
-		var xf := Transform3D(Basis(x_axis, Vector3.UP, z_axis), front)
-		var d := rng.randf_range(5.0, 7.0)
-		var lowest := floor_y
-		for k in [-0.5, 0.5]:
-			lowest = minf(lowest, Topo.street_height(cx + k * w))
-			lowest = minf(lowest, Topo.terrain(front.x + dir.x * k * w + out.x * d, front.z + dir.z * k * w + out.z * d))
-		var drop := floor_y - lowest + 1.2
-		if courtyard:
-			Arch.courtyard(kit, xf, w, d, 2.4, drop)
-			courtyards.append(xf)
-		else:
-			Arch.house(kit, xf, w, d, rng.randf_range(3.3, 4.6), {
-				"drop": drop,
-				"roof": "gable" if rng.randf() < 0.72 else "flat",
-				"door": rng.randf() < 0.85,
-				"door_x": rng.randf_range(-w / 2.0 + 1.0, w / 2.0 - 1.0),
-				# a few slipped tiles on some roofs; seeded by the house's place, not the
-				# street's rng, so nothing else on the street moves
-				"missing_tiles": 2 if int(absf(cx) * 7.0) % 3 == 0 else 0,
-				"seed": int(cx * 100.0),
-				"windows": rng.randi_range(0, 2),
-				"glow": _glow_kit,  # lamps in some windows after dusk
-			})
-		x += w + (rng.randf_range(0.0, 1.4) if rng.randf() < 0.35 else 0.0)
-		slot += 1
+## Where a terrace street of the back lanes (Backdrop.streets()) runs across
+## the Street of Jars: the houses over it are left out on both sides, so the
+## lane goes through instead of ending at a back wall.
+const CROSSING := Vector2(-13.0, 0.0)
+## How wide the opening is kept along the street (m).
+const CROSSING_HALF := 1.2
+
+
+## The street's houses, both sides, in the order the rng draws them:
+## {cx, w, d, side, courtyard, open, h, opts}. `open` marks the houses over the
+## crossing: drawn like the rest (nothing after them moves), never built.
+static func plan(rng: RandomNumberGenerator) -> Array:
+	var out := []
+	for side: float in [1.0, -1.0]:
+		var x := START_X + (0.0 if side > 0 else 2.5)
+		var slot := 0
+		while x < END_X:
+			var steep := absf(Topo.street_height(x + 3) - Topo.street_height(x - 3)) > 2.0
+			var courtyard := slot % 4 == 2
+			var w := rng.randf_range(6.0, 7.0) if courtyard else (rng.randf_range(4.2, 5.4) if steep else rng.randf_range(5.0, 7.5))
+			var cx := x + w / 2.0
+			if cx + w / 2.0 > END_X:
+				break
+			var d := rng.randf_range(5.0, 7.0)
+			var h := {"cx": cx, "w": w, "d": d, "side": side, "courtyard": courtyard,
+				"open": absf(cx - CROSSING.x) < w / 2.0 + CROSSING_HALF}
+			if not courtyard:
+				h.h = rng.randf_range(3.3, 4.6)
+				h.opts = {
+					"roof": "gable" if rng.randf() < 0.72 else "flat",
+					"door": rng.randf() < 0.85,
+					"door_x": rng.randf_range(-w / 2.0 + 1.0, w / 2.0 - 1.0),
+					# a few slipped tiles on some roofs; seeded by the house's place, not the
+					# street's rng, so nothing else on the street moves
+					"missing_tiles": 2 if int(absf(cx) * 7.0) % 3 == 0 else 0,
+					"seed": int(cx * 100.0),
+					"windows": rng.randi_range(0, 2),
+				}
+			out.append(h)
+			x += w + (rng.randf_range(0.0, 1.4) if rng.randf() < 0.35 else 0.0)
+			slot += 1
+	return out
+
+
+func _build(kit: MeshKit, h: Dictionary) -> void:
+	var cx: float = h.cx
+	var w: float = h.w
+	var d: float = h.d
+	var dir := _street_dir(cx)
+	var out := Vector3(-dir.z, 0, dir.x) * float(h.side)  # away from the street
+	var floor_y := Topo.street_height(cx)
+	var front := Vector3(cx, floor_y, Topo.street_z(cx)) + out * (Topo.STREET_HALF + 0.2)
+	# local +z must face the street, i.e. -out
+	var z_axis := -out
+	var x_axis := Vector3.UP.cross(z_axis)
+	var xf := Transform3D(Basis(x_axis, Vector3.UP, z_axis), front)
+	var lowest := floor_y
+	for k in [-0.5, 0.5]:
+		lowest = minf(lowest, Topo.street_height(cx + k * w))
+		lowest = minf(lowest, Topo.terrain(front.x + dir.x * k * w + out.x * d, front.z + dir.z * k * w + out.z * d))
+	var drop := floor_y - lowest + 1.2
+	if h.courtyard:
+		Arch.courtyard(kit, xf, w, d, 2.4, drop)
+		courtyards.append(xf)
+	else:
+		var opts: Dictionary = h.opts.duplicate()
+		opts["drop"] = drop
+		opts["glow"] = _glow_kit  # lamps in some windows after dusk
+		Arch.house(kit, xf, w, d, float(h.h), opts)
 
 
 ## Storage jars, amphorae and a tree in each courtyard; jars along house walls.

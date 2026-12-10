@@ -10,6 +10,7 @@ extends District
 ## Lived in: hearth smoke rises from some roofs through the day, and after
 ## dusk lamps show in some windows.
 
+const JARS := preload("res://scripts/world/street.gd")
 const WALL_Z := 78.0
 ## Terrace streets: about every ten metres down the slope, each following the
 ## contour through that point; north-south runs at these x on the flatter
@@ -247,9 +248,21 @@ static func lanes(houses: Array) -> Array:
 			for k in n:
 				var p0 := a.lerp(b, float(k) / n)
 				var p1 := a.lerp(b, float(k + 1) / n)
-				if _lane_ok(houses, (p0 + p1) / 2.0):
+				var m := (p0 + p1) / 2.0
+				if _lane_ok(houses, m) or crosses_street(houses, m):
 					out.append([p0, p1])
 	return out
+
+
+## The one terrace street that goes through to the Street of Jars (JARS.CROSSING,
+## where the street leaves out its houses): its lane runs on through
+## the street's reserved strip, up to the paving's edge.
+static func crosses_street(houses: Array, m: Vector2) -> bool:
+	if absf(m.x - JARS.CROSSING.x) > JARS.CROSSING_HALF + 1.5 or absf(m.y - JARS.CROSSING.y) > 14.0:
+		return false
+	if absf(m.y - Topo.street_z(m.x)) < Topo.STREET_HALF + 0.3:
+		return false  # the street's own paving
+	return not (on_house(houses, m.x, m.y, LANE_HALF) or Topo.in_house(m.x, m.y, 1.0))
 
 
 ## The herms at the corners where a terrace street meets a stepped lane. Herms
