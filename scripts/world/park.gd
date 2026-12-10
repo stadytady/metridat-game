@@ -137,10 +137,21 @@ static func _clear_of(p: Vector2, spots: Array[Vector2], r: float) -> bool:
 	return true
 
 
+## tree_spots() worked out once: Park, Flora and the way-book's map all ask.
+static var _trees: Array[Vector2] = []
+
+
 ## Every olive of the grove: [x, z]. A tree goes wherever its row has room: off
 ## the walks, and far enough from figures and benches for its crown not to
 ## swallow them.
 static func tree_spots() -> Array[Vector2]:
+	if not _trees.is_empty():
+		return _trees
+	_trees = _make_tree_spots()
+	return _trees
+
+
+static func _make_tree_spots() -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var figures := _mirrored(FIGURES)
 	var benches := _mirrored(BENCHES)

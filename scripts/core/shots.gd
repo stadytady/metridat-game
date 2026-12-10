@@ -354,13 +354,10 @@ func _ui_shots(player: CharacterBody3D) -> void:
 	goals._set_page(2)
 	await _frames(6)
 	_save("ui_bag")
-	# the map: two places reached, one find there in hand
-	var seen := Game.visited.duplicate()
-	Game.visited = {"LOC_HILL": true, "LOC_STREET": true, "LOC_AGORA": true}
+	# the map
 	goals._set_page(3)
 	await _frames(6)
 	_save("ui_map")
-	Game.visited = seen
 	goals.close()
 	Game.obols = was[0]
 	Game.bag = was[1]
