@@ -1,0 +1,17 @@
+# Simias, shaving a man at the crossroads by Phormion's door (Crossroads).
+# The corner's news, a shave refused, and a word about the stamped jar across
+# the street once the player has seen it. All fiction: the facts about stamps
+# and jars are in the find.
+# Text is a key: the panel translates it, so EN/RU stay in strings.csv.
+# Indent with tabs: DM's INDENT_REGEX is ^\t+.
+
+~ start
+Simias: NPC_BARBER_1
+- LOC_BARBER_CHOICE_1
+	Simias: LOC_BARBER_NEWS_1
+	Simias: LOC_BARBER_NEWS_2
+- LOC_BARBER_CHOICE_2
+	Simias: LOC_BARBER_SHAVE_1
+- LOC_BARBER_CHOICE_SAW [if Game.has_found("amphora_stamped")]
+	Simias: LOC_BARBER_SAW_1
+=> END

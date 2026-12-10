@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://ci87kl4chcjhy"
+path="res://.godot/imported/barber.dialogue-dee51ecfe4698066c737b87510ba6d48.tres"
+
+[deps]
+
+source_file="res://data/dialogues/barber.dialogue"
+dest_files=["res://.godot/imported/barber.dialogue-dee51ecfe4698066c737b87510ba6d48.tres"]
+
+[params]
+
+defaults=true
