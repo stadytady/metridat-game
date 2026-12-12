@@ -35,6 +35,51 @@ func test_a_walk_is_written_and_read_back() -> void:
 	check(not SaveGame.exists(PATH), "an erased save is still there")
 
 
+## Every field snapshot() writes must pass _load_file's type checks: the two
+## lists are separate, and a field that drifts would turn every autosave into
+## ERR_FILE_CORRUPT (and the slot into "damaged"). State is set through the
+## game's own calls, so their real types are what gets written.
+func test_a_full_snapshot_round_trips() -> void:
+	var kept := _keep()
+	var was := {"visited": Game.visited.duplicate(), "weather": Game.weather_seed, "obols": Game.obols,
+		"bag": Game.bag.duplicate(), "deeds": Game.deeds.duplicate(), "jobs": Game.jobs.duplicate(), "dreamed": Game.dreamed}
+	Game.found[&"coin_stater"] = true
+	Game.visited[&"LOC_STREET"] = true
+	Game.talked["potter"] = true
+	Game.talks["potter"] = 2
+	Game.quests["hook"] = Quests.DONE
+	Game.weather_seed = 7
+	Game.obols = 9
+	Game.bag = {}
+	Game.jobs = {}
+	Game.pick_up("amber_bead")
+	Game.deeds["picked:amber_bead"] = true
+	Game.take_job("bread_round")
+	Game.deliver("bread_round")
+	Game.dreamed = true
+	var data := SaveGame.snapshot(Vector3(1, 2, 3), 0.5)
+	SaveGame.erase(PATH)
+	var err := SaveGame.write(data, PATH)
+	var slot := SaveGame.inspect_slot(PATH)
+	var back: Dictionary = slot.get("data", {})
+	SaveGame.erase(PATH)
+	_back(kept)
+	Game.visited = was.visited
+	Game.weather_seed = was.weather
+	Game.obols = was.obols
+	Game.bag = was.bag
+	Game.deeds = was.deeds
+	Game.jobs = was.jobs
+	Game.dreamed = was.dreamed
+	check(not (data.jobs as Dictionary).is_empty() and not (data.bag as Dictionary).is_empty(), "the job or the pick-up did not happen: %s" % [data])
+	check(err == OK, "a full snapshot is not written: %s" % error_string(err))
+	check(slot.state == SaveGame.State.VALID, "a full snapshot reads back as state %d" % slot.state)
+	for k: String in data:
+		check(back.has(k), "%s is lost on the way" % k)
+		if k != "saved_at":
+			check(var_to_str(back.get(k)) == var_to_str(data[k]) or str(back.get(k)) == str(data[k]), "%s comes back as %s, not %s" % [k, back.get(k), data[k]])
+
+
 func test_recovery_and_damaged_slot() -> void:
 	SaveGame.erase(PATH)
 	var data := {"version": SaveGame.VERSION, "found": [], "obols": 6}
