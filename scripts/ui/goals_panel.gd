@@ -144,7 +144,7 @@ func _quests() -> void:
 	_quest_row("UI_QUEST_FINDS", Game.found_count(), Game.total())
 	_quest_row("UI_QUEST_LAMPS", lit, lamps)
 	_quest_row("UI_QUEST_TALKS", heard, voices)
-	var done := Game.dreaming or Achievements.is_unlocked("ACH_DREAM")
+	var done := Game.dreaming or Game.dreamed
 	_quest_row("UI_QUEST_SLEEP", 1 if done else 0, 1)
 	# errands, once someone has asked: half-way when the thing is found
 	var taken := errands()

@@ -15,10 +15,11 @@ if [[ -z "${1:-}" ]]; then
   echo "usage: tools/qa_shots.sh OUT_DIR [scenario ...]" >&2
   exit 2
 fi
-out="$(realpath -m "$1")"; shift
+out="$(realpath -m -- "$1")" || exit 1
+shift
 godot="${GODOT:-godot}"
 res="${RES:-1920x1080}"
-mkdir -p "$out"
+mkdir -p "$out" || exit 1
 names=("$@")
 if [[ ${#names[@]} -eq 0 ]]; then
   mapfile -t names < <(ls tests/scenarios/*.gd | xargs -n1 basename | sed 's/\.gd$//')
@@ -41,11 +42,14 @@ else
 fi
 status=0
 for name in "${names[@]}"; do
+  [[ "$name" =~ ^[a-zA-Z0-9_]+$ ]] || exit 2
+  # CI starts with the headless report. Only this render may satisfy this check.
+  rm -f -- "$out/scenario_$name.json" || exit 1
   # 15 frames a second of game time (every figure animates at 15 anyway): a
   # quarter of the frames to draw on a software renderer; every clock in the
   # game runs on delta and physics still steps at 60, so nothing else changes
   "${wrap[@]}" "$godot" --path . --rendering-driver vulkan --resolution "$res" --fixed-fps 15 \
-    -- --qa="$name" --qa-out="$out" 2>&1 | grep -E --line-buffered '^qa |FAIL|SCENARIO|SCRIPT ERROR' || true
+    -- --qa="$name" --qa-out="$out" 2>&1 | grep -E --line-buffered '^qa |FAIL|SCENARIO|SCRIPT ERROR' || status=1
   grep -q '"status": "ok"' "$out/scenario_$name.json" 2>/dev/null || status=1
 done
 python3 tools/qa_report.py "$out" || true

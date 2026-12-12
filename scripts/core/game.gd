@@ -98,6 +98,7 @@ signal deed_done(id: String)
 var harbour_ship := 0
 ## True from lying down in the abaton until waking: the hour is DayCycle.DREAM.
 var dreaming := false
+var dreamed := false
 ## The arrival at the pier the evening before, until the morning on the hill.
 var prologue := false
 ## The prologue's own hour: dusk on the pier, then the night aboard and the
@@ -229,6 +230,7 @@ func buy(id: String) -> void:
 	if Goods.NEEDS.has(id):
 		bag_changed.emit(String(Goods.NEEDS[id]), -1)
 	bag_changed.emit(id, 1)
+	save_requested.emit()
 
 
 func can_swap(swap: String) -> bool:
@@ -241,6 +243,7 @@ func swap(swap_id: String) -> void:
 	bag = Goods.after_swap(swap_id, bag)
 	bag_changed.emit(String(Goods.SWAPS[swap_id][0]), -1)
 	bag_changed.emit(String(Goods.SWAPS[swap_id][1]), 1)
+	save_requested.emit()
 
 
 func can_give(deed: String) -> bool:
@@ -254,6 +257,7 @@ func give(deed: String) -> void:
 	deeds[deed] = true
 	bag_changed.emit(String(Goods.DEEDS[deed][0]), -1)
 	deed_done.emit(deed)
+	save_requested.emit()
 
 
 func has_item(id: String) -> bool:
@@ -273,6 +277,7 @@ func take_job(job: String) -> void:
 		return
 	bag = Goods.after_take_job(job, bag)
 	bag_changed.emit(String(Goods.JOBS[job][1]), 1)
+	save_requested.emit()
 
 
 func can_deliver(job: String) -> bool:
@@ -289,12 +294,14 @@ func deliver(job: String) -> void:
 	bag_changed.emit(String(Goods.JOBS[job][1]), -1)
 	purse_changed.emit(obols)
 	job_done.emit(job)
+	save_requested.emit()
 
 
 ## A thing picked up in the town (Pickup).
 func pick_up(id: String) -> void:
 	bag[id] = int(bag.get(id, 0)) + 1
 	bag_changed.emit(id, 1)
+	save_requested.emit()
 
 
 ## Paid for something (Nikon, for his seal ring).
@@ -327,6 +334,10 @@ func _quest_step(id: String, step: String) -> void:
 	var now: int = Quests.next_state(was, step)
 	if now != was:
 		quests[id] = now
+		if now == Quests.DONE:
+			var reward := int(Quests.LIST.get(id, {}).get("reward", 0))
+			if reward > 0:
+				pay(reward)
 		quest_changed.emit(id, now)
 
 
@@ -347,7 +358,16 @@ func total() -> int:
 ## Only finds the world still has: a saved walk can name one a later version
 ## took out, and it must not count (or crash the count).
 func found_count() -> int:
-	return found.keys().filter(func(id: StringName) -> bool: return registry.has(id) and not registry[id].epilogue).size()
+	return count_city_finds(found.keys())
+
+
+func count_city_finds(ids: Array) -> int:
+	var seen := {}
+	for id: Variant in ids:
+		var key := StringName(id)
+		if registry.has(key) and not registry[key].epilogue:
+			seen[key] = true
+	return seen.size()
 
 
 ## Whether the player has found this (dialogues ask it: people remark on what

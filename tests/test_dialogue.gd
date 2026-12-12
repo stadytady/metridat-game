@@ -7,6 +7,25 @@ const DIR := "res://data/dialogues"
 const CSV := "res://data/i18n/strings.csv"
 
 
+func test_cancel_does_not_resume_on_next_conversation() -> void:
+	var panel := preload("res://scripts/ui/dialogue_panel.gd").new()
+	tree.root.add_child(panel)
+	var npc := Npc.new()
+	npc.npc_id = "test_potter"
+	npc.name_key = "NPC_POTTER_NAME"
+	npc.dialogue = load(DIR + "/potter.dialogue")
+	for i in 2:
+		panel.open(npc)
+		panel.advance()
+		check(panel.lines_shown() == 2, "one advance must show exactly one more line")
+		check(not panel.choices().is_empty(), "expected the potter's choices")
+		panel.close()
+		check(panel.advanced.get_connections().is_empty(), "cancel left a conversation waiting")
+		check(not Game.talks.has(npc.npc_id), "cancel counted a completed conversation")
+	panel.free()
+	npc.free()
+
+
 func _files() -> PackedStringArray:
 	var out := PackedStringArray()
 	for f in DirAccess.get_files_at(DIR):

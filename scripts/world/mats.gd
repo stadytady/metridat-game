@@ -61,7 +61,8 @@ static func _own(g: GeometryInstance3D, shader: String) -> Array[ShaderMaterial]
 				mi.set_surface_override_material(i, m)
 			out.append(m)
 	if not out.is_empty():
-		g.set_meta(mark, true)
+		# Keep overrides alive until the rendering instance has been released.
+		g.set_meta(mark, out)
 	return out
 
 

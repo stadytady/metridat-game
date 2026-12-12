@@ -144,7 +144,7 @@ func _finish() -> void:
 		"errors": errors, "shots": _shots, "found": Game.found_count(), "total": Game.total(),
 	})
 	print("SCENARIO %s %s" % [_name, "PASS" if ok else "FAIL"])
-	get_tree().quit(0 if ok else 1)
+	await DIRECTOR.finish_run(get_tree(), 0 if ok else 1)
 
 
 func _frames(n: int) -> void:

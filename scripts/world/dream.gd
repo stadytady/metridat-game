@@ -697,6 +697,8 @@ func enter() -> void:
 	var main := _main()
 	var player: CharacterBody3D = main.player()
 	_wake_at = player.global_position
+	Game.dreamed = true
+	Game.save_requested.emit()
 	Game.ui_blocking = true
 	await _fade_to(1.0, 1.4)
 	Game.dreaming = true
@@ -733,6 +735,7 @@ func wake() -> void:
 	Game.dreaming = false
 	Game.dream_changed.emit(false)
 	player.global_position = _wake_at + Vector3(0, 0.1, 0)
+	Game.save_requested.emit()
 	player.velocity = Vector3.ZERO
 	if _end:
 		_end.queue_free()

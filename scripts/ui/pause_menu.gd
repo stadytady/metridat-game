@@ -4,6 +4,7 @@ extends CanvasLayer
 ## game ships. Walked with the mouse, or with the stick and A on a pad.
 
 signal closed
+signal quit_requested
 ## The credits page opened from the title screen was closed: back to the title.
 signal credits_closed
 
@@ -159,9 +160,7 @@ func _build_main() -> VBoxContainer:
 			OS.shell_open(ProjectSettings.globalize_path(SessionLog.DIR)))
 		col.add_child(logs)
 	var quit := UiStyle.button("UI_QUIT")
-	quit.pressed.connect(func() -> void:
-		Game.save_requested.emit()
-		get_tree().quit())
+	quit.pressed.connect(quit_requested.emit)
 	col.add_child(quit)
 	col.add_child(UiStyle.label("UI_FOOTNOTE", 18, UiStyle.MUTED))
 	return col

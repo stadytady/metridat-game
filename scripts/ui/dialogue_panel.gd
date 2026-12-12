@@ -21,6 +21,7 @@ var _counts := true
 var _opened_frame := -1
 var _lines_shown := 0
 var _current: DialogueLine
+var _session := 0
 
 var _choice_rows: Array[Label] = []
 var _choice_keys := PackedStringArray()
@@ -67,6 +68,8 @@ func lines_shown() -> int:
 ## prologue); `counts` false keeps it out of the talks a quest or an
 ## achievement counts.
 func open(npc: Npc, resource: DialogueResource = null, start: String = "", counts: bool = true) -> void:
+	if _panel.visible:
+		return
 	_npc = npc
 	_counts = counts
 	_lines_shown = 0
@@ -86,8 +89,9 @@ func open(npc: Npc, resource: DialogueResource = null, start: String = "", count
 ## Show a line, wait, follow the branch the player picked. Mutations and
 ## conditions are the addon's business, not ours.
 func _run(resource: DialogueResource, start: String) -> void:
+	var session := _session
 	var line: DialogueLine = await DialogueManager.get_next_dialogue_line(resource, start, [self])
-	while line != null and _panel.visible:
+	while line != null and session == _session:
 		if line.type == DMConstants.TYPE_DIALOGUE:
 			_show_line(line)
 			var next := line.next_id
@@ -98,12 +102,13 @@ func _run(resource: DialogueResource, start: String) -> void:
 				await advanced
 				if not _choice_next.is_empty():
 					next = _choice_next[clampi(_choice_index, 0, _choice_next.size() - 1)]
-			if not _panel.visible:
+			if session != _session:
 				return
 			line = await DialogueManager.get_next_dialogue_line(resource, next, [self])
 		else:
 			line = await DialogueManager.get_next_dialogue_line(resource, line.next_id, [self])
-	_finish()
+	if session == _session:
+		_finish()
 
 
 func _show_line(line: DialogueLine) -> void:
@@ -207,10 +212,26 @@ func _finish() -> void:
 
 
 func close() -> void:
+	if not _panel.visible:
+		return
 	_panel.visible = false
+	_cancel_wait()
+	_clear_choices()
 	Game.ui_blocking = false
 	Game.mark_ui_closed()
 	closed.emit()
+
+
+func _cancel_wait() -> void:
+	# Release the suspended line without following its branch.
+	_session += 1
+	_current = null
+	_npc = null
+	advanced.emit()
+
+
+func _exit_tree() -> void:
+	_cancel_wait()
 
 
 func _process(_delta: float) -> void:

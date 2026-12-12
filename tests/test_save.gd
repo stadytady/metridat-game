@@ -26,11 +26,79 @@ func test_a_walk_is_written_and_read_back() -> void:
 	check(Array(back.found).size() == 2 and int((back.quests as Dictionary)["hook"]) == Quests.FOUND, "the finds or errands do not come back: %s" % [back])
 	check(SaveGame.exists(PATH), "a written save does not exist")
 	# another version is not read as this one
-	data.version = SaveGame.VERSION + 1
-	SaveGame.write(data, PATH)
+	var future := ConfigFile.new()
+	future.set_value("save", "version", SaveGame.VERSION + 1)
+	future.save(PATH)
+	check(SaveGame.write(data, PATH) != OK, "overwrote a future save")
 	check(SaveGame.read(PATH).is_empty(), "a save of another version is read")
 	SaveGame.erase(PATH)
 	check(not SaveGame.exists(PATH), "an erased save is still there")
+
+
+func test_recovery_and_damaged_slot() -> void:
+	SaveGame.erase(PATH)
+	var data := {"version": SaveGame.VERSION, "found": [], "obols": 6}
+	check(SaveGame.write(data, PATH) == OK, "initial write failed")
+	data.obols = 8
+	check(SaveGame.write(data, PATH) == OK, "replacement failed")
+	data.obols = 10
+	check(SaveGame.write(data, PATH) == OK, "backup rotation failed")
+	check(SaveGame.read(PATH).get("obols") == 10, "newest generation missing")
+	var broken := ConfigFile.new()
+	broken.set_value("save", "version", SaveGame.VERSION)
+	broken.set_value("save", "found", 42)
+	broken.save(PATH)
+	check(SaveGame.read(PATH).get("obols") == 8, "backup not recovered")
+	check(SaveGame.write(data, PATH) == OK and SaveGame.read(PATH).get("obols") == 10, "repair failed")
+	SaveGame.erase(PATH)
+	broken.save(PATH)
+	check(SaveGame.inspect_slot(PATH).state == SaveGame.State.DAMAGED, "bad slot looks empty")
+	check(SaveGame.write(data, PATH) != OK, "bad slot overwritten")
+	SaveGame.erase(PATH)
+
+
+func test_dream_is_local_to_a_walk() -> void:
+	var before := SaveGame.snapshot(Vector3.ZERO, 0.0)
+	Game.dreamed = true
+	var completed := SaveGame.snapshot(Vector3.ZERO, 0.0)
+	SaveGame.apply({"found": []})
+	check(not Game.dreamed, "a different walk inherited the dream")
+	SaveGame.apply(completed)
+	check(Game.dreamed, "the dream was forgotten")
+	SaveGame.apply({"found": [&"bronze_mirror"]})
+	check(Game.dreamed, "an older walk with the mirror lost its dream")
+	SaveGame.apply(before)
+
+
+func test_broken_slot_does_not_start_a_new_walk() -> void:
+	var title := _title()
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", SaveGame.VERSION + 1)
+	cfg.save(SLOT_PATHS[0])
+	title.open()
+	title.finish_intro()
+	title.start()
+	check(title._listing and not title._fading, "start overwrites a future slot")
+	title.choose_slot(0)
+	check(not title._fading, "direct slot choice overwrites a future slot")
+	title.choose_slot(1)
+	check(title._fading and SaveGame.slot == 1, "an empty slot cannot be used")
+	_done(title)
+
+
+func test_seal_reward_is_in_completion_snapshot() -> void:
+	var before := Game.quests.duplicate()
+	var purse := Game.obols
+	Game.quests["seal"] = Quests.FOUND
+	var paid := []
+	var record := func(_id: String, _state: int) -> void: paid.append(Game.obols)
+	Game.quest_changed.connect(record)
+	Game.complete_quest("seal")
+	Game.complete_quest("seal")
+	Game.quest_changed.disconnect(record)
+	check(paid == [purse + 2] and Game.obols == purse + 2, "wrong reward at save time")
+	Game.obols = purse
+	Game.quests = before
 
 
 func test_a_walk_is_put_back_quietly() -> void:
@@ -133,7 +201,11 @@ func test_continue_takes_the_latest_walk() -> void:
 ## leaves the saved one alone; FORGET A WALK then a slot wipes that one.
 func test_a_new_walk_goes_in_an_empty_slot() -> void:
 	var title := _title()
-	SaveGame.write({"version": SaveGame.VERSION, "found": [&"coin_stater"], "saved_at": 100}, SLOT_PATHS[0])
+	var registry := Game.registry
+	Game.registry = {}
+	Game.register(load("res://data/discoveries/coin_stater.tres"))
+	Game.register(load("res://data/discoveries/bronze_mirror.tres"))
+	SaveGame.write({"version": SaveGame.VERSION, "found": [&"coin_stater", &"bronze_mirror", &"gone"], "saved_at": 100}, SLOT_PATHS[0])
 	title.open()
 	title.finish_intro()  # the first key only finishes the opening
 	title.show_slots(true)
@@ -150,8 +222,9 @@ func test_a_new_walk_goes_in_an_empty_slot() -> void:
 	var slot := SaveGame.slot
 	var kept := SaveGame.exists(SLOT_PATHS[0])
 	_done(title)
+	Game.registry = registry
 	check(listed, "Walks does not list the slots")
-	check(String(rows[0]).contains("1/") or String(rows[0]).contains("1 /") or String(rows[0]).contains(" 1"), "the saved slot's line: %s" % rows[0])
+	check(String(rows[0]).contains("1/1"), "the saved slot's line: %s" % rows[0])
 	check(String(rows[1]) == (tr("UI_SLOT_EMPTY") % 2).to_upper(), "the empty slot's line: %s" % rows[1])
 	check(which[0] == "started" and slot == 1, "Enter on an empty slot did %s in slot %d" % [which[0], slot])
 	check(kept, "a new walk wiped the saved one")

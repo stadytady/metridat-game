@@ -11,6 +11,7 @@ const PATH := "user://save.cfg"
 const SLOTS := 3
 const VERSION := 1
 const AUTOSAVE_SECONDS := 20.0
+enum State { EMPTY, VALID, DAMAGED, INCOMPATIBLE }
 
 
 ## The slot this walk is saved in: the title sets it as a walk is started or
@@ -56,6 +57,7 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 			lamps.append(lamp_key((l as Node3D).global_position))
 	return {
 		"version": VERSION,
+		"dreamed": Game.dreamed,
 		"found": Game.found.keys(),
 		"visited": Game.visited.keys(),
 		"talked": Game.talked.duplicate(),
@@ -75,22 +77,84 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 
 static func write(data: Dictionary, path := "") -> Error:
 	path = path if path != "" else current()
+	var previous := inspect_slot(path)
+	if previous.state == State.INCOMPATIBLE or previous.state == State.DAMAGED:
+		return ERR_INVALID_DATA
 	var cfg := ConfigFile.new()
+	# Detect truncation even at a valid key boundary. Older saves have no header.
+	cfg.set_value("integrity", "fields", data.size())
 	for k: String in data:
 		cfg.set_value("save", k, data[k])
-	return cfg.save(path)
+	var tmp := path + ".tmp"
+	var err := cfg.save(tmp)
+	if err != OK:
+		return err
+	if FileAccess.get_file_as_string(tmp) != cfg.encode_to_text() or _load_file(tmp).state != State.VALID:
+		return ERR_FILE_CORRUPT
+	# Keep the last good generation throughout replacement, including on Windows.
+	if previous.state == State.VALID and not previous.get("recovered", false):
+		err = DirAccess.rename_absolute(path, path + ".bak")
+		if err != OK:
+			return err
+	return DirAccess.rename_absolute(tmp, path)
 
 
 ## The saved state, or {} when there is none or it is from another version.
 static func read(path := "") -> Dictionary:
-	path = path if path != "" else current()
+	return inspect_slot(path if path != "" else current()).get("data", {})
+
+
+static func inspect_slot(path: String) -> Dictionary:
+	var primary := _load_file(path)
+	if primary.state in [State.VALID, State.INCOMPATIBLE]:
+		return primary
+	var backup := _load_file(path + ".bak")
+	if backup.state == State.VALID:
+		backup.recovered = true
+		return backup
+	return primary if primary.state != State.EMPTY else backup
+
+
+static func _load_file(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"state": State.EMPTY}
 	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK or int(cfg.get_value("save", "version", 0)) != VERSION:
-		return {}
+	var damaged := {"state": State.DAMAGED}
+	if cfg.load(path) != OK or not cfg.has_section_key("save", "version"):
+		return damaged
+	if not cfg.get_value("save", "version") is int:
+		return damaged
+	if cfg.get_value("save", "version") != VERSION:
+		return {"state": State.INCOMPATIBLE}
 	var out := {}
 	for k: String in cfg.get_section_keys("save"):
 		out[k] = cfg.get_value("save", k)
-	return out
+	if cfg.get_value("integrity", "fields", out.size()) != out.size() or not out.get("found") is Array:
+		return damaged
+	for key in ["found", "visited", "lamps"]:
+		if not out.get(key, []) is Array:
+			return damaged
+		for value: Variant in out.get(key, []):
+			if typeof(value) not in [TYPE_STRING, TYPE_STRING_NAME]:
+				return damaged
+	for key in ["talked", "talks", "quests", "bag", "deeds", "jobs"]:
+		if not out.get(key, {}) is Dictionary:
+			return damaged
+		var entries: Dictionary = out.get(key, {})
+		var expected := TYPE_BOOL if key in ["talked", "deeds"] else TYPE_INT
+		for id: Variant in entries:
+			if typeof(id) not in [TYPE_STRING, TYPE_STRING_NAME] or typeof(entries[id]) != expected:
+				return damaged
+	for key in ["weather", "obols", "saved_at"]:
+		if not out.get(key, 0) is int:
+			return damaged
+	if not out.get("pos", Vector3.ZERO) is Vector3 or not out.get("pos", Vector3.ZERO).is_finite():
+		return damaged
+	if typeof(out.get("yaw", 0)) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(out.get("yaw", 0))):
+		return damaged
+	if not out.get("dreamed", false) is bool:
+		return damaged
+	return {"state": State.VALID, "data": out}
 
 
 static func exists(path := "") -> bool:
@@ -99,14 +163,16 @@ static func exists(path := "") -> bool:
 
 static func erase(path := "") -> void:
 	path = path if path != "" else current()
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for file: String in [path + ".tmp", path + ".bak", path]:
+		if FileAccess.file_exists(file):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
 
 
 ## Puts the saved state back without the fanfare of first times: no panels,
 ## no toasts, no catch of a flame; the world hears state_restored and redraws.
 static func apply(data: Dictionary) -> void:
 	Game.found.clear()
+	Game.dreamed = data.get("dreamed", &"bronze_mirror" in data.get("found", []))
 	for id: Variant in data.get("found", []):
 		Game.found[StringName(id)] = true
 	# a save from before the map: the places of its finds are known, the rest come back as walked

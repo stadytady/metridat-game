@@ -309,10 +309,10 @@ func _ui_shots(player: CharacterBody3D) -> void:
 	title.show_slots(true)
 	await _frames(6)
 	_save("ui_slots")
-	for f: String in slot_files:
-		SaveGame.erase(f)
 	title.show_slots(false)
 	title.start()
+	for f: String in slot_files:
+		SaveGame.erase(f)
 	SaveGame.slot = 0
 	title.queue_free()
 	hud.set_visible_ui(true)
