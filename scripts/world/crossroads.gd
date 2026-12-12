@@ -21,6 +21,10 @@ extends District
 ## him - a bowl with figs and a cake at his feet, a heap of stones beside him
 ## that grows by one stone from each traveller, and a clay lamp on the plinth
 ## that is lit with the town's own lamps (DayCycle.LAMPS_ON).
+##
+## A traveller comes up the street now and then, a stone picked up on the way
+## in his hand: at the herm he bends to lay it on the heap, lifts his right hand
+## to the god, and goes on west; on the way back he passes without stopping.
 
 const NPC := preload("res://scripts/npc/npc.gd")
 
@@ -62,10 +66,23 @@ const HERM := Vector2(-44.6, 3.5)
 const HERM_FACES := Vector2(-46.9, 0.4)
 const HERM_H := 1.35
 const HEAP_SIDE := 0.55
+## The traveller's way: [x, z, pose, pause s, faces the herm]. Along the south
+## edge of the paving (TRAVEL_LANE m off its middle) from the east, up to the
+## herm's front, on west and back; the stone goes in his hand as he leaves the
+## paving (STONE_UP) and onto the heap after he bends (STONE_DOWN).
+const TRAVEL_LANE := 1.5
+const TRAVEL_EAST := -38.0
+const TRAVEL_WEST := -52.5
+const STONE_UP := 1
+const STONE_DOWN := 2
+## How far before the herm's plinth he stands.
+const BEFORE_HERM := 0.75
 ## Simias strops his razor every this many seconds while he works.
 const STROP_EVERY := 11.0
 
 var _people: Array[Npc] = []
+var _traveller: Npc
+var _stone: Node3D
 var _herm_lamp: Node3D
 var _herm_light: OmniLight3D
 var _kids: Array[Npc] = []
@@ -103,6 +120,7 @@ func _ready() -> void:
 	_barbers(kit)
 	_children()
 	_herm(kit)
+	_travellers()
 	var mesh := kit.build("Crossroads")
 	mesh.set_meta(&"focus", Vector3(CHAIR.x, _ground(CHAIR), CHAIR.y))
 	add_child(mesh)
@@ -420,6 +438,92 @@ func _herm(kit: MeshKit) -> void:
 	o.add_child(flame)
 	add_child(o)
 	_herm_light = o
+
+
+## Where the traveller stands at the herm: before its plinth, facing it.
+static func at_herm() -> Vector2:
+	var f := herm_facing()
+	return HERM + Vector2(f.x, f.z) * (HERM_H * 0.22 * 0.9 + BEFORE_HERM)
+
+
+## The traveller's way, as [point, pose, pause, faces-the-herm].
+static func travel_route() -> Array:
+	var east := Vector2(TRAVEL_EAST, Topo.street_z(TRAVEL_EAST) + TRAVEL_LANE)
+	var by := Vector2(at_herm().x + 0.3, Topo.street_z(at_herm().x + 0.3) + TRAVEL_LANE)
+	var h := at_herm()
+	var on := Vector2(-47.8, Topo.street_z(-47.8) + TRAVEL_LANE)
+	var west := Vector2(TRAVEL_WEST, Topo.street_z(TRAVEL_WEST) + TRAVEL_LANE)
+	return [
+		[east, "stand", 6.0, false],
+		[by, "walk", 0.0, false],
+		[h, "pick", 2.2, true],
+		[h + Vector2(0.02, 0.02), "adore", 3.0, true],
+		[on, "walk", 0.0, false],
+		[west, "stand", 7.0, false],
+		[on, "walk", 0.0, false],
+		[by, "walk", 0.0, false],
+	]
+
+
+func _travellers() -> void:
+	var route := travel_route()
+	var home: Vector2 = route[0][0]
+	var y := Topo.surface(home.x, home.y)
+	var pts := PackedVector3Array()
+	var poses := PackedStringArray()
+	var pauses := PackedFloat32Array()
+	var faces := PackedFloat32Array()
+	var f := herm_facing()
+	var to_herm := rad_to_deg(atan2(f.x, f.z))  # facing -f: atan2(-(-f.x), -(-f.z))
+	for r: Array in route:
+		var p: Vector2 = r[0]
+		pts.append(Vector3(p.x - home.x, 0, p.y - home.y))
+		poses.append(r[1])
+		pauses.append(r[2])
+		faces.append(to_herm if r[3] else NAN)
+	var n: Npc = NPC.new()
+	n.name = "Traveller"
+	n.npc_id = "herm_traveller"
+	n.name_key = "NPC_SAILOR_NAME"
+	n.look = {"beard": 2, "hair": 1, "cloth": "chiton_dark"}
+	n.solid = false
+	n.talkable = false
+	n.stops_for_player = false
+	n.patrol = pts
+	n.patrol_poses = poses
+	n.patrol_pauses = pauses
+	n.patrol_faces = faces
+	n.patrol_speed = 0.75
+	n.follow_ground = true
+	n.position = Vector3(home.x, y, home.y)
+	n.rotation.y = -PI / 2.0  # facing west, up the street
+	add_child(n)
+	_people.append(n)
+	_traveller = n
+	var sk := MeshKit.new()
+	sk.box("rock", Vector3.ZERO, Vector3(0.08, 0.06, 0.07), [])
+	_stone = MeshInstance3D.new()
+	_stone.name = "Stone"
+	(_stone as MeshInstance3D).mesh = sk.commit()
+	_stone.position = Vector3(0, -0.32, -0.03)
+	_stone.visible = false
+	(n.joints["r_elbow"] as Node3D).add_child(_stone)
+	n.departed.connect(_on_traveller_departed)
+
+
+func _on_traveller_departed(i: int) -> void:
+	if i == STONE_UP:
+		_stone.visible = true
+	elif i == STONE_DOWN:
+		_stone.visible = false
+
+
+func traveller() -> Npc:
+	return _traveller
+
+
+func stone() -> Node3D:
+	return _stone
 
 
 func herm_light() -> OmniLight3D:
