@@ -622,3 +622,7 @@ BARK_BARBER_2A,They say the grain ship's late again.,"Говорят, хлебн
 BARK_BARBER_2B,"Who says? You said it yesterday, about a different ship.","Кто говорит? Ты сам это вчера говорил, про другой корабль."
 CAP_HOOP,A hoop rattles over the stones,Обруч дребезжит по камням
 CAP_STROP,A barber strops his razor,Цирюльник правит бритву о ремень
+UI_SAVE_FAILED,Could not save your walk,Не удалось сохранить прогулку
+UI_SLOT_DAMAGED,%d · Damaged save,%d · Файл повреждён
+UI_SLOT_VERSION,%d · Incompatible save,%d · Другая версия игры
+UI_QUIT_UNSAVED,Saving failed. Quit without saving?,Не удалось сохранить прогулку. Выйти без сохранения?

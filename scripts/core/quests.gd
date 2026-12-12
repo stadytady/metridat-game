@@ -4,7 +4,7 @@ extends RefCounted
 ## somewhere near, brought back. A quest is taken in the giver's dialogue
 ## (`do Game.take_quest(id)`), its item can be picked up only then, and the
 ## giver thanks the player on the next talk (`do Game.complete_quest(id)`).
-## No rewards yet: the thanks is the end of it.
+## Rewards are applied before the completion signal triggers a save.
 
 enum { NONE, TAKEN, FOUND, DONE }
 
@@ -16,7 +16,7 @@ const LIST := {
 	"lamp": {"giver": "water_carrier", "title": "Q_LAMP_TITLE", "item": "Q_LAMP_ITEM", "model": "oil_lamp", "ask": "LOC_Q_LAMP_ASK"},
 	"hook": {"giver": "fisher", "title": "Q_HOOK_TITLE", "item": "Q_HOOK_ITEM", "model": "fish_hook", "ask": "LOC_Q_HOOK_ASK"},
 	"astragal": {"giver": "turner", "title": "Q_ASTRA_TITLE", "item": "Q_ASTRA_ITEM", "model": "astragal", "ask": "LOC_Q_ASTRA_ASK"},
-	"seal": {"giver": "measurer", "title": "Q_SEAL_TITLE", "item": "Q_SEAL_ITEM", "model": "seal_ring", "ask": "LOC_Q_SEAL_ASK"},
+	"seal": {"giver": "measurer", "title": "Q_SEAL_TITLE", "item": "Q_SEAL_ITEM", "model": "seal_ring", "ask": "LOC_Q_SEAL_ASK", "reward": 2},
 }
 
 

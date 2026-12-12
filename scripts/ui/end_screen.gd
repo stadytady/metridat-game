@@ -28,15 +28,15 @@ func _ready() -> void:
 	_end.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# full width at any aspect: the canvas is wider than 1920 on 21:9
 	_end.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_end.position.y = 420
-	_end.size.y = 120
+	_end.offset_top = 420
+	_end.offset_bottom = 540
 	_end.modulate.a = 0.0
 	add_child(_end)
 	_credits = VBoxContainer.new()
 	_credits.add_theme_constant_override("separation", 26)
 	_credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_credits.position.y = 1100
-	_credits.size.y = 400
+	_credits.offset_top = 1100
+	_credits.offset_bottom = 1500
 	for key: String in CREDITS:
 		var l := UiStyle.label(key, 30)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -45,8 +45,8 @@ func _ready() -> void:
 	_keys = UiStyle.label("UI_END_KEYS", 24, UiStyle.MUTED)
 	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_keys.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_keys.position.y = 980
-	_keys.size.y = 40
+	_keys.offset_top = 980
+	_keys.offset_bottom = 1020
 	_keys.modulate.a = 0.0
 	add_child(_keys)
 

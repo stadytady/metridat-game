@@ -369,7 +369,20 @@ func _walkthrough() -> void:
 		print("FAIL ", f)
 	print("WALKTHROUGH ", "PASS" if _fail.is_empty() else "FAIL")
 	_write_qa(timeline)
-	get_tree().quit(0 if _fail.is_empty() else 1)
+	await finish_run(get_tree(), 0 if _fail.is_empty() else 1)
+
+
+## Fixed-fps runs can exit before the audio thread releases its last mix.
+static func finish_run(tree: SceneTree, code: int) -> void:
+	tree.paused = true
+	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for player: Node in tree.root.find_children("*", kind, true, false):
+			player.call("stop")
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await tree.process_frame
+	tree.quit(code)
 
 
 ## With --qa-out=DIR, the pass as JSON for tools/qa_report.py: every route step

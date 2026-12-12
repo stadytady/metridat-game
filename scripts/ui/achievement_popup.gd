@@ -130,12 +130,13 @@ func _next() -> void:
 	t.set_parallel(true)
 	t.tween_property(self, "position", home, SLIDE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(self, "modulate:a", 1.0, SLIDE)
-	await t.finished
-	await get_tree().create_timer(HOLD).timeout
-	var out := create_tween()
-	out.set_parallel(true)
-	out.tween_property(self, "position", home + Vector2(CARD.x + 40.0, 0.0), SLIDE)
-	out.tween_property(self, "modulate:a", 0.0, SLIDE)
-	await out.finished
+	# Keep the hold and exit bound to the card even when the scene closes early.
+	t.chain().tween_interval(HOLD)
+	t.chain().tween_property(self, "position", home + Vector2(CARD.x + 40.0, 0.0), SLIDE)
+	t.parallel().tween_property(self, "modulate:a", 0.0, SLIDE)
+	t.chain().tween_callback(_dismiss)
+
+
+func _dismiss() -> void:
 	visible = false
 	_next()

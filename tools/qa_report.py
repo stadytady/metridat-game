@@ -182,15 +182,20 @@ def main():
     unit = load(os.path.join(root, "unit.json"))
     walk = load(os.path.join(root, "walkthrough.json"))
     scenarios = [s for s in (load(p) for p in sorted(glob.glob(os.path.join(root, "scenario_*.json")))) if s]
+    manifest = os.path.join(root, "expected.txt")
+    missing = []
+    if os.path.isfile(manifest):
+        with open(manifest, encoding="utf-8") as f:
+            missing = sorted(set(f.read().split()) - {s.get("name") for s in scenarios})
     sc_fail = sum(1 for s in scenarios if s.get("status") != "ok")
     errors = sum(len(t.get("errors", [])) for t in (unit or {}).get("tests", [])) \
         + sum(len(s.get("errors", [])) for s in scenarios) + len((walk or {}).get("errors", []))
-    all_ok = unit is not None and unit.get("failed", 1) == 0 and sc_fail == 0 and (walk or {}).get("status") == "ok"
+    all_ok = not missing and unit is not None and unit.get("failed", 1) == 0 and sc_fail == 0 and (walk or {}).get("status") == "ok"
     commit = os.environ.get("GITHUB_SHA", "")[:7]
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     cards = [
         ("Unit tests", f"{(unit or {}).get('total', 0) - (unit or {}).get('failed', 0)}/{(unit or {}).get('total', 0)}" if unit else "—"),
-        ("Scenarios", f"{len(scenarios) - sc_fail}/{len(scenarios)}" if scenarios else "—"),
+        ("Scenarios", f"{len(scenarios) - sc_fail}/{len(scenarios) + len(missing)}" if scenarios or missing else "—"),
         ("Walkthrough", ("PASS" if walk.get("status") == "ok" else "FAIL") if walk else "—"),
         ("Engine errors", str(errors)),
     ]
@@ -199,6 +204,7 @@ def main():
 <body><main><h1>QA report {badge('ok' if all_ok else 'fail')}</h1>
 <div class="muted">{esc(stamp)}{' · ' + esc(commit) if commit else ''}</div>
 <div class="cards">{''.join(f"<div class='card'><div class='v'>{esc(v)}</div><div class='k'>{esc(k)}</div></div>" for k, v in cards)}</div>
+{('<p>Missing scenarios: ' + esc(', '.join(missing)) + '</p>') if missing else ''}
 {section_scenarios(scenarios, root)}
 {section_walkthrough(walk)}
 {section_unit(unit)}

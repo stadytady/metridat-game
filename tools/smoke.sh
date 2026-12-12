@@ -11,8 +11,9 @@ fail=0
 run() {  # label, command...
   local label="$1"; shift
   local out
-  out="$("$@" --headless --fixed-fps 60 -- --walkthrough 2>&1 || true)"
-  if grep -q "WALKTHROUGH PASS" <<<"$out"; then
+  if out="$("$@" --headless --fixed-fps 60 -- --walkthrough 2>&1)" &&
+      grep -qx 'WALKTHROUGH PASS[[:space:]]*' <<<"$out" &&
+      ! grep -qE 'SCRIPT ERROR|Parse Error' <<<"$out"; then
     echo "smoke $label: PASS"
   else
     echo "smoke $label: FAIL"; echo "$out" | tail -30; fail=1

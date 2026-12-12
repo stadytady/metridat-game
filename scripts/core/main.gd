@@ -13,6 +13,7 @@ const INTERNAL_HEIGHT := 720.0
 
 ## True once a played walk has started: automation never writes a save.
 var _saving := false
+var _quit_dialog: ConfirmationDialog
 
 ## Render the world at the window's full resolution (the trailer without PS1 effects).
 var native := false
@@ -37,6 +38,8 @@ func _ready() -> void:
 	admin.name = "AdminPanel"
 	add_child(admin)
 	$PauseMenu.closed.connect(func() -> void: capture_mouse(true))
+	$PauseMenu.quit_requested.connect(_request_quit)
+	get_tree().auto_accept_quit = false
 	# Panels with a free cursor (info, journal) hand the mouse back on close.
 	# On the web, pointer lock needs a click, which the HUD asks for.
 	Game.inspect_closed.connect(func() -> void:
@@ -177,13 +180,43 @@ func _start_saving(how := "new") -> void:
 
 ## Writes the walk now, unless it is in the prologue or the dream: those are
 ## left and entered behind their own fades, and a walk is resumed in the city.
-func save_now() -> void:
+func save_now() -> Error:
 	if not _saving or Game.prologue or Game.dreaming:
-		return
+		return OK
 	var p := player()
-	SaveGame.write(SaveGame.snapshot(p.global_position, p.rotation.y))
+	var err := SaveGame.write(SaveGame.snapshot(p.global_position, p.rotation.y))
+	if err != OK:
+		push_warning("Save failed: " + error_string(err))
+		$HUD.show_toast("UI_SAVE_FAILED")
+	return err
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		save_now()
+		_request_quit()
+
+
+func _request_quit() -> void:
+	if is_instance_valid(_quit_dialog) and _quit_dialog.visible:
+		return
+	if save_now() == OK:
+		get_tree().quit()
+		return
+	var paused := get_tree().paused
+	var mouse := Input.mouse_mode
+	get_tree().paused = true
+	capture_mouse(false)
+	_quit_dialog = ConfirmationDialog.new()
+	_quit_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	_quit_dialog.title = tr("UI_SAVE_FAILED")
+	_quit_dialog.dialog_text = tr("UI_QUIT_UNSAVED")
+	_quit_dialog.ok_button_text = tr("UI_QUIT")
+	_quit_dialog.cancel_button_text = tr("UI_BACK")
+	_quit_dialog.confirmed.connect(func() -> void: get_tree().quit())
+	_quit_dialog.canceled.connect(func() -> void:
+		get_tree().paused = paused
+		Input.mouse_mode = mouse
+		_quit_dialog.queue_free())
+	add_child(_quit_dialog)
+	_quit_dialog.popup_centered()
+	_quit_dialog.get_cancel_button().grab_focus()

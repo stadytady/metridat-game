@@ -352,6 +352,10 @@ func intro_running() -> bool:
 func start() -> void:
 	if not _root.visible or _fading:
 		return
+	var state: int = SaveGame.inspect_slot(String(paths[_slot])).state
+	if state != (SaveGame.State.VALID if has_save else SaveGame.State.EMPTY):
+		show_slots(true)
+		return
 	_fading = true
 	Game.ui_blocking = false
 	Game.mark_ui_closed()
@@ -375,10 +379,11 @@ func show_slots(on: bool) -> void:
 	for b: Button in [_start, _credits]:
 		b.visible = not on
 	_quit.visible = not on and not OS.has_feature("web")
-	_new.visible = not on and has_save
+	var occupied := paths.any(func(p: String) -> bool: return SaveGame.inspect_slot(p).state != SaveGame.State.EMPTY)
+	_new.visible = not on and occupied
 	for b: Button in _slots:
 		b.visible = on
-	_forget.visible = on and SaveGame.latest(paths) >= 0
+	_forget.visible = on and occupied
 	_back.visible = on
 	_slot_rows()
 	if _root.visible:
@@ -390,13 +395,19 @@ func show_slots(on: bool) -> void:
 ## Each slot's line: what it holds (finds, when it was saved) or a new walk.
 func _slot_rows() -> void:
 	for i in _slots.size():
-		_slots[i].text = slot_text(i, SaveGame.read(String(paths[i])), Game.total(), _forgetting).to_upper()
+		var slot := SaveGame.inspect_slot(String(paths[i]))
+		var line := slot_text(i, slot.get("data", {}), Game.total(), false)
+		if slot.state == SaveGame.State.DAMAGED:
+			line = tr("UI_SLOT_DAMAGED") % (i + 1)
+		elif slot.state == SaveGame.State.INCOMPATIBLE:
+			line = tr("UI_SLOT_VERSION") % (i + 1)
+		_slots[i].text = ((tr("UI_SLOT_FORGET_ROW") % line) if _forgetting else line).to_upper()
 
 
 static func slot_text(i: int, data: Dictionary, total: int, forgetting: bool) -> String:
 	if data.is_empty():
 		return String(TranslationServer.translate("UI_SLOT_EMPTY")) % (i + 1)
-	var found := Array(data.get("found", [])).size()
+	var found := Game.count_city_finds(data.get("found", []))
 	var when := ""
 	if data.has("saved_at"):
 		var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
@@ -417,8 +428,11 @@ func choose_slot(i: int) -> void:
 		_forgetting = false
 		has_save = SaveGame.latest(paths) >= 0
 		_label(_start, "UI_CONTINUE" if has_save else "UI_START")
-		_forget.visible = has_save
+		_slot = maxi(0, SaveGame.latest(paths))
+		_forget.visible = paths.any(func(p: String) -> bool: return SaveGame.inspect_slot(p).state != SaveGame.State.EMPTY)
 		_slot_rows()
+		return
+	if SaveGame.inspect_slot(path).state not in [SaveGame.State.EMPTY, SaveGame.State.VALID]:
 		return
 	_slot = i
 	has_save = SaveGame.exists(path)

@@ -32,7 +32,7 @@ jobs:
           tools/install-godot.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Unit tests, QA scenarios and scripted walkthrough
-        run: tools/test.sh
+        run: tools/check.sh
       - name: QA report (index.html, JSON, console log)
         if: always()
         uses: actions/upload-artifact@v4
