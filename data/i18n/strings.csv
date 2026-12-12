@@ -626,3 +626,10 @@ UI_SAVE_FAILED,Could not save your walk,Не удалось сохранить �
 UI_SLOT_DAMAGED,%d · Damaged save,%d · Файл повреждён
 UI_SLOT_VERSION,%d · Incompatible save,%d · Другая версия игры
 UI_QUIT_UNSAVED,Saving failed. Quit without saving?,Не удалось сохранить прогулку. Выйти без сохранения?
+LOC_DIG,The Excavation,Раскоп
+UI_DIG_TASK,Your square is the one under the awning. Clear its floor.,Твой квадрат — под навесом. Расчисти дно.
+UI_DIG_CLEAR,[{use}] Clear the earth with the brush,[{use}] Расчистить кисточкой
+UI_DIG_FOUND,"A bronze mirror, its rim gone green.","Бронзовое зеркало, край позеленел."
+UI_DIG_EVENING,"Evening at the camp. The mirror is in the finds tray, and still before your eyes.","Вечер в лагере. Зеркало лежит в лотке с находками, а перед глазами всё ещё оно."
+UI_DIG_SLEEP,[{use}] Lie down to sleep,[{use}] Лечь спать
+UI_CITY_NAME,Panticapaeum,Пантикапей

@@ -48,6 +48,12 @@ const LEGEND := [
 	["UI_LEGEND_4", 18.5, 23.4],
 ]
 const LEGEND_FADE := 0.6
+## The city's name over the water as she comes up the strait: cut letter by
+## letter (GreekTitle) from TITLE_FROM for TITLE_CUT seconds, held, gone by TITLE_TO.
+const TITLE_FROM := 0.8
+const TITLE_CUT := 2.8
+const TITLE_TO := 8.0
+const TITLE_FADE := 0.9
 const CUT := 0.7  # seconds to black and back between the sea and the pier
 ## Her course, a curve in from the open strait: far out, a bend that keeps her
 ## between the ships riding at anchor, and in towards the pier.
@@ -58,6 +64,8 @@ signal landed
 var _voyage_t := -1.0
 var _cam: Camera3D
 var _legend: Label
+var _title: VBoxContainer
+var _greek: GreekTitle
 var _skip_hint: Label
 var _harbour: Node
 
@@ -209,6 +217,7 @@ func _voyage() -> void:
 	_voyage_t = VOYAGE
 	await _tween(_fade, 1.0, CUT)
 	_legend.modulate.a = 0.0
+	_title.modulate.a = 0.0
 	_skip_hint.visible = false
 	_harbour.moor()
 	(main.player() as CharacterBody3D).camera.make_current()
@@ -264,10 +273,24 @@ func _follow() -> void:
 		var ship: Node3D = _harbour.ship()
 		_cam.global_position = ship.global_transform * Vector3(3.2, 3.5, 0.0)
 		_cam.look_at(_cam.global_position + fwd * 10.0 + Vector3(0, -0.9, 0), Vector3.UP)
+	_title.modulate.a = title_alpha(_voyage_t)
+	_greek.reveal = title_reveal(_voyage_t)
 	var key := legend_at(_voyage_t)
 	if not key.is_empty():
 		_legend.text = tr(key)
 	_legend.modulate.a = _legend_alpha(_voyage_t)
+
+
+## How much of the name is on screen at second t of the voyage.
+static func title_alpha(t: float) -> float:
+	if t < TITLE_FROM or t >= TITLE_TO:
+		return 0.0
+	return minf(clampf((t - TITLE_FROM) / TITLE_FADE, 0.0, 1.0), clampf((TITLE_TO - t) / TITLE_FADE, 0.0, 1.0))
+
+
+## How much of the name is cut at second t.
+static func title_reveal(t: float) -> float:
+	return clampf((t - TITLE_FROM) / TITLE_CUT, 0.0, 1.0)
 
 
 static func _legend_alpha(t: float) -> float:
@@ -415,6 +438,28 @@ func _build_overlay() -> void:
 	_legend.add_theme_constant_override("outline_size", 8)
 	_legend.modulate.a = 0.0
 	layer.add_child(_legend)
+	# the city's name high over the water: cut in Greek, its name in ours beneath
+	_title = VBoxContainer.new()
+	_title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_title.offset_top = 120.0
+	_title.offset_bottom = 330.0
+	_title.offset_left = 160.0
+	_title.offset_right = -160.0
+	_title.alignment = BoxContainer.ALIGNMENT_CENTER
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.modulate.a = 0.0
+	_greek = GreekTitle.new()
+	_greek.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_greek.reveal = 0.0
+	_title.add_child(_greek)
+	var name_line := UiStyle.label("", 26)
+	name_line.text = tr("UI_CITY_NAME").to_upper()
+	name_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_line.add_theme_color_override("font_color", Color("#efe2c4"))
+	name_line.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03, 0.9))
+	name_line.add_theme_constant_override("outline_size", 8)
+	_title.add_child(name_line)
+	layer.add_child(_title)
 	_skip_hint = Label.new()
 	_skip_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_skip_hint.offset_left = -260.0
