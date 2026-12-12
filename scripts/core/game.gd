@@ -185,7 +185,8 @@ func time_target() -> float:
 		return DayCycle.DREAM
 	if prologue:
 		return prologue_hour
-	return DayCycle.target_for(found_count(), total())
+	var counts := _city_progress()
+	return DayCycle.target_for(counts.x, counts.y)
 
 
 ## From the striker's dialogue: "may I strike one?" - "go on".
@@ -350,15 +351,28 @@ func register(d: Discovery) -> void:
 	registry[d.id] = d
 
 
+## Many animals ask for the hour every frame. Count both values in one pass
+## without allocating key lists, filters or a second set of found IDs.
+func _city_progress() -> Vector2i:
+	var counts := Vector2i.ZERO
+	for id: Variant in registry:
+		if registry[id].epilogue:
+			continue
+		counts.y += 1
+		if found.has(id):
+			counts.x += 1
+	return counts
+
+
 ## The city's finds; the epilogue's do not count.
 func total() -> int:
-	return registry.values().filter(func(d: Discovery) -> bool: return not d.epilogue).size()
+	return _city_progress().y
 
 
 ## Only finds the world still has: a saved walk can name one a later version
 ## took out, and it must not count (or crash the count).
 func found_count() -> int:
-	return count_city_finds(found.keys())
+	return _city_progress().x
 
 
 func count_city_finds(ids: Array) -> int:
