@@ -275,6 +275,14 @@ func show_bark(who: String, line: String) -> void:
 	_bark_tween.tween_property(_bark, "modulate:a", 0.0, 0.4)
 
 
+## Puts a neighbour's line out at once (the dig begins: the city's talk stays there).
+func clear_bark() -> void:
+	if _bark_tween:
+		_bark_tween.kill()
+	_bark.modulate.a = 0.0
+	_bark_keys = []
+
+
 func bark_shown() -> String:
 	return _bark.text if _bark.modulate.a > 0.01 or (_bark_tween != null and _bark_tween.is_running()) else ""
 

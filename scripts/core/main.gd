@@ -82,11 +82,17 @@ func _ready() -> void:
 		$PauseMenu.credits_closed.connect(title.back_from_credits)
 		title.started.connect(func() -> void:
 			$HUD.set_visible_ui(true)
+			# saving and the session log first, so the log sees the walk begin
+			_start_saving("new")
+			# our own day first: the dig, the find, sleep in the tent (Expedition)
+			var expedition := Expedition.new()
+			expedition.name = "Expedition"
+			add_child(expedition)
+			expedition.begin()
+			await expedition.finished
 			# a new walk draws its weather: some afternoons a shower comes over the strait
 			Game.weather_seed = randi_range(1, 999999)
 			# the evening before: off the ship, a word with Damon, then morning
-			# saving and the session log first, so the log sees the prologue begin
-			_start_saving("new")
 			var prologue := Prologue.new()
 			prologue.name = "Prologue"
 			add_child(prologue)
@@ -133,7 +139,13 @@ func capture_mouse(on: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
 
 
+## The one walking about: the digger while the Expedition lasts, else the city's.
+var actor: CharacterBody3D
+
+
 func player() -> CharacterBody3D:
+	if is_instance_valid(actor):
+		return actor
 	return world.get_node("Player")
 
 
@@ -181,7 +193,7 @@ func _start_saving(how := "new") -> void:
 ## Writes the walk now, unless it is in the prologue or the dream: those are
 ## left and entered behind their own fades, and a walk is resumed in the city.
 func save_now() -> Error:
-	if not _saving or Game.prologue or Game.dreaming:
+	if not _saving or Game.prologue or Game.dreaming or Game.expedition:
 		return OK
 	var p := player()
 	var err := SaveGame.write(SaveGame.snapshot(p.global_position, p.rotation.y))

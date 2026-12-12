@@ -242,7 +242,7 @@ func _voyage_shots() -> void:
 	_main().add_child(p)
 	p.begin()
 	await _frames(30)
-	for t: float in [2.5, 8.0, 13.5, 16.0, 20.0, 23.0]:
+	for t: float in [2.5, 4.5, 8.0, 13.5, 16.0, 20.0, 23.0]:
 		p._voyage_t = t
 		p._follow()
 		await _frames(8)

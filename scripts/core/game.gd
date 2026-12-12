@@ -98,6 +98,9 @@ signal deed_done(id: String)
 var harbour_ship := 0
 ## True from lying down in the abaton until waking: the hour is DayCycle.DREAM.
 var dreaming := false
+## True while the walk's first scene lasts, the dig in our own day (Expedition):
+## the city waits, nothing is saved.
+var expedition := false
 var dreamed := false
 ## The arrival at the pier the evening before, until the morning on the hill.
 var prologue := false
