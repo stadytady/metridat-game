@@ -54,3 +54,34 @@ func test_the_name_is_cut_held_and_gone() -> void:
 	check(PR.title_reveal(PR.TITLE_FROM) == 0.0 and PR.title_reveal(PR.TITLE_FROM + PR.TITLE_CUT) == 1.0, "the letters are not cut in their time")
 	check(PR.TITLE_FROM + PR.TITLE_CUT < PR.TITLE_TO - PR.TITLE_FADE, "the name fades before it is all cut")
 	check(PR.TITLE_TO < PR.BOW_FROM, "the name is still up when the camera goes to the bow")
+
+
+func test_the_canvas_is_tied_and_billows_between() -> void:
+	for t: float in [0.0, 1.3, 7.7]:
+		for k in 5:
+			var x := k / 4.0
+			check(is_zero_approx(DS.billow(x, 0.0, t, 1.0)) and is_zero_approx(DS.billow(x, 1.0, t, 1.0)),
+					"the canvas moves at the ridge or the hem (u %.2f, t %.1f)" % [x, t])
+			check(is_zero_approx(DS.billow(0.0, x, t, 1.0)) and is_zero_approx(DS.billow(1.0, x, t, 1.0)),
+					"the canvas moves at a pole (v %.2f, t %.1f)" % [x, t])
+	var seen := []
+	for i in 60:
+		var b := DS.billow(0.5, 0.5, i * 0.2, 1.0)
+		check(b > 0.0 and b <= DS.BILLOW, "the middle of the slope stands out %.3f m" % b)
+		seen.append(snappedf(b, 0.001))
+	check(seen.max() - seen.min() > DS.BILLOW * 0.3, "the canvas hardly moves in the wind")
+	check(DS.billow(0.5, 0.5, 2.0, 0.0) == 0.0, "the canvas moves with no wind")
+	# 15 steps a second, like the figures: within a step it holds still
+	check(DS.billow(0.4, 0.6, 3.001, 1.0) == DS.billow(0.4, 0.6, 3.06, 1.0), "the canvas is not stepped at 15 a second")
+
+
+func test_the_morning_eye_lies_inside_the_tent() -> void:
+	var EX := preload("res://scripts/core/expedition.gd")
+	var l := DS.TENT_SIZE.x / 2.0
+	var hw := DS.TENT_SIZE.z / 2.0
+	var e: Vector3 = EX.LYING_EYE
+	check(absf(e.x) < l - 0.1 and e.y > 0.15 and e.y < 0.6, "the eye is not lying on the bag: %s" % e)
+	# under the slope at its place across the tent
+	check(absf(e.z) < hw * (1.0 - e.y / DS.TENT_SIZE.y) - 0.1, "the eye is in the canvas: %s" % e)
+	var d: Vector3 = EX.LYING_LOOK - e
+	check(d.y > 0.0 and d.x > 0.0, "the eye does not look up towards the door: %s" % d)

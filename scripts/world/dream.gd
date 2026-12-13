@@ -71,6 +71,9 @@ var sleeper: TombSleeper
 
 var _fade: ColorRect
 var _end: CanvasLayer
+## The morning in the tent under the credits (the finale), while it lasts.
+var _morning: Expedition
+const MORNING_FADE := 3.0
 var _mirror_found := false
 var _wake_at := Vector3.ZERO
 
@@ -685,7 +688,9 @@ func _overlay() -> ColorRect:
 
 
 func _fade_to(a: float, seconds: float) -> void:
-	var tw := create_tween()
+	# the overlay's own tween: at the finale the city (and this node in it)
+	# stops for the morning in the tent, and a tween of ours would stop too
+	var tw := _overlay().create_tween()
 	tw.tween_property(_overlay(), "modulate:a", a, seconds)
 	await tw.finished
 
@@ -722,15 +727,29 @@ func the_end() -> void:
 	ended = true
 	Game.ui_blocking = true
 	await _fade_to(1.0, 2.0)
+	# the morning after, back in our own day: lying in the tent at the dig,
+	# the canvas moving in the wind over the credits (Expedition)
+	_morning = Expedition.new()
+	_morning.name = "Morning"
+	_main().add_child(_morning)
+	_morning.begin_morning()
 	_end = preload("res://scripts/ui/end_screen.gd").new()
 	_end.name = "EndScreen"
+	_end.over_view = true
 	_main().add_child(_end)
 	_end.woke.connect(wake)
 	_end.play()
+	await _fade_to(0.0, MORNING_FADE)
 
 
-## Waking: back on the fleece in the abaton, at night, the lamps still lit.
+## Back to the city: behind a fade the morning closes, and the dreamer is on
+## the fleece in the abaton, at night, the lamps still lit.
 func wake() -> void:
+	if is_instance_valid(_morning):
+		await _fade_to(1.0, 1.2)
+		_morning.close()
+		_morning.queue_free()
+		_morning = null
 	var player: CharacterBody3D = _main().player()
 	Game.dreaming = false
 	Game.dream_changed.emit(false)

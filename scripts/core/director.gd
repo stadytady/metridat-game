@@ -712,12 +712,24 @@ func _check_dream(player: CharacterBody3D) -> void:
 		_fail.append("no THE END after leaning over the sleeper")
 		return
 	await _frames(3)
+	# the finale: the morning in the tent at the dig, under the credits
+	var morning: Node = _main().get_node_or_null("Morning")
+	if morning == null or morning.stage != "morning" or not is_instance_valid(morning.viewport) \
+			or morning.viewport.get_camera_3d() != morning.lying:
+		_fail.append("THE END is not over the morning in the tent")
+	elif _main().world.process_mode != Node.PROCESS_MODE_DISABLED:
+		_fail.append("the city goes on under the morning in the tent")
 	end.skip_to_keys()
 	await _frames(2)
 	end.woke.emit()
-	await get_tree().create_timer(3.0).timeout
+	# The morning adds a fade before the player wakes in the abaton.
+	await get_tree().create_timer(4.0).timeout
+	if Game.ui_blocking or dream._fade.modulate.a > 0.0:
+		_fail.append("the city is still covered or input blocked after waking")
 	if dream._drone.playing:
 		_fail.append("the dream's drone goes on after waking")
+	if _main().screen.get_node_or_null("DigView") != null or _main().world.process_mode != Node.PROCESS_MODE_INHERIT:
+		_fail.append("the morning in the tent is left over the city")
 	if Game.dreaming or player.global_position.distance_to(abaton) > 1.5:
 		_fail.append("did not wake in the abaton (dreaming %s, at %s)" % [Game.dreaming, player.global_position])
 	if not Achievements.is_unlocked("ACH_DREAM"):
