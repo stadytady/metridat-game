@@ -5,6 +5,9 @@ extends Node
 ## the rim of a bronze mirror in the floor and a few strokes clear it. Then the
 ## day's end: dusk at the camp, the tent, and sleep - and the night becomes the
 ## voyage into the strait two and a half thousand years back (Prologue).
+## And where it ends: after the dream, the same tent in the morning, lying on
+## the sleeping bag under the canvas the wind is moving, while the credits run
+## (begin_morning, from Dream.the_end).
 ##
 ## The dig is a world of its own in its own SubViewport, drawn over the city's
 ## (the city's view stops drawing and its world stops processing meanwhile),
@@ -21,6 +24,17 @@ const PLAYER := preload("res://scenes/player/player.tscn")
 ## The hours (DayCycle): the afternoon at the square, the sun going down at the camp.
 const DAY_HOUR := 0.08
 const EVENING_HOUR := 0.62
+## The morning after the dream (the finale): low early light, a fresh wind on
+## the canvas, and the eye of one lying on the sleeping bag looking up at the
+## ridge and out of the door (both in the tent's own frame).
+const MORNING_HOUR := 0.02
+const MORNING_WIND := 1.0
+## The head is propped a little on the bag, the eyes down the tent and out of
+## its door: the canvas overhead, the camp and the steppe in the opening.
+const LYING_EYE := Vector3(-0.3, 0.45, 0.16)
+const LYING_LOOK := Vector3(3.2, 1.0, -0.05)
+const LYING_FOV := 78.0
+const WIND_DB := -14.0
 const FADE := 1.2
 ## Strokes of the brush to clear the mirror; how far it sits sunk until then.
 const STROKES := 3
@@ -37,6 +51,9 @@ var viewport: SubViewport
 var dig_spot: UseSpot
 var bed: UseSpot
 var strokes := 0
+## The camera of the morning (no player then: only looking).
+var lying: Camera3D
+var _hid_hud := false
 
 var _main: Node
 var _fade: ColorRect
@@ -58,8 +75,39 @@ func begin() -> void:
 	_main.get_node("HUD").show_toast("UI_DIG_TASK")
 
 
-## The dig world in its own viewport, over the city's; the city stops.
-func _open_world() -> void:
+## The finale: the morning after, lying in the tent with the canvas moving in
+## the wind. Opens behind whatever fade the caller holds; close() ends it.
+func begin_morning() -> void:
+	_main = get_parent()
+	Game.expedition = true
+	_open_world(false, MORNING_HOUR)
+	stage = "morning"
+	site.wind = MORNING_WIND
+	var hud: Node = _main.get_node("HUD")
+	_hid_hud = hud.visible
+	hud.set_visible_ui(false)
+	var t: Array = DigSite.TENTS[DigSite.own_tent()]
+	var c: Vector3 = t[0]
+	var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(t[1]))), Vector3(c.x, DigSite.ground(c.x, c.z), c.z))
+	lying = Camera3D.new()
+	lying.name = "Lying"
+	lying.fov = LYING_FOV
+	lying.near = 0.05
+	viewport.add_child(lying)
+	lying.global_position = frame * LYING_EYE
+	lying.look_at(frame * LYING_LOOK, Vector3.UP)
+	lying.make_current()
+	var wind := AudioStreamPlayer.new()
+	wind.name = "Wind"
+	wind.stream = preload("res://assets/audio/wind.wav")
+	wind.volume_db = WIND_DB
+	viewport.add_child(wind)
+	wind.play()
+
+
+## The dig world in its own viewport, over the city's; the city stops. With
+## `walker`, the digger and the things to do; without, only the place.
+func _open_world(walker := true, hour := DAY_HOUR) -> void:
 	var city_view: SubViewport = _main.viewport
 	viewport = SubViewport.new()
 	viewport.name = "DigView"
@@ -75,15 +123,18 @@ func _open_world() -> void:
 	city_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	city_view.audio_listener_enable_3d = false
 	_main.world.process_mode = Node.PROCESS_MODE_DISABLED
-	(_main.world.get_node("Player") as Node).remove_from_group(&"player")
 
 	light = DIG_LIGHT.new()
 	light.name = "Light"
-	light.hour = DAY_HOUR
+	light.hour = hour
+	light.dawn = not walker
 	viewport.add_child(light)
 	site = DigSite.new()
 	site.name = "DigSite"
 	viewport.add_child(site)
+	if not walker:
+		return
+	(_main.world.get_node("Player") as Node).remove_from_group(&"player")
 	actor = PLAYER.instantiate()
 	actor.name = "Digger"
 	actor.position = DigSite.START + Vector3(0, 0.05, 0)
@@ -171,8 +222,12 @@ func close() -> void:
 	city_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	city_view.audio_listener_enable_3d = true
 	_main.world.process_mode = Node.PROCESS_MODE_INHERIT
-	(_main.world.get_node("Player") as Node).add_to_group(&"player")
+	if is_instance_valid(actor):
+		(_main.world.get_node("Player") as Node).add_to_group(&"player")
 	_main.actor = null
+	if _hid_hud:
+		_main.get_node("HUD").set_visible_ui(true)
+		_hid_hud = false
 	if _main.get_viewport().size_changed.is_connected(_sync_size):
 		_main.get_viewport().size_changed.disconnect(_sync_size)
 	viewport.queue_free()
