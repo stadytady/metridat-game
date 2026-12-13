@@ -16,8 +16,9 @@ func run() -> void:
 	step("the end of the dream")
 	dream.the_end()
 	var morning: Expedition = null
-	var t0 := Time.get_ticks_msec()
-	while morning == null and Time.get_ticks_msec() - t0 < 10000:
+	# Match the fade clock even when software rendering runs slower than real time.
+	var deadline := tree().create_timer(10.0)
+	while morning == null and deadline.time_left > 0.0:
 		await frames(5)
 		morning = main.get_node_or_null("Morning")
 	check(morning != null and morning.stage == "morning", "no morning in the tent")
@@ -40,9 +41,9 @@ func run() -> void:
 	end.skip_to_keys()
 	await frames(2)
 	end.woke.emit()
-	t0 = Time.get_ticks_msec()
+	deadline = tree().create_timer(10.0)
 	# The player returns before the overlay has faded and control is restored.
-	while (Game.dreaming or Game.ui_blocking or dream._fade.modulate.a > 0.0) and Time.get_ticks_msec() - t0 < 10000:
+	while (Game.dreaming or Game.ui_blocking or dream._fade.modulate.a > 0.0) and deadline.time_left > 0.0:
 		await frames(5)
 	await frames(5)
 	check(not Game.dreaming, "still dreaming after Enter")
