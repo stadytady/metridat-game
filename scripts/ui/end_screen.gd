@@ -10,6 +10,9 @@ const CREDITS := ["UI_CREDITS_1", "UI_CREDITS_2", "UI_CREDITS_3", "UI_CREDITS_4"
 const SCROLL_SECONDS := 9.0
 
 var finished := false
+## Over a view (the morning in the tent) rather than black: only a light veil.
+var over_view := false
+const VEIL := 0.28
 var _tw: Tween
 var _bg: ColorRect
 var _end: Label
@@ -21,7 +24,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 5
 	_bg = ColorRect.new()
-	_bg.color = Color.BLACK
+	_bg.color = Color(0, 0, 0, VEIL) if over_view else Color.BLACK
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_bg)
 	_end = UiStyle.label("UI_THE_END", 96, GOLD)

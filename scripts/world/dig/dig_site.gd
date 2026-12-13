@@ -37,6 +37,14 @@ const HEAP_H := 1.1
 const TENTS := [[Vector3(-13.0, 0.0, 5.5), 0.0, true], [Vector3(-14.5, 0.0, -2.5), 12.0, false]]
 const TENT_SIZE := Vector3(2.4, 1.5, 2.0)  # length along the ridge, height, width
 const TABLE := Vector3(-9.0, 0.0, 1.5)
+## The player's tent's slopes in the wind: cells along the ridge and down the
+## slope, the most a slope's middle swells out (m), the step (15 a second,
+## like the figures) and how strong the wind is (Expedition sets it: a breeze
+## by day, more in the morning after).
+const CANVAS_U := 6
+const CANVAS_V := 4
+const BILLOW := 0.09
+const BILLOW_FPS := 15.0
 ## Where the day starts (by the square, looking into it) and where the evening
 ## does (before the tent's door).
 const START := Vector3(-3.6, 0.0, 3.2)
@@ -49,6 +57,18 @@ static func ground(x: float, z: float) -> float:
 	var r := Vector2(x, z).length()
 	var k := smoothstep(FLAT_R, FLAT_R + 22.0, r)
 	return k * (0.04 * (r - FLAT_R) + 0.8 * sin(x * 0.11 + 0.6) * cos(z * 0.09 - 0.3))
+
+
+## How far the canvas at (u along the ridge, v from the ridge down to the
+## hem, both 0..1) stands out from its slope at second t, `wind` 0..1: tied at
+## the ridge, the hem and the poles, so nothing there moves; the middle swells
+## and falls back in slow gusts with a quicker shiver over them.
+static func billow(u: float, v: float, t: float, wind: float) -> float:
+	t = floorf(t * BILLOW_FPS) / BILLOW_FPS
+	var tied := sin(PI * clampf(u, 0.0, 1.0)) * sin(PI * clampf(v, 0.0, 1.0))
+	var gust := 0.55 + 0.45 * sin(t * 1.1 + u * 1.7)
+	var shiver := 0.75 + 0.25 * sin(t * 6.3 + u * 5.0 + v * 3.0)
+	return BILLOW * wind * tied * gust * shiver
 
 
 ## Whether (x, z) is inside the open square.
@@ -86,6 +106,11 @@ static func own_tent() -> int:
 var mirror: Node3D
 ## The lantern hung at the tent's door, lit for the evening (`evening()`).
 var lantern: Node3D
+## The player's tent's two slopes, rebuilt as the wind moves them.
+var canvas: MeshInstance3D
+var wind := 0.6
+var _t := 0.0
+var _step := -1
 
 
 func _ready() -> void:
@@ -304,8 +329,9 @@ func _camp() -> void:
 		var c: Vector3 = t[0]
 		c.y = ground(c.x, c.z)
 		kit.xform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(t[1]))), c)
-		_tent(kit, "awning_blue" if t[2] else "awning_red")
+		_tent(kit, "awning_blue" if t[2] else "awning_red", not t[2])
 	kit.xform = Transform3D.IDENTITY
+	_canvas_build()
 	var tb := Vector3(TABLE.x, ground(TABLE.x, TABLE.z), TABLE.z)
 	kit.box("wood", tb + Vector3(0, 0.74, 0), Vector3(2.2, 0.05, 0.8), [])
 	for lx: float in [-1.0, 1.0]:
@@ -332,12 +358,12 @@ func _camp() -> void:
 
 
 ## An A-frame tent in the kit's frame: the ridge along x, the door at +x.
-func _tent(kit: MeshKit, cloth: String) -> void:
+func _tent(kit: MeshKit, cloth: String, slopes := true) -> void:
 	var l := TENT_SIZE.x / 2.0
 	var h := TENT_SIZE.y
 	var w := TENT_SIZE.z / 2.0
-	# the two slopes, outside and inside
-	for s: float in [-1.0, 1.0]:
+	# the two slopes, outside and inside (the player's own billow: Canvas)
+	for s: float in ([-1.0, 1.0] if slopes else []):
 		var a := Vector3(-l, 0, w * s)
 		var b := Vector3(l, 0, w * s)
 		var c := Vector3(l, h, 0)
@@ -366,6 +392,55 @@ func _tent(kit: MeshKit, cloth: String) -> void:
 	kit.add_collider(Vector3(-0.2, h / 2.0, w * 0.8), Vector3(l * 2.0, h, 0.2))
 	kit.add_collider(Vector3(-0.2, h / 2.0, -w * 0.8), Vector3(l * 2.0, h, 0.2))
 	kit.add_collider(Vector3(-l, h / 2.0, 0), Vector3(0.1, h, w * 2.0))
+
+
+## The player's tent's slopes: a grid of cells pushed out along each slope's
+## normal by billow(), drawn from both sides (the morning looks up at them).
+func _canvas_build() -> void:
+	if canvas == null:
+		canvas = MeshInstance3D.new()
+		canvas.name = "Canvas"
+		var t: Array = TENTS[own_tent()]
+		var c: Vector3 = t[0]
+		canvas.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(t[1]))), Vector3(c.x, ground(c.x, c.z), c.z))
+		add_child(canvas)
+	canvas.mesh = canvas_mesh(_t, wind)
+
+
+## The two slopes at second t in the tent's own frame (ridge along x, door at +x).
+static func canvas_mesh(t: float, w: float) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var l := TENT_SIZE.x / 2.0
+	var h := TENT_SIZE.y
+	var hw := TENT_SIZE.z / 2.0
+	for s: float in [-1.0, 1.0]:
+		var n := Vector3(0, hw, s * h).normalized()
+		var at := func(i: int, j: int) -> Vector3:
+			var u := float(i) / CANVAS_U
+			var v := float(j) / CANVAS_V
+			var p := Vector3(lerpf(-l, l, u), lerpf(h, 0.0, v), lerpf(0.0, s * hw, v))
+			return p + n * billow(u, v, t + (0.0 if s > 0 else 1.7), w)
+		for i in CANVAS_U:
+			for j in CANVAS_V:
+				var a: Vector3 = at.call(i, j + 1)
+				var b: Vector3 = at.call(i + 1, j + 1)
+				var c: Vector3 = at.call(i + 1, j)
+				var d: Vector3 = at.call(i, j)
+				if s > 0:
+					kit.quad("awning_blue", a, b, c, d)
+					kit.quad("awning_blue", d, c, b, a)
+				else:
+					kit.quad("awning_blue", b, a, d, c)
+					kit.quad("awning_blue", c, d, a, b)
+	return kit.commit()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var k := int(floorf(_t * BILLOW_FPS))
+	if k != _step and canvas != null and canvas.is_visible_in_tree():
+		_step = k
+		_canvas_build()
 
 
 ## Invisible walls at the edge of the expedition's patch.
