@@ -2,6 +2,32 @@ extends "res://tests/test_case.gd"
 ## Rigid-segment NPC rig: every joint is built, poses seat the body, motion steps at 15 fps.
 
 
+func test_distant_patrol_keeps_walking_and_refreshes_when_seen() -> void:
+	var view := SubViewport.new()
+	tree.root.add_child(view)
+	var cam := Camera3D.new()
+	view.add_child(cam)
+	cam.make_current()
+	var npc := Npc.new()
+	npc.patrol = PackedVector3Array([Vector3.RIGHT])
+	npc.stops_for_player = false
+	view.add_child(npc)
+	var blocked := Game.ui_blocking
+	Game.ui_blocking = false
+	cam.position = Vector3(150, 0, 0)
+	npc._process(0.1)
+	check(npc.position.x > 0.0 and not npc.marker.visible, "offscreen patrol or marker")
+	cam.position = Vector3(10, 0, 0)
+	npc.patrol.clear()
+	npc._process(0.0)
+	check(npc.marker.visible and npc._last_tick >= 0, "pose did not resume")
+	npc._pose_now = "think"
+	npc._process(0.0)
+	check(npc._last_pose == "think", "same-tick pose change lost")
+	Game.ui_blocking = blocked
+	view.free()
+
+
 func test_build_creates_all_joints() -> void:
 	var root := Node3D.new()
 	var joints := Figure.build(root)

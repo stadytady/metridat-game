@@ -626,3 +626,4 @@ UI_SAVE_FAILED,Could not save your walk,Не удалось сохранить �
 UI_SLOT_DAMAGED,%d · Damaged save,%d · Файл повреждён
 UI_SLOT_VERSION,%d · Incompatible save,%d · Другая версия игры
 UI_QUIT_UNSAVED,Saving failed. Quit without saving?,Не удалось сохранить прогулку. Выйти без сохранения?
+UI_LOW_GRAPHICS,Reduced graphics,Упрощённая графика

@@ -42,6 +42,7 @@ var psx_effects := true
 var head_bob := true
 ## Short lines for sounds heard off screen (a dog, the loom, the chorus, rain).
 var captions := false
+var low_graphics := false
 ## Every UI text is drawn at its size times this (UiStyle).
 var text_scale := 1.0
 const TEXT_MIN := 1.0
@@ -418,6 +419,7 @@ func load_settings() -> void:
 		fov = clampf(float(cfg.get_value("video", "fov", 72.0)), FOV_MIN, FOV_MAX)
 		head_bob = bool(cfg.get_value("video", "head_bob", true))
 		captions = bool(cfg.get_value("ui", "captions", false))
+		low_graphics = bool(cfg.get_value("video", "low_graphics", false))
 		text_scale = clampf(float(cfg.get_value("ui", "text_scale", 1.0)), TEXT_MIN, TEXT_MAX)
 		key_binds = {}
 		for a: StringName in Keys.DEFAULT_KEYS:
@@ -519,6 +521,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "head_bob", head_bob)
 	cfg.set_value("ui", "captions", captions)
+	cfg.set_value("video", "low_graphics", low_graphics)
 	cfg.set_value("ui", "text_scale", text_scale)
 	for a: StringName in key_binds:
 		cfg.set_value("keys", String(a), int(key_binds[a]))

@@ -6,6 +6,12 @@ extends Node3D
 
 
 const ZONE := preload("res://scripts/world/zone.gd")
+var _reduced := false
+var _small: Array[MeshInstance3D] = []
+var _lights: Array[Light3D] = []
+var _plumes: Array[GPUParticles3D] = []
+var _sun: DirectionalLight3D
+var _sun_range := 0.0
 
 
 func _ready() -> void:
@@ -19,7 +25,9 @@ func _ready() -> void:
 	_zone("LOC_SANCTUARY", Topo.SANCT_CENTER, Topo.SANCT_HALF, Topo.SANCT_H)
 	_zone("LOC_SHORE", Vector2(64, 0), Vector2(6, 75), 1.0, 12.0)
 	_zone("LOC_KURGAN", Topo.KURGAN_CENTER, Topo.KURGAN_PAD, Topo.KURGAN_H, 14.0)
-	tune(self)
+	_tune()
+	Game.settings_changed.connect(_apply_graphics)
+	_apply_graphics()
 
 
 ## Small things are not drawn past SMALL_RANGE (a hen, a jar, a find at 200 m is
@@ -33,21 +41,49 @@ const LIGHT_FADE := 70.0
 const GLOWS := ["flame", "fire", "window_glow", "wisp", "lamp_glow", "glow", "marker", "void"]
 
 
-static func tune(root: Node) -> void:
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+func _tune() -> void:
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null or mi.visibility_range_end > 0.0:
 			continue
 		if mi.get_aabb().size.length() > SMALL_SIZE or _glows(mi):
 			continue
 		mi.visibility_range_end = SMALL_RANGE
 		mi.visibility_range_end_margin = 4.0
-	for l: Light3D in root.find_children("*", "Light3D", true, false):
+		_small.append(mi)
+	for l: Light3D in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D:
+			if l.name == &"Sun":
+				_sun = l
+				_sun_range = l.directional_shadow_max_distance
 			continue
+		_lights.append(l)
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = LIGHT_FADE
 		l.distance_fade_length = 20.0
 		l.distance_fade_shadow = 40.0
+	for p: GPUParticles3D in find_children("*", "GPUParticles3D", true, false):
+		if p.has_meta(&"kind") and p.visibility_range_end == 0.0:
+			_plumes.append(p)
+
+
+func _apply_graphics() -> void:
+	if Game.low_graphics == _reduced:
+		return
+	_reduced = Game.low_graphics
+	for mi in _small:
+		if is_instance_valid(mi):
+			mi.visibility_range_end = 48.0 if _reduced else SMALL_RANGE
+	for light in _lights:
+		if is_instance_valid(light):
+			light.distance_fade_begin = 38.0 if _reduced else LIGHT_FADE
+			light.distance_fade_shadow = 26.0 if _reduced else 40.0
+	if is_instance_valid(_sun):
+		_sun.directional_shadow_max_distance = 70.0 if _reduced else _sun_range
+	# Only rooftop smoke. Weather controls density and the day controls emission.
+	for plume in _plumes:
+		if is_instance_valid(plume):
+			plume.visibility_range_end = 80.0 if _reduced else 0.0
+			plume.fixed_fps = 10 if _reduced else 15
 
 
 ## No shadow from anything under `n`: grass, flowers, a sheet lying on the ground,
