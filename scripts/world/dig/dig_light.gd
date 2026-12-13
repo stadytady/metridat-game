@@ -1,13 +1,11 @@
 extends "res://scripts/world/atmosphere.gd"
-## The expedition's own sky and light: the same DayCycle as the city (so the
-## late afternoon looks like the city's), but at an hour the Expedition sets,
-## not the one the city's finds make. Its fog closes in nearer: the dig's
+## Expedition sets its own hour. Its fog closes in nearer: the dig's
 ## steppe is a patch, not a city running to the horizon.
 
 const FOG_BEGIN := 25.0
 const FOG_END := 150.0
 
-## The hour shown (DayCycle): the afternoon at the square, dusk at the tent.
+## Morning at the square, dusk at the tent.
 var hour := 0.0
 ## The morning after the dream (the finale). DayCycle has no dawn (the city's
 ## day starts in the afternoon), so the dawn is drawn over its dusk: the sky's
@@ -26,6 +24,8 @@ const DAWN_SKY := Vector3(0.35, 0.65, 0.0)
 
 func _ready() -> void:
 	super._ready()
+	# Only this viewport needs a time-dependent sky.
+	sky_mat.shader = preload("res://assets/shaders/psx_field_sky.gdshader")
 	t = hour
 	apply(t)
 
@@ -40,6 +40,11 @@ func apply(h: float) -> void:
 	super.apply(h)
 	env.fog_depth_begin = FOG_BEGIN
 	env.fog_depth_end = FOG_END
+	if h < 0.0:
+		sun.rotation_degrees.y = 68.0
+		RenderingServer.global_shader_parameter_set(&"psx_key_dir", sun.global_transform.basis.z)
+	sky_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+	sky_mat.set_shader_parameter("evening", DayCycle.sample(h).sky_weights.y)
 	if dawn:
 		sun.rotation_degrees = Vector3(-DAWN_ELEV, DAWN_YAW, 0.0)
 		sun.light_color = DAWN_SUN
@@ -49,6 +54,7 @@ func apply(h: float) -> void:
 		env.ambient_light_color = DAWN_AMBIENT
 		env.ambient_light_energy = DAWN_AMBIENT_ENERGY
 		env.fog_light_color = DAWN_FOG
-		sky_mat.set_shader_parameter("weights", DAWN_SKY)
+		sky_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
+		sky_mat.set_shader_parameter("evening", DAWN_SKY.y)
 		RenderingServer.global_shader_parameter_set(&"psx_fog_color", DAWN_FOG)
 		RenderingServer.global_shader_parameter_set(&"psx_key_dir", sun.global_transform.basis.z)

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://dxfj1wwk7uiyq"
+path="res://.godot/imported/dig_chief.dialogue-e3c17a14360de9e8f31c047792d92ad6.tres"
+
+[deps]
+
+source_file="res://data/dialogues/dig_chief.dialogue"
+dest_files=["res://.godot/imported/dig_chief.dialogue-e3c17a14360de9e8f31c047792d92ad6.tres"]
+
+[params]
+
+defaults=true
