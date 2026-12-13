@@ -19,6 +19,17 @@ func _faces_outward(mesh: ArrayMesh, center: Vector3, label: String) -> void:
 	check(bad == 0, "%s: %d of %d triangles face inward" % [label, bad, count])
 
 
+func test_boot_stater_faces_outward() -> void:
+	var boot := preload("res://scripts/core/boot.gd")
+	var mesh := boot.stater()
+	_faces_outward(mesh, Vector3.ZERO, "boot stater")
+	check(mesh.get_surface_count() == 2, "missing die or edge")
+	check(mesh.get_aabb().size.z > 0.1, "the coin disappears edge on")
+	check(not boot.automated([]), "a normal start bypasses the stater")
+	for flag: String in ["--walkthrough", "--qa=expedition", "--shots", "--clip=hill", "--benchmark", "--trailer"]:
+		check(boot.automated([flag]), "the stater delays " + flag)
+
+
 func test_box_faces_outward() -> void:
 	var kit := MeshKit.new()
 	kit.box("limestone", Vector3(1, 2, 3), Vector3(2, 4, 6), [])

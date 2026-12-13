@@ -495,10 +495,10 @@ LOC_WINE_STREET_2,The cobbler opposite hears every quarrel before I do. The fig 
 LOC_WINE_CHOICE_SAW,I saw a stamped jar in a courtyard up the street.,Я видел в одном дворе выше по улице кувшин с клеймом.
 LOC_WINE_SAW_1,The stamp says who to blame if the wine's gone off. Wise people read the stamp before they pay.,"Клеймо говорит, кого ругать, если вино скисло. Умные читают клеймо прежде, чем платить."
 LOC_WINE_FROM_2,Ask for the island wine and pay for it; ask for 'good' and you get whatever I opened this morning.,"Проси островное — и плати за островное. Попросишь «хорошего» — получишь то, что я открыл утром."
-UI_BAG_GOT,In your bag: %s,В суме: %s
+UI_BAG_GOT,In your bag: %s,В сумке: %s
 UI_BAG_GAVE,Given: %s,Отдано: %s
-UI_GOALS_TAB_BAG,Bag,Сума
-UI_BAG_EMPTY,Nothing in the bag yet.,В суме пока ничего.
+UI_GOALS_TAB_BAG,Bag,Сумка
+UI_BAG_EMPTY,Nothing in the bag yet.,В сумке пока ничего.
 UI_BAG_DEEDS,Done in the town,Сделано в городе
 GOODS_LAMP,clay lamp,глиняный светильник
 GOODS_CUP,drinking cup,чаша

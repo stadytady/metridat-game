@@ -139,6 +139,25 @@ func test_things_lie_where_a_player_reaches_them() -> void:
 	check(absf(f.x - a.x) > ALTAR.SIZE.x / 2.0, "the flask is inside the altar")
 
 
+func test_bag_cards_follow_stock_when_reopening_the_page() -> void:
+	var saved := Game.bag
+	Game.bag = {}
+	for id: String in Goods.LIST:
+		Game.bag[id] = 1
+	var book := GoalsPanel.new()
+	Engine.get_main_loop().root.add_child(book)
+	book._set_page(2)
+	var grid := book._body.get_child(0)
+	for id: String in Goods.LIST:
+		check(grid.has_node(id), "missing item card " + id)
+	Game.bag = {}
+	book._set_page(3)
+	book._set_page(2)
+	check(not book._body.get_child(0) is GridContainer, "empty bag still shows goods")
+	Game.bag = saved
+	book.free()
+
+
 func test_the_purse_and_bag_come_back_with_a_save() -> void:
 	var was := [Game.obols, Game.bag.duplicate(), Game.deeds.duplicate(), Game.jobs.duplicate()]
 	Game.obols = 3
