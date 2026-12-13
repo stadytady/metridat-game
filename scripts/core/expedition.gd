@@ -29,12 +29,11 @@ const EVENING_HOUR := 0.62
 ## ridge and out of the door (both in the tent's own frame).
 const MORNING_HOUR := 0.02
 const MORNING_WIND := 1.0
-const LYING_EYE := Vector3(-0.85, 0.32, 0.18)
-const LYING_LOOK := Vector3(0.25, 1.55, -0.1)
-## The sun through the canvas: a soft light under the ridge, so the slopes glow
-## and every fold the wind makes shows in the flat shading.
-const GLOW := Vector3(0.1, 1.05, 0.0)
-const GLOW_ENERGY := 1.4
+## The head is propped a little on the bag, the eyes down the tent and out of
+## its door: the canvas overhead, the camp and the steppe in the opening.
+const LYING_EYE := Vector3(-0.3, 0.45, 0.16)
+const LYING_LOOK := Vector3(3.2, 1.0, -0.05)
+const LYING_FOV := 78.0
 const WIND_DB := -14.0
 const FADE := 1.2
 ## Strokes of the brush to clear the mirror; how far it sits sunk until then.
@@ -92,20 +91,12 @@ func begin_morning() -> void:
 	var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(t[1]))), Vector3(c.x, DigSite.ground(c.x, c.z), c.z))
 	lying = Camera3D.new()
 	lying.name = "Lying"
-	lying.fov = 70.0
+	lying.fov = LYING_FOV
 	lying.near = 0.05
 	viewport.add_child(lying)
 	lying.global_position = frame * LYING_EYE
 	lying.look_at(frame * LYING_LOOK, Vector3.UP)
 	lying.make_current()
-	var glow := OmniLight3D.new()
-	glow.name = "Glow"
-	glow.light_color = Color("#ffe8cc")
-	glow.light_energy = GLOW_ENERGY
-	glow.omni_range = 3.2
-	glow.shadow_enabled = false
-	viewport.add_child(glow)
-	glow.global_position = frame * GLOW
 	var wind := AudioStreamPlayer.new()
 	wind.name = "Wind"
 	wind.stream = preload("res://assets/audio/wind.wav")
@@ -136,6 +127,7 @@ func _open_world(walker := true, hour := DAY_HOUR) -> void:
 	light = DIG_LIGHT.new()
 	light.name = "Light"
 	light.hour = hour
+	light.dawn = not walker
 	viewport.add_child(light)
 	site = DigSite.new()
 	site.name = "DigSite"
