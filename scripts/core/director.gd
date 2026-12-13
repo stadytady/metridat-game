@@ -722,7 +722,10 @@ func _check_dream(player: CharacterBody3D) -> void:
 	end.skip_to_keys()
 	await _frames(2)
 	end.woke.emit()
-	await get_tree().create_timer(3.0).timeout
+	# The morning adds a fade before the player wakes in the abaton.
+	await get_tree().create_timer(4.0).timeout
+	if Game.ui_blocking or dream._fade.modulate.a > 0.0:
+		_fail.append("the city is still covered or input blocked after waking")
 	if dream._drone.playing:
 		_fail.append("the dream's drone goes on after waking")
 	if _main().screen.get_node_or_null("DigView") != null or _main().world.process_mode != Node.PROCESS_MODE_INHERIT:

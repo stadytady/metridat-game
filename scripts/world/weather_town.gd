@@ -36,6 +36,7 @@ var _fishing: Node
 var _steppe: Node
 var _scythians: Node
 var _backdrop: Node
+var _last_smoke_ratio := -1.0
 
 
 ## A puddle's size for this wetness: none on dry stone, spreading as it rains,
@@ -173,9 +174,11 @@ func step(w: Vector2, wet: float) -> void:
 		for r in _scythians.get_children():
 			if r is Rider:
 				Weather.duty(r, true, not riders_out(w), 60.0)
-	if _backdrop != null and _backdrop.has_method("smokes"):
+	var ratio := smoke_ratio(w.x)
+	if not is_equal_approx(ratio, _last_smoke_ratio) and _backdrop != null and _backdrop.has_method("smokes"):
+		_last_smoke_ratio = ratio
 		for sm: GPUParticles3D in _backdrop.smokes():
-			sm.amount_ratio = smoke_ratio(w.x)
+			sm.amount_ratio = ratio
 
 
 ## A bed of sound at level v (0..1): silent and stopped at 0.

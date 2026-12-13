@@ -29,6 +29,7 @@ var _invert: CheckBox
 var _psx: CheckBox
 var _motion: CheckBox
 var _captions: CheckBox
+var _low_graphics: CheckBox
 var _text_label: Label
 var _text: HSlider
 var _lang: Array[Button] = []
@@ -132,6 +133,10 @@ func _build_main() -> VBoxContainer:
 		Game.captions = on
 		Game.save_settings())
 	right.add_child(_captions)
+	_low_graphics = _check("UI_LOW_GRAPHICS", func(on: bool) -> void:
+		Game.low_graphics = on
+		Game.save_settings())
+	right.add_child(_low_graphics)
 	var lang_row := HBoxContainer.new()
 	lang_row.add_theme_constant_override("separation", 12)
 	lang_row.add_child(UiStyle.label("UI_LANGUAGE", 24))
@@ -437,6 +442,7 @@ func open() -> void:
 	_psx.set_pressed_no_signal(Game.psx_effects)
 	_motion.set_pressed_no_signal(Game.head_bob)
 	_captions.set_pressed_no_signal(Game.captions)
+	_low_graphics.set_pressed_no_signal(Game.low_graphics)
 	_text.set_value_no_signal(Game.text_scale)
 	_keys.visible = false
 	_credits.visible = false

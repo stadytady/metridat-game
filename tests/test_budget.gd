@@ -41,10 +41,28 @@ static func draws_from(root: Node, eye: Vector3) -> int:
 func test_the_hill_view_keeps_to_its_budget() -> void:
 	var w: Node = load("res://scenes/environment/world.tscn").instantiate()
 	Engine.get_main_loop().root.add_child(w)
-	var n := draws_from(w, _hill_eye())
+	var was := Game.low_graphics
+	Game.low_graphics = false
+	Game.settings_changed.emit()
+	var normal := draws_from(w, _hill_eye())
+	Game.low_graphics = true
+	Game.settings_changed.emit()
+	var reduced := draws_from(w, _hill_eye())
+	print("     hill draws normal %d reduced %d" % [normal, reduced])
+	check(reduced < normal, "reduced graphics did not trim small meshes")
+	check(w._sun.directional_shadow_max_distance == 70.0, "sun shadow distance")
+	check(w._lights[0].distance_fade_begin == 38.0, "local light distance")
+	check(w._plumes[0].fixed_fps == 10, "smoke rate")
+	Game.low_graphics = false
+	Game.settings_changed.emit()
+	check(draws_from(w, _hill_eye()) == normal, "draw ranges not restored")
+	check(w._sun.directional_shadow_max_distance == 140.0, "sun shadows not restored")
+	check(w._plumes[0].fixed_fps == 15 and w._plumes[0].visibility_range_end == 0.0, "smoke not restored")
+	Game.low_graphics = was
+	Game.settings_changed.emit()
 	w.free()
-	print("     draws from the hill: %d" % n)
-	check(n < HILL_BUDGET, "the hill view issues %d draw calls (budget %d)" % [n, HILL_BUDGET])
+	print("     draws from the hill: %d" % normal)
+	check(normal < HILL_BUDGET, "the hill view issues %d draw calls (budget %d)" % [normal, HILL_BUDGET])
 
 
 func test_the_world_builds_in_time() -> void:

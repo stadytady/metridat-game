@@ -2,6 +2,23 @@ extends "res://tests/test_case.gd"
 ## The hour drives every light; check its ends and its continuity.
 
 
+func test_hour_tracks_live_city_finds_even_with_same_size_replacements() -> void:
+	var game := preload("res://scripts/core/game.gd").new()
+	check(game.time_target() == 0.0, "an empty registry must start at noon")
+	game.register(load("res://data/discoveries/coin_stater.tres"))
+	game.register(load("res://data/discoveries/anchor_stock.tres"))
+	game.register(load("res://data/discoveries/bronze_mirror.tres"))
+	game.found = {&"gone": true, &"bronze_mirror": true, &"coin_stater": true}
+	check(game.found_count() == 1 and game.total() == 2, "only city finds count")
+	check(game.time_target() == 0.5, "old saves and the mirror must not advance the hour")
+	game.found.erase(&"gone")
+	game.found[&"anchor_stock"] = true
+	check(game.time_target() == 1.0, "a same-size change must update the hour immediately")
+	game.found.clear()
+	check(game.time_target() == 0.0, "starting over must reset the hour")
+	game.free()
+
+
 func test_ends_match_keys() -> void:
 	var day := DayCycle.sample(0.0)
 	var night := DayCycle.sample(1.0)

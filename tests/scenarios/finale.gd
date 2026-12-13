@@ -41,10 +41,12 @@ func run() -> void:
 	await frames(2)
 	end.woke.emit()
 	t0 = Time.get_ticks_msec()
-	while Game.dreaming and Time.get_ticks_msec() - t0 < 10000:
+	# The player returns before the overlay has faded and control is restored.
+	while (Game.dreaming or Game.ui_blocking or dream._fade.modulate.a > 0.0) and Time.get_ticks_msec() - t0 < 10000:
 		await frames(5)
 	await frames(5)
 	check(not Game.dreaming, "still dreaming after Enter")
+	check(not Game.ui_blocking and dream._fade.modulate.a == 0.0, "the city is still covered or input blocked")
 	check(main.screen.get_node_or_null("DigView") == null and main.world.process_mode == Node.PROCESS_MODE_INHERIT,
 			"the morning is left over the city")
 	check(main.player() == city and city.global_position.distance_to(abaton) < 1.5,

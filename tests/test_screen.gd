@@ -6,6 +6,12 @@ extends "res://tests/test_case.gd"
 const MAIN := preload("res://scripts/core/main.gd")
 
 
+func test_reduced_world_keeps_aspect_and_native_capture() -> void:
+	check(MAIN.render_size(Vector2(1920, 1080), false, true) == Vector2i(960, 540), "reduced 16:9")
+	check(MAIN.render_size(Vector2(2520, 1080), false, true) == Vector2i(1260, 540), "reduced 21:9")
+	check(MAIN.render_size(Vector2(1920, 1080), true, true) == Vector2i(1920, 1080), "native capture")
+
+
 func test_the_world_renders_at_720_lines() -> void:
 	check(MAIN.render_size(Vector2(1920, 1080), false) == Vector2i(1280, 720), "16:9 renders at %s" % MAIN.render_size(Vector2(1920, 1080), false))
 	check(is_equal_approx(MAIN.render_scale(Vector2(1920, 1080), false), 1.5), "the scale on a 1080 canvas is %.2f" % MAIN.render_scale(Vector2(1920, 1080), false))

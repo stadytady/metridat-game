@@ -63,6 +63,8 @@ var carrying := false
 var marker: TalkMarker
 var _t := 0.0
 var _head_yaw := 0.0
+var _last_tick := -1
+var _last_pose := ""
 var _marker_y := 0.0
 
 var _home := Vector3.ZERO
@@ -132,19 +134,38 @@ func interact() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var walking := _pace(delta)
-	var extra := Figure.step_motion(_stride) if walking else Figure.motion(_pose_now, _t)
 	if walking and carrying:
 		_pose_now = carry_pose
+	# Patrols and their signals continue even beyond the last visible limb.
+	var cam := get_viewport().get_camera_3d()
+	var distance_sq := global_position.distance_squared_to(cam.global_position) if cam else 0.0
+	if distance_sq > (Figure.DRAW_RANGE + 8.0) ** 2:
+		_last_tick = -1
+		_head_yaw = 0.0
+		if marker:
+			marker.visible = false
+		return
+	var tick := floori(_t * 15.0)
+	var looking := cam != null and talkable and distance_sq < 25.0
+	if not walking and not looking and _head_yaw == 0.0 and tick == _last_tick and _last_pose == _pose_now:
+		if marker:
+			_update_marker()
+		return
+	_last_tick = -1 if walking else tick
+	_last_pose = _pose_now
+	var extra := Figure.step_motion(_stride) if walking else Figure.motion(_pose_now, _t)
+	if walking and carrying:
 		extra.erase("l_shoulder")
 		extra.erase("r_shoulder")
 	# Turn the head to a nearby player, within what a neck allows.
-	var cam := get_viewport().get_camera_3d()
 	var want := 0.0
-	if cam and talkable:
+	if looking:
 		var to := global_transform.affine_inverse() * cam.global_position
 		if to.length() < 5.0:
 			want = clampf(rad_to_deg(atan2(-to.x, -to.z)), -60.0, 60.0)
 	_head_yaw = lerpf(_head_yaw, want, 1.0 - exp(-4.0 * delta))
+	if not looking and absf(_head_yaw) < 0.01:
+		_head_yaw = 0.0
 	extra["head"] = extra.get("head", Vector3.ZERO) + Vector3(0, _head_yaw, 0)
 	Figure.apply_pose(joints, _pose_now, extra)
 	_update_marker()

@@ -36,6 +36,8 @@ var _cottage_at := Transform3D.IDENTITY
 ## The householder in the cottage: a woman with her hair under a kerchief.
 var _woman: Npc
 var _smoke: Array[GPUParticles3D] = []
+var _last_day := -1
+var _last_dusk := -1
 ## Lamps on the walls of the back lanes: with the cottage's one they make the
 ## town a scatter of fires at night instead of one lit street and a black map.
 var _lane_lamps: Array[WallLamp] = []
@@ -813,11 +815,17 @@ func _pick_cottage(houses: Array) -> Dictionary:
 func _process(_delta: float) -> void:
 	var hour: float = _atm.t if _atm else 0.0
 	_glow.visible = hour >= GLOW_FROM
-	if _cottage_lamp != null:
-		_cottage_lamp.set_lit(hour >= WallLamp.DUSK)
-	for lamp: WallLamp in _lane_lamps:
-		lamp.set_lit(hour >= WallLamp.DUSK)
+	var dusk := hour >= WallLamp.DUSK
+	if _last_dusk != int(dusk):
+		_last_dusk = int(dusk)
+		if _cottage_lamp != null:
+			_cottage_lamp.set_lit(dusk)
+		for lamp: WallLamp in _lane_lamps:
+			lamp.set_lit(dusk)
 	var day := hour < 0.95
+	if _last_day == int(day):
+		return
+	_last_day = int(day)
 	for s in _smoke:
 		if s.emitting != day:
 			s.emitting = day

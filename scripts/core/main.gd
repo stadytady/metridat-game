@@ -26,8 +26,11 @@ var native := false
 func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	Game.settings_changed.connect(_apply_settings)
-	_fit()
-	_apply_settings()
+	if "--low-graphics" in OS.get_cmdline_user_args():
+		Game.low_graphics = true
+		Game.settings_changed.emit()
+	else:
+		_apply_settings()
 	$HUD.bind_interactor(player().interactor)
 	# The way-book on Tab: quests and achievements. It sits above the other panels.
 	var goals := GoalsPanel.new()
@@ -106,33 +109,32 @@ func _ready() -> void:
 
 ## How big the world's image is for a window (canvas) of this size, and the
 ## scale it is drawn at: never upscaled past the window, never below 1.
-static func render_scale(window: Vector2, full: bool) -> float:
-	return 1.0 if full else maxf(1.0, window.y / INTERNAL_HEIGHT)
+static func render_scale(window: Vector2, full: bool, reduced := false) -> float:
+	return 1.0 if full else maxf(1.0, window.y / (540.0 if reduced else INTERNAL_HEIGHT))
 
 
-static func render_size(window: Vector2, full: bool) -> Vector2i:
-	var s := render_scale(window, full)
+static func render_size(window: Vector2, full: bool, reduced := false) -> Vector2i:
+	var s := render_scale(window, full, reduced)
 	return Vector2i(ceili(window.x / s - 0.001), ceili(window.y / s - 0.001))
 
 
 func _fit() -> void:
 	var win := get_viewport().get_visible_rect().size
-	var s := render_scale(win, native)
+	var s := render_scale(win, native, Game.low_graphics)
 	# The container draws the viewport at its own size, scaled by s: a
 	# non-integer stretch_shrink is not possible, a scale is.
 	screen.stretch = false
-	viewport.size = render_size(win, native)
+	viewport.size = render_size(win, native, Game.low_graphics)
 	screen.scale = Vector2(s, s)
 	RenderingServer.global_shader_parameter_set(&"psx_resolution", Vector2(viewport.size))
 
 
 func _apply_settings() -> void:
+	_fit()
 	(screen.material as ShaderMaterial).set_shader_parameter(&"enabled", Game.psx_effects)
 	RenderingServer.global_shader_parameter_set(&"psx_affine", 1.0 if Game.psx_effects else 0.0)
 	if not Game.psx_effects:
 		RenderingServer.global_shader_parameter_set(&"psx_resolution", Vector2(4096, 4096))
-	else:
-		_fit()
 
 
 func capture_mouse(on: bool) -> void:

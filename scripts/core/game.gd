@@ -42,6 +42,7 @@ var psx_effects := true
 var head_bob := true
 ## Short lines for sounds heard off screen (a dog, the loom, the chorus, rain).
 var captions := false
+var low_graphics := false
 ## Every UI text is drawn at its size times this (UiStyle).
 var text_scale := 1.0
 const TEXT_MIN := 1.0
@@ -188,7 +189,8 @@ func time_target() -> float:
 		return DayCycle.DREAM
 	if prologue:
 		return prologue_hour
-	return DayCycle.target_for(found_count(), total())
+	var counts := _city_progress()
+	return DayCycle.target_for(counts.x, counts.y)
 
 
 ## From the striker's dialogue: "may I strike one?" - "go on".
@@ -353,15 +355,28 @@ func register(d: Discovery) -> void:
 	registry[d.id] = d
 
 
+## Many animals ask for the hour every frame. Count both values in one pass
+## without allocating key lists, filters or a second set of found IDs.
+func _city_progress() -> Vector2i:
+	var counts := Vector2i.ZERO
+	for id: Variant in registry:
+		if registry[id].epilogue:
+			continue
+		counts.y += 1
+		if found.has(id):
+			counts.x += 1
+	return counts
+
+
 ## The city's finds; the epilogue's do not count.
 func total() -> int:
-	return registry.values().filter(func(d: Discovery) -> bool: return not d.epilogue).size()
+	return _city_progress().y
 
 
 ## Only finds the world still has: a saved walk can name one a later version
 ## took out, and it must not count (or crash the count).
 func found_count() -> int:
-	return count_city_finds(found.keys())
+	return _city_progress().x
 
 
 func count_city_finds(ids: Array) -> int:
@@ -407,6 +422,7 @@ func load_settings() -> void:
 		fov = clampf(float(cfg.get_value("video", "fov", 72.0)), FOV_MIN, FOV_MAX)
 		head_bob = bool(cfg.get_value("video", "head_bob", true))
 		captions = bool(cfg.get_value("ui", "captions", false))
+		low_graphics = bool(cfg.get_value("video", "low_graphics", false))
 		text_scale = clampf(float(cfg.get_value("ui", "text_scale", 1.0)), TEXT_MIN, TEXT_MAX)
 		key_binds = {}
 		for a: StringName in Keys.DEFAULT_KEYS:
@@ -508,6 +524,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "fov", fov)
 	cfg.set_value("video", "head_bob", head_bob)
 	cfg.set_value("ui", "captions", captions)
+	cfg.set_value("video", "low_graphics", low_graphics)
 	cfg.set_value("ui", "text_scale", text_scale)
 	for a: StringName in key_binds:
 		cfg.set_value("keys", String(a), int(key_binds[a]))
