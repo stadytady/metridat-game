@@ -30,9 +30,9 @@ const STONE_TINT := Color(1.08, 1.02, 0.92)
 const CUT := Color(0.24, 0.17, 0.10, 0.85)
 const CUT_FAINT := Color(0.24, 0.17, 0.10, 0.4)
 const LIT := Color(1.0, 0.96, 0.84, 0.75)
-const OCHRE := Color(0.70, 0.46, 0.18, 0.42)
+const OCHRE := Color(0.73, 0.38, 0.12, 0.63)
 const RED := Color(0.58, 0.19, 0.10)
-const SEA_WASH := Color(0.27, 0.42, 0.47, 0.55)
+const SEA_WASH := Color(0.055, 0.30, 0.34, 0.84)
 const OLIVE := Color(0.33, 0.40, 0.18, 0.8)
 const CYPRESS := Color(0.16, 0.24, 0.12, 0.85)
 const STAIN := Color(0.30, 0.22, 0.12, 0.07)
@@ -225,7 +225,7 @@ func _draw() -> void:
 	_cracks()
 	draw_polyline(slab + PackedVector2Array([slab[0]]), Color(0.12, 0.08, 0.05, 0.9), 2.0)
 	_border()
-	_compass(Vector2(size.x - 44.0, 64.0))
+	_compass(Vector2(size.x - 92.0, 92.0))
 
 
 ## The slab's outline: straight sawn sides with chips knocked out of them.
@@ -267,7 +267,11 @@ func _cracks() -> void:
 func _border() -> void:
 	var r := Rect2(Vector2(16, 16), size - Vector2(32, 32))
 	var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position])
-	_cut(pts, 1.5, CUT_FAINT)
+	_cut(pts, 2.0, CUT)
+	draw_rect(r.grow(-6), LIT, false, 1.5)
+	for p: Vector2 in pts.slice(0, 4):
+		draw_circle(p, 6, CUT)
+		draw_circle(p, 3, LIT)
 
 
 # --- the strait --------------------------------------------------------------
@@ -280,7 +284,12 @@ func _sea() -> void:
 	sea.append(size)
 	sea.append(Vector2(size.x, 0.0))
 	draw_colored_polygon(_unique(sea), SEA_WASH)
-	_cut(line, 2.5)
+	for inset: float in [7.0, 15.0]:
+		var surf := PackedVector2Array()
+		for p: Vector2 in line:
+			surf.append(p + Vector2(inset, 0))
+		draw_polyline(surf, Color(LIT, 0.55 if inset < 10 else 0.25), 2.0)
+	_cut(line, 3.0)
 	# rows of wave marks, the old way of drawing water
 	var k := _k()
 	var row := 0
@@ -291,8 +300,8 @@ func _sea() -> void:
 		while x < size.x - 26.0:
 			if not _near_pier(Vector2(x, y)):
 				_wave(Vector2(x, y))
-			x += 30.0
-		y += 20.0
+			x += 42.0
+		y += 28.0
 		row += 1
 	_pier()
 	_ship(_m(Vector2(Topo.pier_x1() - 4.0, Topo.PIER_Z - 4.5)), 1.0)
@@ -463,7 +472,7 @@ func _mound(c: Vector2, r: float, ticks: int) -> void:
 func _town() -> void:
 	# the back streets and their stair lanes, faint: the houses tell where they run
 	for run: PackedVector2Array in BACKDROP.streets():
-		_cut(_hand(run, 0.4, 9.0), 1.0, CUT_FAINT)
+		_cut(_hand(run, 0.4, 9.0), 1.6, Color(CUT, 0.58))
 	for run: PackedVector2Array in BACKDROP.stairs():
 		var pts := _hand(run, 0.3, 9.0)
 		for i in range(0, pts.size() - 1, 2):
@@ -528,6 +537,7 @@ func _street() -> void:
 	var mid := PackedVector2Array()
 	for p: Vector3 in Topo.STREET:
 		mid.append(Vector2(p.x, p.z))
+	draw_polyline(_hand(mid, 0.3), Color("#f6db9d"), 2.0 * Topo.STREET_HALF * _k())
 	for s: float in [-1.0, 1.0]:
 		var edge := PackedVector2Array()
 		for i in mid.size():
@@ -535,7 +545,7 @@ func _street() -> void:
 			var b := mid[mini(i + 1, mid.size() - 1)]
 			var d := (b - a).normalized()
 			edge.append(mid[i] + Vector2(-d.y, d.x) * Topo.STREET_HALF * s)
-		_cut(_hand(edge, 0.4), 1.6)
+		_cut(_hand(edge, 0.4), 2.2)
 
 
 func _walls() -> void:
@@ -571,15 +581,24 @@ func _theatre() -> void:
 
 ## A carved star, its north point painted.
 func _compass(c: Vector2) -> void:
-	var star := PackedVector2Array()
-	for i in 16:
-		var a := TAU * i / 16.0 - PI / 2.0
-		var r := 20.0 if i % 4 == 0 else (11.0 if i % 2 == 0 else 5.0)
-		star.append(c + Vector2.from_angle(a) * r)
-	draw_colored_polygon(PackedVector2Array([star[15], star[0], star[1], c]), RED)
-	star.append(star[0])
-	_cut(star, 1.5)
-	draw_circle(c, 2.5, CUT)
+	var ink := Color("#123138")
+	var brass := Color("#eac282")
+	draw_circle(c, 57, ink)
+	for radius: float in [56.0, 43.0, 29.0]:
+		draw_arc(c, radius, 0, TAU, 64, brass, 1.6)
+	for i in 48:
+		var ray := Vector2.UP.rotated(TAU * i / 48)
+		draw_line(c + ray * 46, c + ray * (54 if i % 3 == 0 else 50), brass, 1.6)
+	for i in 8:
+		var d := Vector2.UP.rotated(TAU * i / 8)
+		var tip := c + d * (65 if i % 2 == 0 else 39)
+		var side := d.orthogonal() * 9
+		var root := c + d * 10
+		draw_colored_polygon([c, root + side, tip], Color("#fff1c8"))
+		draw_colored_polygon([c, tip, root - side], Color("#dc5737") if i == 0 else brass)
+		draw_polyline([root + side, tip, root - side], ink, 1.5)
+	draw_circle(c, 8, ink)
+	draw_circle(c, 5, brass)
 
 
 ## Where the player stands and looks: an arrow painted in red ochre.
@@ -596,6 +615,10 @@ func _draw_you() -> void:
 	if d == Vector2.ZERO:
 		d = Vector2.UP
 	var n := Vector2(-d.y, d.x)
-	var tri := PackedVector2Array([c + d * 14.0, c - d * 7.0 + n * 9.0, c - d * 3.0, c - d * 7.0 - n * 9.0])
-	_you.draw_colored_polygon(tri, Color("#a32a16"))
-	_you.draw_polyline(tri + PackedVector2Array([tri[0]]), Color(0.12, 0.07, 0.04), 2.0)
+	var tri := PackedVector2Array([c + d * 22, c - d * 13 + n * 14, c - d * 6, c - d * 13 - n * 14])
+	var edge := tri + PackedVector2Array([tri[0]])
+	_you.draw_arc(c, 27, 0, TAU, 48, Color("#602313"), 3)
+	_you.draw_arc(c, 25, 0, TAU, 48, Color("#ffedb4"), 2)
+	_you.draw_polyline(edge, Color("#421812"), 7)
+	_you.draw_colored_polygon(tri, Color("#e33719"))
+	_you.draw_polyline(edge, Color("#fff6d5"), 2.5)
