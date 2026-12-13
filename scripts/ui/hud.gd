@@ -176,6 +176,11 @@ func bind_interactor(interactor: Node) -> void:
 	interactor.target_changed.connect(_on_target)
 
 
+func set_city_controls(enabled: bool) -> void:
+	purse.visible = enabled
+	_hint.set_city_controls(enabled)
+
+
 func _on_target(target: Node) -> void:
 	_target = target
 	_prompt.text = Keys.fill(target.get_prompt()) if target != null else ""

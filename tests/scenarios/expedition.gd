@@ -20,6 +20,13 @@ func run() -> void:
 	check(main.world.process_mode == Node.PROCESS_MODE_DISABLED, "the city goes on under the dig")
 	check(get_tree_players() == [ex.actor], "more than one player in the group: %s" % [get_tree_players()])
 	check(Game.expedition and main.save_now() == OK, "the dig is not marked, or a save is attempted")
+	check(not main.get_node("HUD").purse.visible, "city coins at the dig")
+	for path: String in ["GoalsPanel", "JournalPanel"]:
+		var book := main.get_node(path)
+		book.open()
+		check(not book.is_open(), path + " opened at the dig")
+		if book.is_open():
+			book.close()
 	await shot("dig")
 	var roofs := []
 	for roof: MeshInstance3D in ex.site.roofs:
@@ -41,6 +48,8 @@ func run() -> void:
 		camera.make_current()
 		camera.look_at_from_position(Vector3(-7.2, 1.75, 5.1), Vector3(0, 2.7, -0.4))
 		await shot("morning")
+		camera.look_at_from_position(Vector3(-3.9, 1.55, 3.55), Vector3(-1.35, 2.12, 1.25))
+		await shot("shade")
 		camera.look_at_from_position(Vector3(2.58, 1.32, 0.65), Vector3(3.56, 0.48, -0.91))
 		await shot("barrow")
 		camera.look_at_from_position(Vector3(-0.2, 0.88, 3.35), Vector3(0.72, 0.23, 2.39))
@@ -155,6 +164,7 @@ func run() -> void:
 			"the city does not come back")
 	check(get_tree_players() == [city], "the city's player is not the one in the group")
 	check(not Game.expedition and not Game.ui_blocking, "the dig leaves its marks")
+	check(main.get_node("HUD").purse.visible, "the city purse is still hidden")
 	check(main.screen.get_node_or_null("DigView") == null, "the dig's view is left over the city")
 
 

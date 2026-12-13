@@ -121,6 +121,8 @@ func _notification(what: int) -> void:
 
 
 func open() -> void:
+	if Game.expedition:
+		return
 	_fill()
 	# on the pad there is no pointer: start on the first found row
 	_sel = -1

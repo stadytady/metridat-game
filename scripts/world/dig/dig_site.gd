@@ -328,7 +328,8 @@ func _ground() -> void:
 					p.y = ground(p.x, p.z)
 					if p.z > 3 and absf(p.x - trail_x(p.z)) < 1.2:
 						continue
-					Props.tuft(tufts, p, rng.randf_range(0.3, 0.55), rng.randf() * TAU, rng.randf_range(0.75, 1.0), "steppe_sway")
+					Props.tuft(tufts, p, rng.randf_range(0.55, 0.93), rng.randf() * TAU, rng.randf_range(0.75, 1.0), "steppe_sway")
+	_wildflowers(tufts)
 	# the far steppe, coarse, under the fine ground where the two overlap
 	var m := int(FAR / FAR_CELL)
 	var inner := int((REACH - FAR_CELL) / FAR_CELL)
@@ -353,6 +354,21 @@ func _ground() -> void:
 	grass.mesh = tufts.commit()
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grass)
+
+
+static func _wildflowers(kit: MeshKit) -> void:
+	var kinds := ["sage", "bedstraw", "dropwort"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5725
+	for i in 145:
+		var x := rng.randf_range(-24, 21)
+		var z := rng.randf_range(-21, 26)
+		if i < 16:
+			z = 8.5 + i * 1.36
+			x = trail_x(z) + (2.65 if i % 2 else -2.65)
+		if clearing(Vector2(x, z)) < 1.3 or Vector2(x, z).distance_to(Vector2(HEAP.x, HEAP.z)) < HEAP_R + 1.5:
+			continue
+		Flora.flowers(kit, Vector3(x, ground(x, z), z), kinds[i % 3], rng.randf_range(1.15, 1.55), rng, ground)
 
 
 ## The square: four walls of cut earth, a floor, steps down, the string grid
@@ -461,6 +477,7 @@ static func shade_point(u: float, v: float, t: float, w: float) -> Vector3:
 	var z := sin(PI * v)
 	var sag := 0.21 * (x + z)
 	var wave := w * (0.055 * (x + z) * sin(3.1 * t + u * 7.0 + v * 3.0) + billow(u, v, t, 1.0))
+	wave += 0.043 * (x + z) * sin(PI * (7 * u + 2 * v) + w * sin(t * 3.5 + u * 6))
 	return Vector3((2 * u - 1) * (SHADE_R - z * 0.17), SHADE_H - sag + wave, (2 * v - 1) * (SHADE_R - x * 0.17))
 
 
@@ -485,12 +502,33 @@ static func shade_mesh(t: float, w: float) -> ArrayMesh:
 			kit.quad("chiton", a, b, c, d, uv)
 			uv.reverse()
 			kit.quad("chiton", d, c, b, a, uv)
-			kit.color = Color.WHITE
 			if i == 0 or i == N - 1:
-				Props.beam_chain(kit, "belt", [a, b] if i == 0 else [d, c], 0.039)
+				_hem(kit, a if i == 0 else d, b if i == 0 else c, Vector3.RIGHT, t, w)
 			if j == 0 or j == N - 1:
-				Props.beam_chain(kit, "belt", [a, d] if j == 0 else [b, c], 0.039)
+				_hem(kit, a if j == 0 else b, d if j == 0 else c, Vector3.BACK, t, w)
 	return kit.commit()
+
+
+## A loose skirt beneath the tensioned cloth. Each fold shares its ends with the next.
+static func _hem(kit: MeshKit, a: Vector3, b: Vector3, axis: Vector3, t: float, w: float) -> void:
+	var prev := a
+	var last := a
+	for i in 5:
+		var p := a.lerp(b, i / 4.0)
+		var along := p.z if axis.x != 0 else p.x
+		var free := clampf((SHADE_R - absf(along)) * 1.8, 0, 1)
+		var phase := along * 7.2 + p.x * 2.0
+		var flap := sin(t * 4.3 + along * 3.0) * w
+		var fold := sin(phase + flap) * 0.056 + 0.09 * flap
+		var bottom := p + free * (axis * fold - Vector3.UP * (0.24 + 0.046 * cos(phase) - 0.042 * flap))
+		if i > 0:
+			kit.color = Color("#dcb789")
+			var uv := PackedVector2Array([Vector2(0,0), Vector2(0.12,0), Vector2(0.12,0.22), Vector2(0,0.22)])
+			kit.quad("chiton", prev, p, bottom, last, uv)
+			uv.reverse()
+			kit.quad("chiton", last, bottom, p, prev, uv)
+		prev = p
+		last = bottom
 
 
 static func placement(p: Vector2, yaw: float) -> Transform3D:

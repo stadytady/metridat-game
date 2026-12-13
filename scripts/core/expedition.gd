@@ -71,6 +71,7 @@ func begin() -> void:
 	Game.expedition = true
 	_open_world()
 	_main.get_node("HUD").clear_bark()
+	_main.get_node("HUD").set_city_controls(false)
 	stage = "pick"
 	# teleported, not walked in: no zone fires, so name the place here
 	Game.location_entered.emit("LOC_DIG")
@@ -302,6 +303,7 @@ func close() -> void:
 	_main.world.process_mode = Node.PROCESS_MODE_INHERIT
 	if is_instance_valid(actor):
 		(_main.world.get_node("Player") as Node).add_to_group(&"player")
+		_main.get_node("HUD").set_city_controls(true)
 	_main.actor = null
 	if _hid_hud:
 		_main.get_node("HUD").set_visible_ui(true)

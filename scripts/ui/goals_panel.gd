@@ -126,6 +126,8 @@ func _rule() -> Control:
 
 
 func open() -> void:
+	if Game.expedition:
+		return
 	_refresh()
 	# the window may have changed since it was built (16:10, 21:9, a resize)
 	_card.position = UiStyle.centred(self, CARD)
