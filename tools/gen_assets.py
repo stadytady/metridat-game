@@ -223,6 +223,43 @@ def paving(rng):
     save("paving", ramp(field, PAVE))
 
 
+def dig_soil(rng, name, palette, grit):
+    """Periodic soil fields. Paint chips across tile edges, with a sunlit lip."""
+    n = 128
+    y, x = np.indices((n, n))
+    broad = fbm(n, rng, (3, 7, 15, 31))
+    grain = rng.random((n, n))
+    field = 0.62 * broad + 0.24 * vnoise(n, 27, rng) + 0.14 * grain
+    if name == "dig_cut":
+        # Thin, discontinuous lenses, bowed by the coarser deposits.
+        layer = vnoise(n, 9, rng, 512)
+        field = field * 0.59 + 0.41 * layer[(4*y + 43*broad).astype(int) % 512, x]
+    elif name == "dig_loose":
+        clods = vnoise(n, 23, rng)
+        field += 0.28 * (clods - 0.5) + 0.19 * (clods - np.roll(clods, 2, axis=0))
+    else:
+        # The gap between the two closest dry clods traces the hairline cracks.
+        u = (x + 14*broad + 2*grain).astype(int) % n
+        v = (y + 15*vnoise(n, 6, rng) + 2*grain).astype(int) % n
+        _, edge = voronoi(n, 24, rng)
+        dry = vnoise(n, 5, rng)
+        cracks = (edge[v, u] < 1.65) & (dry > (0.44 if name == "dig_dust" else 0.71))
+        field[np.roll(cracks, 1, axis=0)] += 0.1
+        field[cracks] -= 0.3
+    rgb = ramp(field, palette, dither=0.19)
+    for _ in range(grit):
+        i, j = rng.integers(n, size=2)
+        if broad[i, j] < 0.32:
+            continue
+        width = rng.choice([1, 1, 1, 2, 2, 3])
+        cols = (j + np.arange(width)) % n
+        rgb[(i+1) % n, cols] = hexc(palette[1])
+        rgb[i, cols] = hexc(palette[rng.choice([2, 5, 6])])
+        if width == 3:
+            rgb[i-1, cols[1]] = hexc(palette[6])
+    save(name, rgb)
+
+
 def earth(rng):
     s = 64
     field = 0.5 + (fbm(s, rng, (4, 8, 16)) - 0.5) * 0.7
@@ -597,9 +634,14 @@ TEXTURES = [limestone, column, plaster, roof, wood, door, paving, earth, grass, 
 
 # Screen-filling surfaces swim too much with full affine mapping.
 AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "paving": 0.5, "distant_land": 0.0}
+AFFINE.update(dig_dust=0.12, dig_floor=0.08, dig_cut=0.15, dig_loose=0.2)
 
 # name: (shader, texture, tint, uv_scale)
 MATERIALS = {
+    "dig_dust": ("psx_lit", "dig_dust", "#ffffff", (0.31, 0.31)),
+    "dig_floor": ("psx_lit", "dig_floor", "#ffffff", (0.47, 0.47)),
+    "dig_cut": ("psx_lit", "dig_cut", "#ffffff", (0.62, 0.85)),
+    "dig_loose": ("psx_lit", "dig_loose", "#ffffff", (1.1, 1.1)),
     "limestone": ("psx_lit", "limestone", "#ffffff", (0.5, 0.5)),
     "column": ("psx_lit", "column", "#ffffff", (1.0, 0.5)),
     "plaster": ("psx_lit", "plaster", "#ffffff", (0.4, 0.4)),
@@ -1676,6 +1718,14 @@ def main() -> None:
     # the crossroads (Crossroads): the children's hoop, the barber's strop
     hoop(np.random.default_rng(566))
     strop(np.random.default_rng(567))
+    dig_soil(np.random.default_rng(568), "dig_dust",
+             ["#694832", "#805a3b", "#956e4b", "#a78158", "#b58f65", "#c89f72", "#dbbb8d"], 185)
+    dig_soil(np.random.default_rng(569), "dig_floor",
+             ["#462e22", "#543827", "#67472f", "#77533a", "#855f43", "#976f4d", "#b28a64"], 98)
+    dig_soil(np.random.default_rng(570), "dig_cut",
+             ["#65402b", "#81543a", "#9d704d", "#b68760", "#cc9e76", "#dfb689", "#f0d7aa"], 138)
+    dig_soil(np.random.default_rng(571), "dig_loose",
+             ["#513322", "#684327", "#835837", "#996943", "#b07f53", "#c69465", "#debe8c"], 240)
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")

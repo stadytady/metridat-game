@@ -23,6 +23,13 @@ const RIG := {
 
 ## Pose angles in degrees, Vector3(x, y, z) per joint; missing joints stay 0.
 const POSES := {
+	"brush": {"chest": Vector3(-54, 0, 0), "head": Vector3(-4, 0, 0),
+		"l_hip": Vector3(90, 0, 12), "l_knee": Vector3(-90, 0, 0), "r_knee": Vector3(-90, 0, 0),
+		"l_shoulder": Vector3(27, 0, 0), "l_elbow": Vector3(39, 0, 0),
+		"r_shoulder": Vector3(51, 0, -6), "r_elbow": Vector3(12, 0, 0)},
+	"record": {"chest": Vector3(-8, 0, 0), "head": Vector3(-29, 0, 0),
+		"l_shoulder": Vector3(18, 0, 10), "l_elbow": Vector3(85, 0, 0),
+		"r_shoulder": Vector3(27, 0, -28), "r_elbow": Vector3(87, 0, 0)},
 	"stand": {},
 	# on a low stool, leaning over the wheel, hands forward on the clay
 	# on a stool at the anvil: the left fist holds the punch upright on the die,
@@ -132,7 +139,7 @@ const POSES := {
 const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "hoop": 0.92, "adore": 0.92, "declaim": 0.92, "draw": 0.92,
 	"walk": 0.92, "think": 0.92, "spin": 0.92, "pick": 0.86, "stoke": 0.5, "sit_think": 0.34,
 	"head_carry": 0.92, "pour": 0.92, "sit": 0.3, "weave": 0.54, "gut": 0.4, "strike": 0.46, "ride": 0.92,
-	"shave": 0.92, "shaved": 0.46}
+	"shave": 0.92, "shaved": 0.46, "brush": 0.51, "record": 0.92}
 
 
 ## How a person looks: "woman", "beard" (0 none, 1 short, 2 full), "hair"
@@ -534,6 +541,14 @@ static func apply_pose(joints: Dictionary, pose: String, extra: Dictionary = {})
 static func motion(pose: String, t: float) -> Dictionary:
 	var q := floorf(t * 15.0) / 15.0
 	match pose:
+		"brush":
+			var sweep := sin(q * 5.0)
+			return {"r_shoulder": Vector3(0, 0, sweep * 9), "head": Vector3(0, sweep * 5, 0),
+				"r_elbow": Vector3(4 + cos(q * 5.0) * 4, 0, 0)}
+		"record":
+			var glance := maxf(0, sin(q * 1.1))
+			return {"head": Vector3(glance * 22, glance * 13, 0),
+				"r_elbow": Vector3(sin(q * 9) * 2, sin(q * 3) * 6, 0)}
 		"shave":
 			# short strokes down the cheek, then the blade lifted and wiped
 			var k := fposmod(q * 0.3, 1.0)

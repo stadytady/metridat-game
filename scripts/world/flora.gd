@@ -217,12 +217,13 @@ static func wormwood(kit: MeshKit, p: Vector3, s: float, rng: RandomNumberGenera
 
 ## A clump of flowers of one kind: a few stems, each with its head. Sage is a
 ## violet spike, bedstraw a loose yellow froth, dropwort a flat cream cluster.
-static func flowers(kit: MeshKit, p: Vector3, kind: String, s: float, rng: RandomNumberGenerator) -> void:
+static func flowers(kit: MeshKit, p: Vector3, kind: String, s: float, rng: RandomNumberGenerator,
+		surface: Callable = Topo.terrain) -> void:
 	var clumps := rng.randi_range(PATCH_N.x, PATCH_N.y)
 	for c in clumps:
 		var a := rng.randf() * TAU
 		var q := p + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, PATCH_R) * s
-		q.y = Topo.terrain(q.x, q.z)
+		q.y = surface.call(q.x, q.z)
 		_clump(kit, q, kind, s, rng)
 	kit.color = Color.WHITE
 

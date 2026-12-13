@@ -20,6 +20,12 @@ const CAP_PAD := Vector2(9, 3)
 
 var _actions: Array[Label] = []
 var _caps: Array[Label] = []
+var _city_controls: Array[Control] = []
+
+
+func set_city_controls(enabled: bool) -> void:
+	for control in _city_controls:
+		control.visible = enabled
 
 
 ## The cap for an entry's action with these keys on this device.
@@ -53,9 +59,16 @@ func _ready() -> void:
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	strip.add_child(row)
 	for i in ENTRIES.size():
+		var city_only: bool = ENTRIES[i][0] in [&"journal", &"goals"]
 		if i > 0:
-			row.add_child(_dot())
-		row.add_child(_pair(ENTRIES[i][0], ENTRIES[i][1]))
+			var dot := _dot()
+			row.add_child(dot)
+			if city_only:
+				_city_controls.append(dot)
+		var pair := _pair(ENTRIES[i][0], ENTRIES[i][1])
+		row.add_child(pair)
+		if city_only:
+			_city_controls.append(pair)
 	Game.device_changed.connect(_refresh_caps)
 	Game.settings_changed.connect(_refresh_caps)
 

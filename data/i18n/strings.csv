@@ -627,10 +627,23 @@ UI_SLOT_DAMAGED,%d · Damaged save,%d · Файл повреждён
 UI_SLOT_VERSION,%d · Incompatible save,%d · Другая версия игры
 UI_QUIT_UNSAVED,Saving failed. Quit without saving?,Не удалось сохранить прогулку. Выйти без сохранения?
 LOC_DIG,The Excavation,Раскоп
-UI_DIG_TASK,Your square is the one under the awning. Clear its floor.,Твой квадрат — под навесом. Расчисти дно.
+UI_DIG_TASK,Under the awning — break up two blocks of earth with your pick.,Под навесом сними киркой два блока земли.
 UI_DIG_CLEAR,[{use}] Clear the earth with the brush,[{use}] Расчистить кисточкой
 UI_DIG_FOUND,"A bronze mirror, its rim gone green.","Бронзовое зеркало, край позеленел."
 UI_DIG_EVENING,"Evening at the camp. The mirror is in the finds tray, and still before your eyes.","Вечер в лагере. Зеркало лежит в лотке с находками, а перед глазами всё ещё оно."
 UI_DIG_SLEEP,[{use}] Lie down to sleep,[{use}] Лечь спать
 UI_CITY_NAME,Panticapaeum,Пантикапей
 UI_LOW_GRAPHICS,Reduced graphics,Упрощённая графика
+UI_DIG_PICK,[{use}] Break up the soil with the pick,[{use}] Снять блок киркой
+UI_DIG_FETCH,Metal! Get the brush from the open case at the top of the steps.,Металл! Поднимись по ступеням за кисточкой. Она в открытом ящике.
+UI_DIG_TAKE_BRUSH,[{use}] Take the soft brush,[{use}] Взять мягкую кисточку
+UI_DIG_RETURN,Back into the square. Gently brush away the loose soil.,Вернись в раскоп и осторожно смахни землю кисточкой.
+NPC_DIG_CHIEF_NAME,Expedition leader,Начальник экспедиции
+NPC_DIG_CHIEF_1,"Well, look at that! What a find! Even the handle is intact.","Ничего себе! Отличная находка! Гляди, даже ручка цела."
+LOC_DIG_CHOICE_MIRROR,Is that a mirror?,Это зеркало?
+LOC_DIG_CHOICE_OWNER,I wonder who looked into it.,"Интересно, кто в него смотрелся?"
+NPC_DIG_CHIEF_2,"A bronze one, by the look of it. See that green rim? Leave it just as it is.",Похоже на бронзовое. Видишь зелёный ободок? Его уже не трогай.
+NPC_DIG_CHIEF_3,I wonder too. Imagine the last face it saw before it ended up here.,"Вот и я думаю. Чьё лицо оно отразило в последний раз, прежде чем попало сюда?"
+NPC_DIG_CHIEF_4,Let me get a photo with the scale before we lift it. Then back to camp. We start at dawn!,"Сейчас сниму его с масштабной линейкой, потом поднимем. И в лагерь. Завтра встаём на рассвете!"
+UI_DIG_SELF,Me,Я
+UI_DIG_EARLY,Too early to head back.,Назад ещё рано.

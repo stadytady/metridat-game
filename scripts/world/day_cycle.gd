@@ -10,7 +10,10 @@ extends RefCounted
 ## the fog hides the sky (0..1).
 ## Past night (t > 1) lies the dream: thick dark fog close around (still
 ## night, not grey day), a bright moon.
+## The excavation precedes the city's afternoon. City progress still starts at zero.
+const FIELD_MORNING := -0.5
 const KEYS := [
+	[FIELD_MORNING, 38.0, Color("#ffe4bb"), 1.65, Color("#a5bdd6"), 0.88, Color("#c4dcec"), Vector3(1, 0, 0), Color.WHITE, 0.0, 30.0, 560.0, 0.0],
 	[0.00, 20.0, Color("#ffbd7a"), 1.9, Color("#8d8078"), 0.70, Color("#d9a774"), Vector3(1, 0, 0), Color(1, 1, 1), 0.0, 30.0, 560.0, 0.0],
 	[0.45, 8.0, Color("#ff9a5a"), 1.5, Color("#7a6268"), 0.62, Color("#c98a62"), Vector3(0.3, 0.7, 0), Color(0.9, 0.8, 0.75), 0.0, 30.0, 560.0, 0.0],
 	[0.70, 0.5, Color("#ff6a3a"), 0.6, Color("#4e4a62"), 0.52, Color("#7a5a5e"), Vector3(0, 0.75, 0.25), Color(0.6, 0.55, 0.6), 0.1, 30.0, 560.0, 0.0],
@@ -34,7 +37,7 @@ const LAMPS_ON_AT_FIND := 13
 
 
 static func sample(t: float) -> Dictionary:
-	t = clampf(t, 0.0, DREAM)
+	t = clampf(t, FIELD_MORNING, DREAM)
 	var i := 0
 	while i < KEYS.size() - 2 and t > KEYS[i + 1][0]:
 		i += 1

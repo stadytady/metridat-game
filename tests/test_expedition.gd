@@ -8,6 +8,51 @@ const DS := preload("res://scripts/world/dig/dig_site.gd")
 const PR := preload("res://scripts/core/prologue.gd")
 
 
+func test_dig_starts_in_cool_morning_light() -> void:
+	var work := DayCycle.sample(Expedition.DAY_HOUR)
+	var dusk := DayCycle.sample(Expedition.EVENING_HOUR)
+	check(work.sun_elevation > 30.0 and work.sun_elevation > dusk.sun_elevation, "sun too low over the dig")
+	check(work.ambient_color.b > work.ambient_color.r and work.fog_color.b > work.fog_color.r,
+			"the dig still has sunset haze")
+
+
+func test_field_equipment_stands_clear_of_the_square() -> void:
+	for station: Array in [[DS.BARROW, DS.Gear.barrow], [DS.SIEVE, DS.Gear.sieve],
+			[DS.LEVEL, DS.Gear.level], [DS.CASE, DS.Gear.case_with_tools]]:
+		var kit := MeshKit.new()
+		var at: Vector2 = station[0]
+		station[1].call(kit)
+		var bounds := kit.commit().get_aabb()
+		check(absf(bounds.position.y) < 0.015, "equipment floats or sinks at %s" % at)
+		var width := maxf(absf(bounds.position.x), absf(bounds.end.x))
+		var depth := maxf(absf(bounds.position.z), absf(bounds.end.z))
+		check(maxf(absf(at.x), absf(at.y)) > DS.PIT_HALF + Vector2(width, depth).length(),
+				"equipment overhangs the pit at %s" % at)
+
+
+func test_brush_only_removes_soil_and_exposes_the_mirror() -> void:
+	var total := Expedition.STROKES
+	var last := 0
+	for stroke in total + 1:
+		var volume := 0
+		var covered := 0
+		for x in range(-DS.Soil.RADIUS, DS.Soil.RADIUS + 1):
+			for z in range(-DS.Soil.RADIUS, DS.Soil.RADIUS + 1):
+				var h := DS.Soil.height(x, z, stroke, total)
+				if stroke > 0:
+					check(h <= DS.Soil.height(x, z, stroke - 1, total), "soil grew back")
+				volume += h
+				if Vector2(x, z).length() * DS.Soil.CELL < 0.135 and h > 0:
+					covered += 1
+		if stroke > 0:
+			check(volume < last, "stroke %d removed no soil" % stroke)
+		if stroke == 0:
+			check(covered > 0 and covered < 69, "the rim must peek out")
+		if stroke == total:
+			check(covered == 0 and volume > 0, "clear the disc but leave the rim of soil")
+		last = volume
+
+
 func test_the_square_is_cut_in_level_ground() -> void:
 	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var p := c * DS.PIT_HALF
