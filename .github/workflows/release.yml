@@ -119,7 +119,11 @@ jobs:
 
           Walk down from the hill above the strait through the Street of the Jars and the agora, past the potter's workshop and the fisherman's camp on the beach, up to the sanctuary of Hecate. Nineteen finds, each turnable in close-up, each with what is known about such things and its sources. Every find brings the evening on and the ships in to anchor; at night, light the lamps, lie down in Hecate's abaton and follow the dream. EN / RU.
 
-          New in v0.0.16: a second merchantman comes in to the pier during the day - she lies to off the harbour until you reach the shore, then glides alongside, her lines go ashore, the gangway comes down and dockers carry her jars to the beach; the town answers the weather - in a shower people go under the stoa, the stall is covered, the washing comes in, puddles spread and drip after, and in a storm the harbour stops work, sailors mind the lines and the flock huddles; errands leave their mark - Myrto weaves at her loom again, Agathe's lamp burns by her door at dusk, Glaukos rigs his long line, the potter's boy asks you for a throw of knucklebones, Nikon seals his sacks; the Street of Jars comes alive with Phormion the wine seller, a cobbler, a fig seller and people carrying loads; a new title screen with a Credits item; a log of each walk for playtesters (pause menu: open the logs folder) and the version number on the title screen.
+          **New in v0.0.17**
+
+          Begin in a modern excavation camp. Break up the soil with a pick, fetch a soft brush from the tool case and uncover a bronze mirror. Talk to the expedition leader, then head to your tent at sunset. The story returns to camp at dawn.
+
+          The steppe now has a winding trail, wildflowers and drifting clouds. Wind moves the canvas above the dig and the tents. In the ancient city, explore the redesigned map and bag. This release also includes a spinning coin on startup, save fixes and performance improvements.
 
           **Windows:** unzip and run \`Panticapaeum.exe\`. It is not code-signed: if SmartScreen says "Windows protected your PC", click *More info* → *Run anyway*. If it does not start, run \`Panticapaeum.console.exe\` to see the engine log.
           **Linux:** \`tar xzf\` and run \`./panticapaeum.x86_64\`.

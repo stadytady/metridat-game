@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Panticapaeum: Echoes of the Bosporus"
 config/description="First-person exploration of Panticapaeum, 4th century BCE. Vertical slice 0.1."
-config/version="0.0.16"
+config/version="0.0.17"
 run/main_scene="res://scenes/boot.tscn"
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/fullsize=false
