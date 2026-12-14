@@ -52,3 +52,19 @@ func test_the_flora_stays_within_budget() -> void:
 	print("     flora: %d triangles" % tris)
 	check(tris > 0 and tris < BUDGET, "the flora costs %d triangles" % tris)
 	check(bodies == 0, "the flora has bodies in the way")
+
+
+func test_wall_plants_grow_in_the_margins() -> void:
+	var nature := preload("res://scripts/world/nature.gd")
+	var spots := nature.wall_spots()
+	check(spots.size() >= 80, "too few patches across the city")
+	var near := 0
+	for p: Vector2 in spots:
+		check(absf(p.y - Topo.street_z(p.x)) > Topo.STREET_HALF + 0.5, "growth on paving at %s" % p)
+		if p.distance_to(Crossroads.HERM) < 6.0:
+			near += 1
+		for i in Topo.CROSSING_RUN.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, Topo.CROSSING_RUN[i], Topo.CROSSING_RUN[i+1])
+			check(q.distance_to(p) >= 1.05, "growth in the hoop run at %s" % p)
+		check(p.distance_to(Crossroads.HERM) > 0.8, "herm hidden by plants")
+	check(near >= 4, "bare walls near the herm")

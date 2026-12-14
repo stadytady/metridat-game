@@ -46,7 +46,7 @@ func _build() -> Node3D:
 	h.resize(xs.size() * zs.size())
 	for j in zs.size():
 		for i in xs.size():
-			h[j * xs.size() + i] = Topo.terrain(xs[i], zs[j])
+			h[j * xs.size() + i] = Topo.grid_height(xs[i], zs[j])
 	var shade := FastNoiseLite.new()
 	shade.seed = 9
 	shade.frequency = 0.05

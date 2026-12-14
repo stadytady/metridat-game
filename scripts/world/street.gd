@@ -80,10 +80,8 @@ static func plan(rng: RandomNumberGenerator) -> Array:
 	return out
 
 
-func _build(kit: MeshKit, h: Dictionary) -> void:
+static func facade(h: Dictionary) -> Transform3D:
 	var cx: float = h.cx
-	var w: float = h.w
-	var d: float = h.d
 	var dir := _street_dir(cx)
 	var out := Vector3(-dir.z, 0, dir.x) * float(h.side)  # away from the street
 	var floor_y := Topo.street_height(cx)
@@ -91,7 +89,18 @@ func _build(kit: MeshKit, h: Dictionary) -> void:
 	# local +z must face the street, i.e. -out
 	var z_axis := -out
 	var x_axis := Vector3.UP.cross(z_axis)
-	var xf := Transform3D(Basis(x_axis, Vector3.UP, z_axis), front)
+	return Transform3D(Basis(x_axis, Vector3.UP, z_axis), front)
+
+
+func _build(kit: MeshKit, h: Dictionary) -> void:
+	var cx: float = h.cx
+	var w: float = h.w
+	var d: float = h.d
+	var dir := _street_dir(cx)
+	var xf := facade(h)
+	var front := xf.origin
+	var floor_y := front.y
+	var out := -xf.basis.z
 	var lowest := floor_y
 	for k in [-0.5, 0.5]:
 		lowest = minf(lowest, Topo.street_height(cx + k * w))

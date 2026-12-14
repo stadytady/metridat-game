@@ -10,6 +10,8 @@ const TREE_SPOTS := [
 
 
 const FISHING := preload("res://scripts/world/fishing.gd")
+const BD := preload("res://scripts/world/backdrop.gd")
+const STREET := preload("res://scripts/world/street.gd")
 
 
 func _ready() -> void:
@@ -23,12 +25,16 @@ func _ready() -> void:
 		var x := rng.randf_range(-130, -98)
 		place("cypress", Vector3(x, Topo.lowest_ground(x, z, 0.7) - 0.1, z), 0.0, Vector3.ONE * rng.randf_range(0.8, 1.2), 0.2, 2.0)
 	_shrubs(rng)
+	_verges()
 	_shore(rng)
 	_boundary()
 
 
 func _shrubs(rng: RandomNumberGenerator) -> void:
 	var kit := MeshKit.new()
+	var tips := MeshKit.new()
+	var sprigs := RandomNumberGenerator.new()
+	sprigs.seed = 5520
 	var n := 0
 	while n < 160:
 		var x := rng.randf_range(-130, 62)
@@ -45,10 +51,121 @@ func _shrubs(rng: RandomNumberGenerator) -> void:
 		var k := MeshKit.new() if t < 3.4 or Topo.in_rect(x, z, Topo.CAMP_CENTER, Topo.CAMP_HALF, r) \
 				or Topo.in_house(x, z, r + 1.0) else kit
 		k.blob("foliage", Vector3(x, t + r * 0.4, z), Vector3(r * 1.2, r * 0.75, r), 0.25, rng)
+		if k == kit:
+			for j in 3:
+				var angle := sprigs.randf_range(-0.4, 0.4) + j * TAU / 3
+				var at := Vector3(x, t, z) + Vector3(cos(angle), 0.43 + j * 0.17, sin(angle)) * r * 0.83
+				tips.color = Color(0.74 + j * 0.12, 0.86 + j * 0.07, 0.68 + j * 0.13)
+				tips.blob("foliage", at, Vector3(0.62, 0.49, 0.54) * r, 0.31, sprigs)
 		n += 1
 	var node := kit.build("Shrubs")
 	add_child(node)
 	(node.get_node("Mesh") as GeometryInstance3D).visibility_range_end = 180.0
+	_low_growth(tips, "ShrubTips")
+
+
+func _low_growth(kit: MeshKit, label: String, distance := 0.0) -> void:
+	var plants := MeshInstance3D.new()
+	plants.name = label
+	plants.mesh = kit.commit()
+	plants.visibility_range_end = distance
+	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(plants)
+
+
+## Plan in wall space so a gap between buildings can grow a wider patch.
+static func wall_spots() -> Dictionary:
+	var houses := BD.plan()
+	var obstacles := BD.wall_props(houses) + BD.crossing_herms(houses) + LaneFolk.porch_scenes(houses)
+	var avoid: Array[Vector2] = [Crossroads.HERM, Crossroads.CHAIR, Crossroads.BENCH, Crossroads.barber_pos()]
+	for obj: Dictionary in obstacles:
+		avoid.append(Vector2(obj.pos.x, obj.pos.z))
+	var plots := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	for h: Dictionary in STREET.plan(rng):
+		if h.open:
+			continue
+		var xf := STREET.facade(h)
+		var c := xf * Vector3(0, 0, -h.d / 2)
+		plots.append({"pos": Vector2(c.x, c.z), "yaw": xf.basis.get_euler().y, "w": h.w, "d": h.d})
+	var all := houses + plots
+	var out := {}
+	var paths := BD.lanes(houses)
+	rng.seed = 5521
+	for h: Dictionary in all:
+		var front := Vector2(sin(h.yaw), cos(h.yaw))
+		var along := front.orthogonal()
+		for side: float in [-1, 1]:
+			for i in 4:
+				if rng.randf() < 0.18:
+					continue
+				var p: Vector2 = h.pos + along * side * (h.w / 2 + rng.randf_range(0.21, 0.42))
+				p += front * h.d * (0.4 - i * 0.27 + rng.randf_range(-0.075, 0.075))
+				if not _free(p, all, avoid, paths):
+					continue
+				out[p] = front
+			if not h.has("opts"):
+				continue
+			var dx: float = (h.w / 2 - 0.58) * side
+			if h.opts.door and absf(dx - h.opts.door_x) < 1.0:
+				continue
+			var corner: Vector2 = h.pos + along * dx + front * (h.d / 2 + 0.18)
+			if _free(corner, all, avoid, paths):
+				out[corner] = along
+	return out
+
+
+static func _free(p: Vector2, houses: Array, avoid: Array[Vector2], paths: Array) -> bool:
+	if BD.on_house(houses, p.x, p.y, 0.14) or Topo.in_house(p.x, p.y, 0.5):
+		return false
+	if absf(p.y - Topo.street_z(p.x)) < Topo.STREET_HALF + 0.55:
+		return false
+	for q in avoid:
+		if q.distance_squared_to(p) < 0.72:
+			return false
+	for seg: Array in paths:
+		var a: Vector2 = seg[0]
+		if a.distance_squared_to(p) < 25 and Geometry2D.get_closest_point_to_segment(p, a, seg[1]).distance_to(p) < BD.LANE_HALF + 0.16:
+			return false
+	return true
+
+
+func _verges() -> void:
+	var chunks := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5522
+	var blooms := ["sage", "bedstraw", "dropwort"]
+	var spots := wall_spots()
+	for p: Vector2 in spots:
+		var cell := Vector2i((p / 36.0).floor())
+		if not chunks.has(cell):
+			chunks[cell] = MeshKit.new()
+		var kit: MeshKit = chunks[cell]
+		var tangent: Vector2 = spots[p]
+		var base := Vector3(p.x, Topo.mesh_height(p) - 0.025, p.y)
+		var lush := rng.randf() < 0.46
+		var span := rng.randf_range(0.25, 0.6)
+		for j in (9 if lush else 5):
+			var q := p + tangent * rng.randf_range(-span, span) + tangent.orthogonal() * rng.randf_range(-0.1, 0.12)
+			var root := Vector3(q.x, Topo.mesh_height(q) - 0.025, q.y)
+			Props.tuft(kit, root, rng.randf_range(0.17, 0.44), rng.randf() * TAU, rng.randf_range(0.8, 1.0), "steppe_sway")
+		if lush:
+			var height := rng.randf_range(0.23, 0.53)
+			for j in 3:
+				var q := p + tangent * span * (j - 1) * 0.6
+				var h := height if j == 1 else height * rng.randf_range(0.32, 0.78)
+				kit.color = Color(0.86, 0.96, 0.72) if j == 1 else Color(0.74, 0.88, 0.78)
+				kit.blob("foliage", Vector3(q.x, Topo.mesh_height(q) + h * 0.35, q.y), Vector3(0.26, h * 0.68, 0.25), 0.34, rng)
+		if rng.randf() < 0.63:
+			var kind: String = blooms[rng.randi() % blooms.size()]
+			for j in 3:
+				var q := p + tangent * rng.randf_range(-span, span)
+				Flora.clump(kit, Vector3(q.x, Topo.mesh_height(q), q.y), kind, rng.randf_range(0.86, 1.42), rng)
+		elif not lush:
+			Flora.wormwood(kit, base, 1.15, rng)
+	for kit: MeshKit in chunks.values():
+		_low_growth(kit, "WallPlants", 48.0)
 
 
 const SEA_ROCK_JITTER := 0.35

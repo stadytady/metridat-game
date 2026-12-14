@@ -176,11 +176,23 @@ static func _blade(kit: MeshKit, mat: String, a: Vector3, tip: Vector3, side: Ve
 ## A small upright card both ways round: a flower head, a petal cluster.
 static func _card(kit: MeshKit, mat: String, c: Vector3, w: float, h: float, a: float) -> void:
 	var d := Vector3(cos(a), 0, sin(a)) * w * 0.5
-	var lo := c - Vector3(0, h * 0.5, 0)
-	var hi := c + Vector3(0, h * 0.5, 0)
+	var lo := c - Vector3.UP * h * 0.5
+	var hi := c + Vector3.UP * h * 0.5
+	var left := c - d
+	var right := c + d
+	if h > w:
+		# A narrow spike with a broad base.
+		left -= Vector3.UP * h * 0.24
+		right -= Vector3.UP * h * 0.18
+		hi += d * 0.28
+	else:
+		# Branching sprays spread at the top of the stalk.
+		left += Vector3.UP * h * 0.17
+		right += Vector3.UP * h * 0.25
+		hi -= d * 0.22
 	var uv := PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
-	kit.quad(mat, lo - d, lo + d, hi + d, hi - d, uv)
-	kit.quad(mat, lo + d, lo - d, hi - d, hi + d, uv)
+	kit.quad(mat, lo, right, hi, left, uv)
+	kit.quad(mat, lo, left, hi, right, uv)
 
 
 ## Feather grass: a fan of narrow blades, and the long silver awns that make the
@@ -224,11 +236,11 @@ static func flowers(kit: MeshKit, p: Vector3, kind: String, s: float, rng: Rando
 		var a := rng.randf() * TAU
 		var q := p + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, PATCH_R) * s
 		q.y = surface.call(q.x, q.z)
-		_clump(kit, q, kind, s, rng)
+		clump(kit, q, kind, s, rng)
 	kit.color = Color.WHITE
 
 
-static func _clump(kit: MeshKit, p: Vector3, kind: String, s: float, rng: RandomNumberGenerator) -> void:
+static func clump(kit: MeshKit, p: Vector3, kind: String, s: float, rng: RandomNumberGenerator) -> void:
 	var n := 2 + rng.randi() % 2
 	for i in n:
 		var a := rng.randf() * TAU

@@ -60,6 +60,17 @@ func test_walks_follow_the_ground() -> void:
 
 ## The walk leaves the terrace through its gate: the park starts where the
 ## terrace ends, not ten metres away.
+func test_gate_paving_clears_the_slope() -> void:
+	for side: float in [-1, 1]:
+		var pts := PARK.connector_points(side)
+		for i in pts.size() - 1:
+			for j in 9:
+				var p := pts[i].lerp(pts[i+1], j / 8.0)
+				for dx: float in [-1, 0, 1]:
+					var dirt := Topo.mesh_height(Vector2(p.x + dx, p.z))
+					check(p.y > dirt, "ground covers the gate walk at %s offset %s" % [p, dx])
+
+
 func test_the_walk_starts_at_the_terrace_gate() -> void:
 	for side: float in [1.0, -1.0]:
 		var c := PARK.connector_points(side)
