@@ -24,6 +24,7 @@ const Z_SPAN := Vector2(-73.0, 73.0)
 const Z_STEP := 2.5
 const LANE_HALF := 0.9
 const LANE_SEG := 1.5
+const CROSSING_RUN := Topo.CROSSING_RUN
 ## Hearths smoking: one roof in this many.
 const SMOKE_EVERY := 7
 ## Windows lit from this hour, with the town's lamps.
@@ -258,34 +259,29 @@ static func lanes(houses: Array) -> Array:
 			var a := run[i]
 			var b := run[i + 1]
 			var n := maxi(1, int(a.distance_to(b) / LANE_SEG))
+			# Keep the bend inside the staggered gap between the two rows of houses.
+			if absf((a.x + b.x) * 0.5 - JARS.CROSSING.x) < 4.5 and a.y >= -10.5 and b.y <= 12.0 and b.y > a.y:
+				if a.y == -10.5:
+					_crossing_arm(out, [a] + CROSSING_RUN.slice(0, 4))
+				if b.y == 12.0:
+					_crossing_arm(out, CROSSING_RUN.slice(4) + [b])
+				continue
 			for k in n:
 				var p0 := a.lerp(b, float(k) / n)
 				var p1 := a.lerp(b, float(k + 1) / n)
 				var m := (p0 + p1) / 2.0
 				if _lane_ok(houses, m):
 					out.append([p0, p1])
-					continue
-				# through the street's strip in quarters, so the lane reaches the
-				# paving's edge instead of stopping a piece short of it
-				for q in 4:
-					var q0 := p0.lerp(p1, q / 4.0)
-					var q1 := p0.lerp(p1, (q + 1) / 4.0)
-					if crosses_street(houses, (q0 + q1) / 2.0):
-						out.append([q0, q1])
 	return out
 
 
-## The one terrace street that goes through to the Street of Jars (JARS.CROSSING,
-## where the street leaves out its houses): its lane runs on through
-## the street's reserved strip, up to the paving's edge.
-static func crosses_street(houses: Array, m: Vector2) -> bool:
-	# the terrace is a contour and bends: it meets the street at CROSSING and
-	# swings ~2.5 m east by the backs of the houses
-	if absf(m.x - JARS.CROSSING.x) > 3.5 or absf(m.y - Topo.street_z(m.x)) > 10.5:
-		return false
-	if absf(m.y - Topo.street_z(m.x)) < Topo.STREET_HALF + 0.3:
-		return false  # the street's own paving
-	return not (on_house(houses, m.x, m.y, LANE_HALF) or Topo.in_house(m.x, m.y, 1.0))
+static func _crossing_arm(out: Array, points: Array) -> void:
+	for i in points.size() - 1:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		var n := ceili(a.distance_to(b) / 0.45)
+		for k in n:
+			out.append([a.lerp(b, float(k) / n), a.lerp(b, float(k + 1) / n)])
 
 
 ## The herms at the corners where a terrace street meets a stepped lane. Herms
@@ -619,18 +615,92 @@ func _wall_props(kit: MeshKit, houses: Array) -> void:
 ## Trodden earth between the rows, hugging the ground.
 func _lanes(houses: Array) -> void:
 	var kit := MeshKit.new()
-	for seg: Array in lanes(houses):
+	var pieces := lanes(houses)
+	for i in pieces.size():
+		var seg: Array = pieces[i]
 		var a: Vector2 = seg[0]
 		var b: Vector2 = seg[1]
 		var side := (b - a).normalized().orthogonal() * LANE_HALF
+		if absf(a.x - JARS.CROSSING.x) < 5.0 and absf(a.y) <= 12.0:
+			var left := side
+			var right := side
+			if i > 0 and a.is_equal_approx(pieces[i-1][1]):
+				left = (b - Vector2(pieces[i-1][0])).normalized().orthogonal() * LANE_HALF
+			if i + 1 < pieces.size() and b.is_equal_approx(pieces[i+1][0]):
+				right = (Vector2(pieces[i+1][1]) - a).normalized().orthogonal() * LANE_HALF
+			for j in 8:
+				var f := j * 0.25 - 1.0
+				var mat := "earth" if j == 0 or j == 7 else "path"
+				kit.color = Color("#d3c3a9") if j == 1 or j == 6 else Color.WHITE
+				var v0 := _lane_vertex(a, left, f)
+				var v1 := _lane_vertex(b, right, f)
+				var v2 := _lane_vertex(b, right, f + 0.25)
+				var v3 := _lane_vertex(a, left, f + 0.25)
+				kit.quad(mat, v0, v1, v2, v3, PackedVector2Array([
+						Vector2(v0.x,v0.z), Vector2(v1.x,v1.z), Vector2(v2.x,v2.z), Vector2(v3.x,v3.z)]))
+			kit.color = Color.WHITE
+			continue
 		var pts := [a - side, b - side, b + side, a + side]  # counter-clockwise seen from above
 		var v := []
 		for p: Vector2 in pts:
 			v.append(Vector3(p.x, Topo.terrain(p.x, p.y) + 0.08, p.y))
 		kit.quad("path", v[0], v[1], v[2], v[3])
+	_kerb_stones(kit)
 	var node := kit.build("Lanes")
 	add_child(node)
 	(node.get_node("Mesh") as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _lane_vertex(center: Vector2, side: Vector2, f: float) -> Vector3:
+	var flare := 1.0 - smoothstep(0.0, 1.8, Topo.crossing_sample(center).x - Topo.STREET_HALF)
+	var wear := sin(center.y * 3.1 + signf(f) * 1.7)
+	var p := center + side * f * (1.0 + 0.21 * flare + 0.06 * wear)
+	# Square the mouth to the kerb, even where the lane arrives obliquely.
+	var axis := Topo.STREET[4] - Topo.STREET[3]
+	var normal := Vector2(-axis.z, axis.x).normalized() * signf(center.y)
+	p -= normal * (p - center).dot(normal) * flare
+	var y := Topo.crossing_height(p)
+	if absf(f) == 1.0:
+		p += side * f * 0.22 * flare
+		y = Topo.mesh_height(p) - 0.018
+	return Vector3(p.x, y, p.y)
+
+
+## Broken courses of worn stones thin out into the lane.
+static func _kerb_stones(kit: MeshKit) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7341
+	var axis := Topo.STREET[4] - Topo.STREET[3]
+	var along := Vector2(axis.x, axis.z).normalized()
+	for s: float in [-1, 1]:
+		var out := Vector2(-along.y, along.x) * s
+		var mouth: Vector2 = CROSSING_RUN[3 if s < 0 else 4]
+		var edge := mouth + out * (Topo.STREET_HALF - Topo.crossing_sample(mouth).x)
+		for row in 4:
+			var reach := 0.78 - row * 0.085
+			var x := -reach + rng.randf_range(0.0, 0.11)
+			while x < reach - 0.15:
+				var width := minf(reach - x, rng.randf_range(0.26, 0.46) * (1.0 - row * 0.16))
+				var depth := rng.randf_range(0.20, 0.26) * (1.0 - row * 0.15)
+				var mid := edge + along * (x + width * 0.5) + out * (row * 0.256 + 0.125 + rng.randf_range(-0.02, 0.02))
+				x += width + 0.012
+				if rng.randf() < row * 0.245:
+					continue
+				var ring := PackedVector3Array()
+				for corner: Vector2 in [Vector2(-0.5,-0.28), Vector2(-0.32,-0.5), Vector2(0.43,-0.5),
+						Vector2(0.5,0.31), Vector2(0.31,0.5), Vector2(-0.43,0.49)]:
+					var p := mid + along * width * corner.x + out * depth * (corner.y + rng.randf_range(-0.08, 0.08))
+					ring.append(Vector3(p.x, Topo.crossing_height(p) + 0.032 - row * 0.005, p.y))
+				if s > 0:
+					ring.reverse()
+				kit.color = Color.WHITE.lerp(Color("#947b60"), rng.randf_range(0.08, 0.29) + row * 0.15)
+				var c := Vector3(mid.x, Topo.crossing_height(mid) + 0.044, mid.y)
+				for i in ring.size():
+					var a := ring[i]
+					var b := ring[(i+1) % ring.size()]
+					kit.tri("limestone", c, a, b, mid, Vector2(a.x,a.z), Vector2(b.x,b.z))
+					kit.quad("limestone", b, a, a - Vector3.UP * 0.09, b - Vector3.UP * 0.09)
+	kit.color = Color.WHITE
 
 
 ## Retaining walls along the downhill edge of each terrace street (left open

@@ -12,12 +12,12 @@ extends District
 ## shared kit.
 
 ## The long walk: |z| of its centreline, half width, west and east ends.
-const WALK_Z := 19.0
+const WALK_Z := Topo.PARK_WALK_Z
 const WALK_HALF := 1.4
 const WALK_FROM := -96.0
 const WALK_TO := -71.0
 ## Where the walk comes out of the terrace parapet (a gate is cut for it there).
-const GATE_X := -86.0
+const GATE_X := Topo.GATE_X
 const TERRACE_EDGE := 7.7
 ## Cross walks: x, half width, and the |z| they span - from the inner rows out
 ## to the outer walk, so the walks close into a loop.
@@ -202,7 +202,7 @@ func _ready() -> void:
 	_grove(kit)
 	add_child(kit.build("Park"))
 	# the marble head on its straw by the north gate walk, looking at the walk
-	spawn_inspectable("goddess_head", Vector3(HEAD_FIND.x, Topo.terrain(HEAD_FIND.x, HEAD_FIND.y), HEAD_FIND.y), -90.0)
+	spawn_inspectable("goddess_head", Vector3(HEAD_FIND.x, Topo.mesh_height(HEAD_FIND), HEAD_FIND.y), -90.0)
 	# a terracotta left at the foot of the goddess at the walk's west end
 	# the terracotta's moulded front (its local +z) turned to the goddess on her plinth
 	var to_goddess := Vector2(FIGURES[0][0], FIGURES[0][1]) - VOTIVE_FIND

@@ -14,7 +14,7 @@ func _ready() -> void:
 	var top := Topo.HILL_PLATFORM_TOP
 	Arch.platform(kit, c, h, top, Topo.HILL_H - 2.5, "paving")
 	# steps down to the street
-	Arch.path(kit, [Vector3(c.x + h.x - 0.2, top, 0), Vector3(Topo.STREET[0].x, Topo.STREET[0].y, Topo.STREET[0].z)] as Array[Vector3], 2.0)
+	Arch.path(kit, [Vector3(c.x + h.x, top, 0), Topo.STREET[0]] as Array[Vector3], Topo.STREET_HALF)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var x0 := c.x - h.x + 0.3
@@ -25,29 +25,23 @@ func _ready() -> void:
 	# of the parapet stays exactly as it was.
 	for z: float in [c.y - h.y + 0.3, c.y + h.y - 0.3]:
 		var x := x0
-		var gap_lo := INF
-		var gap_hi := -INF
+		var opening := PARK.CROSS_HALF + 0.1
 		while x < x1:
 			var seg := rng.randf_range(2.0, 4.0)
 			var hh := rng.randf_range(0.35, 0.9)
 			var a := x
 			var b := minf(x + seg, x1)
-			if absf((a + b) * 0.5 - PARK.GATE_X) <= (b - a) * 0.5 + PARK.CROSS_HALF:
-				gap_lo = minf(gap_lo, a)
-				gap_hi = maxf(gap_hi, b)
-			else:
+			# Leave room for both posts even when a random break straddles the gate.
+			if absf((a + b) * 0.5 - PARK.GATE_X) > (b - a) * 0.5 + opening + 0.5:
 				kit.solid_box("limestone", Vector3((a + b) / 2.0, top + hh / 2.0, z), Vector3(b - a, hh, 0.55), ["bottom"])
 			x += seg + rng.randf_range(0.5, 1.6)
-		# Gate posts at the edges of the opening that was left.
-		if gap_lo < gap_hi:
-			for gx: float in [gap_lo + 0.25, gap_hi - 0.25]:
-				kit.solid_box("limestone", Vector3(gx, top + 0.45, z), Vector3(0.5, 0.9, 0.62), ["bottom"])
-	# Three steps down through each gate: the ground outside the platform sits
-	# about a metre below it, too much to step over and too steep to ramp.
+		for sign_x: float in [-1, 1]:
+			var gx := PARK.GATE_X + sign_x * (opening + 0.25)
+			kit.solid_box("limestone", Vector3(gx, top + 0.45, z), Vector3(0.5, 0.9, 0.62), ["bottom"])
+	# Meet the park at its actual elevation on each side.
 	for sz: float in [-1.0, 1.0]:
-		for i in 3:
-			kit.solid_box("limestone", Vector3(PARK.GATE_X, top - 0.3 * (i + 1) + 0.15, sz * (h.y - 0.1 + i * 0.42 + 0.21)),
-					Vector3(PARK.CROSS_HALF * 2.0, 0.3, 0.42), ["bottom"])
+		var gate := Vector3(PARK.GATE_X, top, sz * h.y)
+		Arch.path(kit, [gate, PARK.connector_points(sz)[0]] as Array[Vector3], PARK.CROSS_HALF, "paving", 0.7, 0.25)
 	var zz := c.y - h.y + 0.6
 	while zz < c.y + h.y - 0.6:
 		var seg := rng.randf_range(2.0, 3.5)

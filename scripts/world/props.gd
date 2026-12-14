@@ -140,16 +140,29 @@ static func olive_tree(kit: MeshKit, seed: int, xf: Transform3D = Transform3D.ID
 		kit.lathe("bark", PackedVector2Array([Vector2(radii[i], 0), Vector2(radii[i + 1], a.distance_to(b))]), 5,
 				Vector3.ZERO, 1.0, false)
 	kit.xform = xf
-	for c: Array in [[Vector3(0.1, 2.3, 0), Vector3(1.3, 0.75, 1.2)], [Vector3(-0.6, 2.0, 0.4), Vector3(0.8, 0.55, 0.8)],
-			[Vector3(0.7, 2.1, -0.5), Vector3(0.85, 0.6, 0.8)], [Vector3(0.0, 2.75, -0.2), Vector3(0.8, 0.5, 0.7)]]:
-		kit.blob("foliage", c[0], c[1], 0.22, rng)
+	# Separate limbs leave daylight below the crown. Silver tips catch the sun.
+	var spin := rng.randf() * TAU
+	for i in 3:
+		var angle := spin + i * TAU / 3 + rng.randf_range(-0.22, 0.22)
+		var out := Vector3(cos(angle), 0, sin(angle))
+		var fork := out * rng.randf_range(0.65, 0.91) + Vector3.UP * rng.randf_range(1.86, 2.32)
+		var root: Vector3 = pts[2]
+		kit.xform = xf * align_y(root, fork)
+		kit.lathe("bark", [Vector2(0.115, 0), Vector2(0.055, root.distance_to(fork))], 4, Vector3.ZERO, 1.0, false)
+		kit.xform = xf
+		kit.color = Color(0.76, 0.84, 0.72) if i == 0 else Color(0.94, 0.98, 0.88)
+		kit.blob("foliage", fork, Vector3(0.88, 0.52, 0.79), 0.29, rng)
+		kit.color = Color(0.94, 1.0, 0.98)
+		kit.blob("foliage", fork * 0.71 + Vector3.UP * 1.1, Vector3(0.77, 0.56, 0.74), 0.28, rng)
+		kit.color = Color.WHITE
 	kit.xform = Transform3D.IDENTITY
 
 
 static func cypress(kit: MeshKit) -> void:
 	kit.lathe("bark", PackedVector2Array([Vector2(0.12, 0), Vector2(0.1, 0.5)]), 5)
 	kit.lathe("cypress", PackedVector2Array([
-		Vector2(0.25, 0.3), Vector2(0.55, 1.4), Vector2(0.5, 3.2), Vector2(0.32, 4.8), Vector2(0.0, 6.2)]), 6,
+		Vector2(0.23, 0.35), Vector2(0.55, 1.25), Vector2(0.47, 2.22), Vector2(0.56, 2.03),
+		Vector2(0.39, 3.77), Vector2(0.44, 3.58), Vector2(0.26, 4.92), Vector2(0.0, 6.2)]), 6,
 		Vector3.ZERO, 2.0, false)
 
 

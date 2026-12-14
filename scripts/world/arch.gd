@@ -285,7 +285,8 @@ static func path(kit: MeshKit, pts: Array[Vector3], half: float, mat: String = "
 		kit.xform = Transform3D(Basis(x, y, side), (a + b) / 2.0)
 		kit.add_collider(Vector3(0, -0.2, 0), Vector3(a.distance_to(b) + 0.4, 0.4, (half + margin) * 2.0))
 		kit.xform = Transform3D.IDENTITY
-		if i > 0:
+		# A square joint on a straight ramp sticks out over the next treads.
+		if i > 0 and not dir.is_equal_approx(Vector3(a.x - pts[i-1].x, 0, a.z - pts[i-1].z).normalized()):
 			kit.xform = frame(a, dir)
 			kit.box(mat, Vector3(0, -skirt / 2.0, 0), Vector3(half * 2.0, skirt, half * 2.0), ["bottom"],
 					{"px": "limestone", "nx": "limestone", "pz": "limestone", "nz": "limestone"})

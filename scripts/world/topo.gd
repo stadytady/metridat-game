@@ -23,6 +23,8 @@ const STREET: Array[Vector3] = [
 	Vector3(9, 5.0, 0.0),
 ]
 const STREET_HALF := 2.2
+const CROSSING_RUN := [Vector2(-43.8, -9.1), Vector2(-44.5, -8.0), Vector2(-45.7, -5.5), Vector2(-46.85, -2.45),
+		Vector2(-46.72, 1.82), Vector2(-46.57, 4.5), Vector2(-46.0, 7.0), Vector2(-45.42, 9.5)]
 const STAIR_SLOPE := 0.22
 
 const HILL_CENTER := Vector2(-90, 0)
@@ -180,6 +182,43 @@ static func terrain(x: float, z: float) -> float:
 	return h
 
 
+const GATE_X := -86.0
+const PARK_WALK_Z := 19.0
+
+
+## Cut a bed beneath the two gate walks. Keep the uncut centreline for the paving.
+static func grid_height(x: float, z: float) -> float:
+	var y := terrain(x, z)
+	if absf(x - GATE_X) <= 2.0 and absf(z) >= HILL_HALF.y and absf(z) <= PARK_WALK_Z + 2.0:
+		return minf(y, terrain(GATE_X, z) - 0.22)
+	return y
+
+
+## Interpolate the same two triangles as Terrain in the city's three-metre grid.
+static func mesh_height(p: Vector2) -> float:
+	var origin := (p / 3.0).floor() * 3.0
+	var uv := (p - origin) / 3.0
+	var step := 3.0
+	if uv.x + uv.y > 1.0:
+		origin += Vector2.ONE * step
+		uv = Vector2.ONE - uv
+		step = -step
+	return grid_height(origin.x, origin.y) * (1.0 - uv.x - uv.y) + grid_height(origin.x + step, origin.y) * uv.x + grid_height(origin.x, origin.y + step) * uv.y
+
+
+## Project onto the same sloping plane as Arch.path, including its lateral offset.
+static func crossing_sample(p: Vector2) -> Vector3:
+	return _segment(p.x, p.y, STREET[3], STREET[4])
+
+
+static func crossing_height(p: Vector2) -> float:
+	var sample := crossing_sample(p)
+	var edge := sample.x - STREET_HALF
+	if edge <= 0.0:
+		return sample.y - 0.012
+	return lerpf(sample.y - 0.012, mesh_height(p) + 0.045, smoothstep(0.0, 1.45, edge))
+
+
 ## Street centerline height at a given x (the street runs west to east).
 static func street_height(x: float) -> float:
 	if x <= STREET[0].x:
@@ -264,6 +303,11 @@ static func surface(x: float, z: float) -> float:
 		return HILL_PLATFORM_TOP
 	if x >= STREET[0].x and x <= STREET[-1].x and absf(z - street_z(x)) <= STREET_HALF:
 		return street_height(x)
+	if x > -48 and x < -42 and absf(z) < 11:
+		var p := Vector2(x, z)
+		for i in CROSSING_RUN.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(p, CROSSING_RUN[i], CROSSING_RUN[i+1]).distance_to(p) <= 0.9:
+				return crossing_height(p)
 	return terrain(x, z)
 
 

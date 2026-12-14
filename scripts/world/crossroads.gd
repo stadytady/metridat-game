@@ -43,8 +43,7 @@ const BENCH_H := 0.32
 ## The children's run, down the lane from the north, over the paving at the
 ## crossing and on down the lane to the south: points on the lane's middle
 ## (Backdrop.lanes), the paving crossed straight.
-const HOOP_RUN := [Vector2(-43.8, -9.1), Vector2(-44.5, -8.0), Vector2(-45.7, -5.5), Vector2(-46.7, -3.0),
-	Vector2(-47.2, 2.0), Vector2(-46.6, 4.5), Vector2(-45.7, 7.0), Vector2(-44.4, 9.5)]
+const HOOP_RUN := Topo.CROSSING_RUN
 ## A point every STEP m along it, so they follow the lane's bend.
 const HOOP_STEP := 1.0
 ## How fast they run, and how long they stop to turn at either end.
