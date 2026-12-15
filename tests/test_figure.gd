@@ -2,6 +2,20 @@ extends "res://tests/test_case.gd"
 ## Rigid-segment NPC rig: every joint is built, poses seat the body, motion steps at 15 fps.
 
 
+func test_long_hem_follows_the_step_and_returns_to_rest() -> void:
+	var root := Node3D.new()
+	var rig := Figure.build(root, "chiton", {"woman": true})
+	var hem := rig.pelvis.get_child(0) as MeshInstance3D
+	Figure.apply_pose(rig, "walk", Figure.step_motion(0.25))
+	var turn := hem.rotation.y
+	check(turn > 0.0 and rig.l_hip.rotation_degrees.x < 10.0, "stride exceeds the long hem")
+	Figure.apply_pose(rig, "walk", Figure.step_motion(0.75))
+	check(is_equal_approx(hem.rotation.y, -turn), "asymmetric hem")
+	Figure.apply_pose(rig, "stand")
+	check(is_zero_approx(hem.rotation.y), "hem stuck after walking")
+	root.free()
+
+
 func test_distant_patrol_keeps_walking_and_refreshes_when_seen() -> void:
 	var view := SubViewport.new()
 	tree.root.add_child(view)
@@ -194,8 +208,46 @@ func test_women_are_dressed_by_their_look() -> void:
 		root.free()
 
 
-## Traits make two people of one LOOKS entry two people, and the same person the
-## same every time: drawn from the seed, never over what the look sets by hand.
+func test_eye_and_nose_shapes_vary_independently() -> void:
+	var pairs := {}
+	for seed in range(1, 257):
+		var look := Figure.traits({}, seed)
+		var fixed := Figure.traits({"smile": 0, "eyes": 3}, seed)
+		check(fixed.eyes == 3 and fixed.nose == look.nose, "overrides reshuffle the nose")
+		pairs[Vector2i(look.eyes, look.nose)] = true
+	check(pairs.size() == 16, "missing eye and nose combinations")
+	var eyes := {}
+	var noses := {}
+	for i in 4:
+		var kit := MeshKit.new()
+		Figure._eyes(kit, {"eyes": i})
+		var uv: PackedVector2Array = kit.commit().surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		eyes[uv[0].x] = true
+		kit = MeshKit.new()
+		Figure._head(kit, {"nose": i})
+		noses[kit.commit().get_aabb().position.z] = true
+	check(eyes.size() == 4 and noses.size() == 4, "duplicate eye tiles or nose profiles")
+
+
+func test_expressions_are_stable_and_distinct() -> void:
+	var seen := {}
+	for seed in range(1, 64):
+		var look := Figure.traits({}, seed)
+		check(look.smile == Figure.traits({}, seed).smile, "expression changed on reload")
+		seen[look.smile] = true
+	check(seen.has(0) and seen.has(1) and seen.has(2), "missing neutral or smiling faces")
+	var mouths := {}
+	for smile in 3:
+		var kit := MeshKit.new()
+		Figure._mouth(kit, {"smile": smile})
+		var uv: PackedVector2Array = kit.commit().surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		mouths[uv[0].x] = true
+		for p in uv:
+			check(p.y <= 5.0 / 32.0, "mouth samples the forehead")
+	check(mouths.size() == 3, "the expressions use the same mouth")
+
+
+## Traits are drawn from the seed, never over what the look sets by hand.
 func test_traits_make_people_of_their_own() -> void:
 	var base := {"beard": 1, "hair": 0, "cloth": "chiton"}
 	check(str(Figure.traits(base, 7)) == str(Figure.traits(base, 7)), "the same person comes out different")

@@ -6,6 +6,20 @@ extends Node3D
 
 const GULLS := [preload("res://assets/audio/gull_0.wav"), preload("res://assets/audio/gull_1.wav"), preload("res://assets/audio/gull_2.wav")]
 const CICADA := preload("res://assets/audio/cicada.wav")
+const PARK := preload("res://scripts/world/park.gd")
+const SURF := [preload("res://assets/audio/lapping.wav"), preload("res://assets/audio/waves.wav"),
+		preload("res://assets/audio/breakers.wav")]
+const SURF_DB := Vector3(-10, -4, -2)
+var _surf: Array[AudioStreamPlayer3D] = []
+var _sea := 0.0
+var _market: AudioStreamPlayer3D
+var _leaves: AudioStreamPlayer
+var _night: AudioStreamPlayer
+var _trees := PackedVector2Array()
+var _weather: Weather
+var _near := 0.0
+var _tree_at := Vector2.INF
+var _day := 1.0
 
 ## Where the cicadas sit: on the hill and along the dry slope below it, so the
 ## bed belongs to the hill and thins out by the time you are down in the street.
@@ -36,16 +50,24 @@ func _ready() -> void:
 	wind.autoplay = true
 	add_child(wind)
 	for z: float in [-60.0, -20.0, 20.0, 60.0]:
-		var surf := AudioStreamPlayer3D.new()
-		surf.name = "Surf"
-		surf.stream = preload("res://assets/audio/waves.wav")
-		surf.position = Vector3(64.0 + Topo.coast_shift(z), 0.5, z)
-		surf.unit_size = 22.0
-		surf.max_distance = 220.0
-		surf.volume_db = -4.0
-		surf.autoplay = true
-		add_child(surf)
-		surf.play(_rng.randf_range(0.0, 10.0))
+		for i in SURF.size():
+			var surf := AudioStreamPlayer3D.new()
+			surf.name = "Surf%d" % _surf.size()
+			surf.stream = SURF[i]
+			surf.position = Vector3(64.0 + Topo.coast_shift(z), 0.5, z)
+			surf.unit_size = 22.0
+			surf.max_distance = 220.0
+			surf.volume_db = SURF_DB[i] if i == 1 else -80.0
+			add_child(surf)
+			_surf.append(surf)
+			surf.play(_rng.randf_range(0.0, 10.0))
+	_weather = get_parent().get_node_or_null("Weather")
+	_leaves = _bed("Leaves", preload("res://assets/audio/leaves.wav"))
+	_night = _bed("Crickets", preload("res://assets/audio/crickets.wav"))
+	_trees.append_array(PARK.tree_spots())
+	_trees.append_array(PARK.cypress_spots())
+	for tree: Node3D in get_tree().get_nodes_in_group(&"rustling_trees"):
+		_trees.append(Vector2(tree.global_position.x, tree.global_position.z))
 	_gull = AudioStreamPlayer3D.new()
 	_gull.name = "Gull"
 	_gull.unit_size = 30.0
@@ -57,6 +79,8 @@ func _ready() -> void:
 	timer.autostart = true
 	timer.timeout.connect(func() -> void:
 		timer.wait_time = _rng.randf_range(6.0, 16.0)
+		if _day < 0.25:
+			return
 		_gull.position = Vector3(_rng.randf_range(30, 90), _rng.randf_range(12, 25), _rng.randf_range(-50, 50))
 		_gull.stream = GULLS[_rng.randi() % GULLS.size()]
 		_gull.pitch_scale = _rng.randf_range(0.92, 1.08)
@@ -65,6 +89,7 @@ func _ready() -> void:
 	add_child(timer)
 	# The market's murmur lives at the square and falls off with the distance.
 	var market := AudioStreamPlayer3D.new()
+	_market = market
 	market.name = "Market"
 	market.stream = preload("res://assets/audio/market.wav")
 	market.position = Vector3(Topo.AGORA_CENTER.x, Topo.AGORA_H + 1.6, Topo.AGORA_CENTER.y)
@@ -86,6 +111,8 @@ func _ready() -> void:
 	cry_timer.autostart = true
 	cry_timer.timeout.connect(func() -> void:
 		cry_timer.wait_time = _rng.randf_range(9.0, 24.0)
+		if _day < 0.5:
+			return
 		cry.position = Vector3(Topo.AGORA_CENTER.x + _rng.randf_range(-6, 6), Topo.AGORA_H + 1.6,
 				Topo.AGORA_CENTER.y + _rng.randf_range(-5, 5))
 		cry.pitch_scale = _rng.randf_range(0.9, 1.12)
@@ -95,8 +122,8 @@ func _ready() -> void:
 	# The city's sounds go quiet in the dream (footsteps remain).
 	Game.dream_changed.connect(func(on: bool) -> void:
 		for p: Node in get_children():
-			if p.has_meta(&"cicada"):
-				continue  # the cicadas are faded by _process, which also knows the hour
+			if p.has_meta(&"cicada") or p in [_leaves, _night, _market] or p in _surf:
+				continue  # these beds are mixed each frame
 			if p is AudioStreamPlayer or p is AudioStreamPlayer3D:
 				var base: float = p.get_meta(&"base_db", p.volume_db)
 				p.set_meta(&"base_db", base)
@@ -129,6 +156,7 @@ func _cicadas_at() -> void:
 ## thin out through the evening and are gone by the time the lamps are lit.
 func _process(delta: float) -> void:
 	var hour: float = _atm.t if _atm != null else 0.0
+	_mix(hour, delta)
 	var want := 0.0 if Game.dreaming else 1.0 - smoothstep(CICADA_FROM, CICADA_TO, hour)
 	heat = move_toward(heat, want, delta * 0.4)
 	var db := CICADA_DB + linear_to_db(maxf(heat, 0.001))
@@ -138,4 +166,44 @@ func _process(delta: float) -> void:
 			c.play(_rng.randf_range(0.0, 12.0))
 		elif heat <= 0.001 and c.playing:
 			c.stop()
+
+
+func _bed(id: String, stream: AudioStream) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = id
+	player.stream = stream
+	player.volume_db = -80.0
+	add_child(player)
+	player.play()
+	return player
+
+
+static func shore_gains(state: float) -> Vector3:
+	return Vector3(maxf(-state, 0), 1.0 - absf(state), maxf(state, 0)).normalized()
+
+
+func _mix(hour: float, delta: float) -> void:
+	var hush := -40.0 if Game.dreaming else 0.0
+	_sea = move_toward(_sea, Sea.sea_state(Sea.swell), delta * 0.45)
+	var gains := shore_gains(_sea)
+	for i in _surf.size():
+		var layer := i % 3
+		_surf[i].volume_db = SURF_DB[layer] + linear_to_db(maxf(gains[layer], 0.0001)) + hush
+	_day = move_toward(_day, 1.0 - smoothstep(0.55, DayCycle.LAMPS_ON, hour), delta * 0.5)
+	_market.volume_db = -22.0 - 20.0 * (1.0 - _day) + hush
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var at := Vector2(camera.global_position.x, camera.global_position.z)
+	# The park is one mesh. Sample the canopy only after moving half a metre.
+	if at.distance_squared_to(_tree_at) > 0.25:
+		_tree_at = at
+		var nearest := 18.0 * 18.0
+		for tree in _trees:
+			nearest = minf(nearest, tree.distance_squared_to(at))
+		_near = 1.0 - smoothstep(3.0, 18.0, sqrt(nearest))
+	var wind := _weather.wind_now if _weather != null else 1.0
+	var rustle := _near * clampf((wind - 0.65) * 1.5, 0.08, 1.5)
+	_leaves.volume_db = -13.0 + linear_to_db(maxf(0.001, rustle)) + hush
+	_night.volume_db = -18.0 + linear_to_db(maxf(0.001, _near * (1.0 - _day))) + hush
 

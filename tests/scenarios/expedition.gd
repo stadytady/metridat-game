@@ -86,6 +86,10 @@ func run() -> void:
 	check(ok, "the digger cannot get down into the square")
 	check(ex.actor.global_position.y < -DigSite.PIT_DEPTH + 0.2, "the digger is not on the square's floor: %s" % ex.actor.global_position)
 	step("break the crust and fetch a brush")
+	var contacts: Array[AudioStream] = []
+	ex.dig_spot.child_entered_tree.connect(func(n: Node) -> void:
+		if n is AudioStreamPlayer3D and n.bus == &"Camp":
+			contacts.append(n.stream))
 	check(not ex.brush_spot.on and not ex.site.mirror.visible, "premature brush or mirror")
 	for i in 2:
 		ex.actor.look_at_point(DigSite.MIRROR + Vector3(0, 0.1, 0))
@@ -94,6 +98,7 @@ func run() -> void:
 		check(ex.actor.interactor.try_interact(), "pick cannot reach the soil")
 		await seconds(0.55)
 		check(ex.site.blocks.size() == 1 - i, "each swing should remove one block")
+		check(contacts.size() == i + 1 and contacts.back() == Expedition.PICKS[i], "missing pick sound")
 	check(ex.stage == "fetch" and ex.site.mirror.visible and ex.brush_spot.on, "no brush offered")
 	check(not ex.actor.interactor.try_interact() and ex.strokes == 0, "cleared soil without the brush")
 	ok = await bot._walk_to(ex.actor, Vector2(-1.5, 0.4))
@@ -120,6 +125,7 @@ func run() -> void:
 		check(ex.actor.interactor.try_interact(), "the brush finds nothing to clear (stroke %d)" % (i + 1))
 		await seconds(0.55)
 		check(cover != ex.site.loose.mesh, "the brush left the ground unchanged")
+		check(contacts.size() == i + 3 and contacts.back() == Expedition.BRUSHES[i], "missing brush sound")
 		cover = ex.site.loose.mesh
 		await frames(2)
 	check(ex.stage == "found", "the mirror is not found after %d strokes: %s" % [Expedition.STROKES, ex.stage])
@@ -132,6 +138,9 @@ func run() -> void:
 		await frames(3)
 	await frames(4)
 	await shot("chief")
+	await seconds(0.25)
+	var camp := AudioServer.get_bus_index(&"Camp")
+	check(camp > 0 and AudioServer.get_bus_volume_db(camp) < -8.0, "camp masks the chief")
 	check(panel.is_open() and panel.choose("LOC_DIG_CHOICE_OWNER"), "chief did not respond")
 	for i in 6:
 		if not panel.is_open():
@@ -144,6 +153,7 @@ func run() -> void:
 	while ex.stage != "evening" and deadline.time_left > 0.0:
 		await frames(5)
 	check(ex.stage == "evening" and is_equal_approx(ex.light.hour, Expedition.EVENING_HOUR), "no evening: %s" % ex.stage)
+	check(is_zero_approx(AudioServer.get_bus_volume_db(camp)), "camp still quiet after dialogue")
 	await seconds(Expedition.FADE + 0.2)
 	await shot("evening")
 	check(ex.site.mirror.position.distance_to(DigSite.TABLE + Vector3.UP * 0.82) < 0.2,

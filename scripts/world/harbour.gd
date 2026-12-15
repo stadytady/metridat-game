@@ -272,9 +272,16 @@ func _end_lantern() -> void:
 	var kit := MeshKit.new()
 	kit.solid_box("wood", p + Vector3(0, 0.9, 0), Vector3(0.12, 1.8, 0.12), ["bottom"])
 	kit.box("wood", p + Vector3(-0.25, 1.75, 0), Vector3(0.5, 0.06, 0.06), [])
+	Props.beam_chain(kit, "wood", [p + Vector3(0, 1.46, 0), p + Vector3(-0.26, 1.75, 0)], 0.046)
+	kit.box("bronze", p + Vector3(0, 1.68, 0), Vector3(0.135, 0.045, 0.135), [])
+	var centre := p + Vector3(-0.45, 1.49, 0)
+	kit.xform = Transform3D(Basis.IDENTITY, centre)
+	Props.lantern_frame(kit, "bronze", 0.18, 0.20, 0.26)
+	kit.box("bronze", Vector3.UP * 0.055, Vector3(0.194, 0.012, 0.194), [])
+	kit.box("dark", Vector3.ZERO, Vector3(0.17, 0.2, 0.17), ["top", "bottom"])
 	add_child(kit.build("LanternPost"))
 	_lantern = OmniLight3D.new()
-	_lantern.position = p + Vector3(-0.45, 1.55, 0)
+	_lantern.position = centre
 	_lantern.light_color = Color(1, 0.62, 0.3)
 	_lantern.omni_range = 8.0
 	_lantern.set_script(preload("res://scripts/world/flicker.gd"))
@@ -282,7 +289,10 @@ func _end_lantern() -> void:
 	_lantern.amount = 0.3
 	add_child(_lantern)
 	var fk := MeshKit.new()
-	fk.box("flame", Vector3.ZERO, Vector3(0.18, 0.24, 0.18), [])
+	# The hood shades the upper strip. Keep the two panes on one surface.
+	fk.box("flame", Vector3.DOWN * 0.0225, Vector3(0.18, 0.155, 0.18), ["top", "bottom"])
+	fk.color = Color(0.86, 0.58, 0.35)
+	fk.box("flame", Vector3.UP * 0.0775, Vector3(0.18, 0.045, 0.18), ["top", "bottom"])
 	_flame = MeshInstance3D.new()
 	_flame.mesh = fk.commit()
 	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -9,6 +9,7 @@ signal quit_requested
 signal credits_closed
 
 var _root: Control
+var _title: Label
 var _main: VBoxContainer
 var _keys: VBoxContainer
 var _credits: VBoxContainer
@@ -50,18 +51,26 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(0, 0, 0, 0.55)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(centre)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiStyle.panel())
-	panel.custom_minimum_size = Vector2(760, 0)
+	var frame := UiStyle.book_panel()
+	frame.content_margin_bottom = 68
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.custom_minimum_size = Vector2(GoalsPanel.CARD.x, 0)
 	centre.add_child(panel)
 	var pages := VBoxContainer.new()
+	pages.add_theme_constant_override("separation", 16)
 	panel.add_child(pages)
+	_title = UiStyle.label("UI_PAUSED", 42, UiStyle.GOLD)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pages.add_child(_title)
+	panel.draw.connect(UiStyle.draw_frame.bind(panel, _title))
+	_title.minimum_size_changed.connect(panel.queue_redraw)
 	_main = _build_main()
 	pages.add_child(_main)
 	_keys = _build_keys()
@@ -70,6 +79,9 @@ func _ready() -> void:
 	_credits = _build_credits()
 	pages.add_child(_credits)
 	_credits.visible = false
+	for b: Button in pages.find_children("*", "Button", true, false):
+		if not b is CheckBox:
+			UiStyle.book_button(b, b == _resume)
 	_root.visible = false
 	Game.device_changed.connect(func() -> void:
 		if _root.visible and Game.pad:
@@ -79,23 +91,39 @@ func _ready() -> void:
 
 func _build_main() -> VBoxContainer:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
-	var title := UiStyle.label("UI_PAUSED", 40, UiStyle.BORDER)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	col.add_theme_constant_override("separation", 18)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	col.add_child(actions)
 	_resume = UiStyle.button("UI_RESUME")
 	_resume.pressed.connect(close)
-	col.add_child(_resume)
-	# two columns: in one the page outgrew a 1080 screen, and the text size
-	# setting makes every row taller still
+	actions.add_child(_resume)
+	var controls := UiStyle.button("UI_CONTROLS")
+	controls.pressed.connect(show_keys)
+	actions.add_child(controls)
+	var credits := UiStyle.button("UI_CREDITS_LICENSES")
+	credits.pressed.connect(show_credits)
+	actions.add_child(credits)
+	var quit := UiStyle.button("UI_QUIT")
+	quit.pressed.connect(quit_requested.emit)
+	actions.add_child(quit)
+	for b: Button in actions.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(UiStyle.rule())
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 40)
+	cols.add_theme_constant_override("separation", 36)
 	col.add_child(cols)
 	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 10)
+	left.custom_minimum_size.x = 575
+	left.add_theme_constant_override("separation", 12)
 	cols.add_child(left)
+	var divider := ColorRect.new()
+	divider.color = Color("#385158")
+	divider.custom_minimum_size.x = 2
+	cols.add_child(divider)
 	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 14)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 10)
 	cols.add_child(right)
 	_sens_label = UiStyle.label("", 24)
 	left.add_child(_sens_label)
@@ -140,6 +168,9 @@ func _build_main() -> VBoxContainer:
 	var lang_row := HBoxContainer.new()
 	lang_row.add_theme_constant_override("separation", 12)
 	lang_row.add_child(UiStyle.label("UI_LANGUAGE", 24))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lang_row.add_child(spacer)
 	var group := ButtonGroup.new()
 	for code: String in Game.LANGUAGES:
 		var b := UiStyle.button(code.to_upper())
@@ -151,23 +182,22 @@ func _build_main() -> VBoxContainer:
 		lang_row.add_child(b)
 		_lang.append(b)
 	right.add_child(lang_row)
-	var controls := UiStyle.button("UI_CONTROLS")
-	controls.pressed.connect(show_keys)
-	col.add_child(controls)
-	var credits := UiStyle.button("UI_CREDITS_LICENSES")
-	credits.pressed.connect(show_credits)
-	col.add_child(credits)
+	col.add_child(UiStyle.rule())
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 28)
+	col.add_child(footer)
+	var note := UiStyle.label("UI_FOOTNOTE", 18, UiStyle.MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(note)
 	# playtests: the folder of session logs (SessionLog), where there is one
 	if SessionLog.supported():
 		var logs := UiStyle.button("UI_OPEN_LOGS")
 		logs.pressed.connect(func() -> void:
 			DirAccess.make_dir_recursive_absolute(SessionLog.DIR)
 			OS.shell_open(ProjectSettings.globalize_path(SessionLog.DIR)))
-		col.add_child(logs)
-	var quit := UiStyle.button("UI_QUIT")
-	quit.pressed.connect(quit_requested.emit)
-	col.add_child(quit)
-	col.add_child(UiStyle.label("UI_FOOTNOTE", 18, UiStyle.MUTED))
+		UiStyle.font(logs, 18)
+		footer.add_child(logs)
 	return col
 
 
@@ -176,11 +206,15 @@ func _build_main() -> VBoxContainer:
 func _build_keys() -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	var title := UiStyle.label("UI_CONTROLS", 40, UiStyle.BORDER)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	col.add_child(UiStyle.rule())
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 54)
+	grid.add_theme_constant_override("v_separation", 10)
+	col.add_child(grid)
 	for entry: Array in Keys.REBIND:
 		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name_label := UiStyle.label(String(entry[1]), 24)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
@@ -191,7 +225,8 @@ func _build_keys() -> VBoxContainer:
 		b.pressed.connect(func() -> void: listen(action))
 		row.add_child(b)
 		_key_buttons[action] = b
-		col.add_child(row)
+		grid.add_child(row)
+	col.add_child(UiStyle.rule())
 	var hint := UiStyle.label("UI_KEYS_HINT", 18, UiStyle.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(hint)
@@ -202,10 +237,14 @@ func _build_keys() -> VBoxContainer:
 	reset.pressed.connect(func() -> void:
 		waiting = &""
 		Game.reset_keys())
-	col.add_child(reset)
+	var actions := HBoxContainer.new()
+	col.add_child(actions)
+	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(reset)
 	_keys_back = UiStyle.button("UI_BACK")
 	_keys_back.pressed.connect(show_main)
-	col.add_child(_keys_back)
+	_keys_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_keys_back)
 	_refresh_keys()
 	return col
 
@@ -217,9 +256,7 @@ func _build_keys() -> VBoxContainer:
 func _build_credits() -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	var title := UiStyle.label("UI_CREDITS_LICENSES", 40, UiStyle.BORDER)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
+	col.add_child(UiStyle.rule())
 	_credits_scroll = ScrollContainer.new()
 	_credits_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# a ScrollContainer asks for no height of its own (see the journal)
@@ -281,12 +318,38 @@ func _plain(line: Callable, text: String, size := 16) -> void:
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 
 
+## A lozenge cut on the same pixel grid as the book's ornaments.
+static func _gem(fill: Color, edge: Color) -> Texture2D:
+	var img := Image.create(28, 28, false, Image.FORMAT_RGBA8)
+	for y in 28:
+		for x in 28:
+			var r := absf(x - 13.5) + absf(y - 13.5)
+			if r <= 13:
+				img.set_pixel(x, y, edge if r >= 11 else fill)
+	return ImageTexture.create_from_image(img)
+
+
 func _slider(lo: float, hi: float, step: float, on_change: Callable) -> HSlider:
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = step
-	s.custom_minimum_size = Vector2(480, 32)
+	s.custom_minimum_size = Vector2(480, 34)
+	for state: String in ["slider", "grabber_area", "grabber_area_highlight"]:
+		var bar := StyleBoxFlat.new()
+		bar.bg_color = Color("#354c50") if state == "slider" else UiStyle.BRONZE
+		if state == "grabber_area_highlight":
+			bar.bg_color = UiStyle.GOLD
+		bar.content_margin_top = 4
+		bar.content_margin_bottom = 4
+		s.add_theme_stylebox_override(state, bar)
+	s.add_theme_icon_override("grabber", _gem(UiStyle.GOLD, UiStyle.INK))
+	s.add_theme_icon_override("grabber_highlight", _gem(Color.WHITE, UiStyle.BRONZE))
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = UiStyle.GOLD
+	focus.set_border_width_all(2)
+	s.add_theme_stylebox_override("focus", focus)
 	s.value_changed.connect(on_change)
 	return s
 
@@ -294,6 +357,19 @@ func _slider(lo: float, hi: float, step: float, on_change: Callable) -> HSlider:
 func _check(key: String, on_toggle: Callable) -> CheckBox:
 	var c := CheckBox.new()
 	c.text = key
+	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c.add_theme_constant_override("h_separation", 14)
+	c.add_theme_icon_override("checked", _gem(UiStyle.GOLD, UiStyle.GOLD))
+	c.add_theme_icon_override("unchecked", _gem(UiStyle.INK, UiStyle.BRONZE))
+	c.add_theme_color_override("font_color", UiStyle.TEXT)
+	c.add_theme_color_override("font_pressed_color", UiStyle.GOLD)
+	c.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	var focus := StyleBoxFlat.new()
+	focus.bg_color = Color("#29434a")
+	focus.border_color = UiStyle.GOLD
+	focus.set_border_width_all(2)
+	c.add_theme_stylebox_override("focus", focus)
 	UiStyle.font(c, 24)
 	c.toggled.connect(on_toggle)
 	return c
@@ -362,6 +438,7 @@ func stop_listening() -> void:
 
 
 func show_keys() -> void:
+	_title.text = "UI_CONTROLS"
 	_main.visible = false
 	_credits.visible = false
 	_keys.visible = true
@@ -370,6 +447,7 @@ func show_keys() -> void:
 
 
 func show_credits() -> void:
+	_title.text = "UI_CREDITS_LICENSES"
 	_fill_credits()
 	_main.visible = false
 	_keys.visible = false
@@ -387,6 +465,7 @@ func _credits_done() -> void:
 
 
 func show_main() -> void:
+	_title.text = "UI_PAUSED"
 	waiting = &""
 	_keys.visible = false
 	_credits.visible = false
@@ -394,10 +473,8 @@ func show_main() -> void:
 	_focus_first()
 
 
-## On the pad there is no pointer: something must hold the focus.
+## Keyboard and pad both need a starting point on each page.
 func _focus_first() -> void:
-	if not Game.pad:
-		return
 	if _keys.visible:
 		(_key_buttons[Keys.REBIND[0][0]] as Button).grab_focus()
 	elif _credits.visible:
@@ -431,6 +508,7 @@ func is_open() -> bool:
 
 
 func open() -> void:
+	_title.text = "UI_PAUSED"
 	_sens.set_value_no_signal(Game.mouse_sensitivity)
 	_vol.set_value_no_signal(Game.master_volume)
 	_music.set_value_no_signal(Game.music_volume)
@@ -459,8 +537,6 @@ func open_credits() -> void:
 	open()
 	_from_title = true
 	show_credits()
-	if not Game.pad:
-		_credits_back.grab_focus()
 
 
 func close() -> void:

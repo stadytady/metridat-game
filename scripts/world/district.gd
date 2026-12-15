@@ -93,6 +93,8 @@ func laid_ship_deck(ship: Node3D, deck_y := SHIP_DECK_Y) -> void:
 func place(model: String, pos: Vector3, yaw_deg: float = 0.0, scale: Vector3 = Vector3.ONE,
 		radius: float = 0.0, height: float = 0.0) -> Node3D:
 	var n := Props.instance(model)
+	if model in ["olive_tree", "cypress"]:
+		n.add_to_group(&"rustling_trees")
 	n.transform = Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(yaw_deg), 0)).scaled(scale), pos)
 	add_child(n)
 	if radius > 0.0:

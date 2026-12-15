@@ -8,9 +8,8 @@ extends CanvasLayer
 const CARD := Vector2(1450, 930)
 const PAGES := 4
 const Icon := preload("res://scripts/ui/goods_icon.gd")
-const GOLD := Color("#ebc487")
-const BRONZE := Color("#967547")
-const INK := Color("#101e24")
+const GOLD := UiStyle.GOLD
+const BRONZE := UiStyle.BRONZE
 
 var _purse: PurseBadge
 var _mouse_mode: Input.MouseMode
@@ -34,11 +33,7 @@ func _ready() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_card = PanelContainer.new()
-	var frame := UiStyle.panel()
-	frame.bg_color = INK
-	frame.border_color = GOLD
-	frame.set_content_margin_all(32)
-	_card.add_theme_stylebox_override("panel", frame)
+	_card.add_theme_stylebox_override("panel", UiStyle.book_panel())
 	_card.draw.connect(_frame)
 	get_viewport().size_changed.connect(_center)
 	_card.custom_minimum_size = CARD
@@ -67,21 +62,12 @@ func _ready() -> void:
 		var b := UiStyle.button("")
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.toggle_mode = true
-		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-			var active := state.contains("pressed")
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color("#654628") if active else (Color("#29434a") if state == "hover" else Color("#192e35"))
-			style.border_color = GOLD if active else Color("#385158")
-			style.border_width_bottom = 3
-			style.set_content_margin_all(10)
-			b.add_theme_stylebox_override(state, style)
-			if state != "normal":
-				b.add_theme_color_override("font_" + state + "_color", GOLD if active else UiStyle.TEXT)
+		UiStyle.book_button(b)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_set_page.bind(i))
 		tabs.add_child(b)
 		_tab_buttons.append(b)
-	col.add_child(_rule())
+	col.add_child(UiStyle.rule())
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 12)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -91,7 +77,7 @@ func _ready() -> void:
 	col.add_child(_scroll)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
-	col.add_child(_rule())
+	col.add_child(UiStyle.rule())
 	_hints = UiStyle.label("", 18, UiStyle.MUTED)
 	Keys.bind(_hints, "UI_GOALS_KEYS")
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -100,29 +86,7 @@ func _ready() -> void:
 
 
 func _frame() -> void:
-	var box := Rect2(Vector2.ZERO, _card.size).grow(-12)
-	_card.draw_rect(box, BRONZE, false, 2)
-	for i in 4:
-		var corner := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
-		_card.draw_set_transform(corner[i], i * PI / 2)
-		_card.draw_polyline([Vector2(0,42), Vector2(18,42), Vector2(18,18), Vector2(9,18),
-				Vector2(9,27), Vector2(0,27), Vector2.ZERO, Vector2(42,0), Vector2(42,9), Vector2(18,9)], GOLD, 3)
-	_card.draw_set_transform(Vector2.ZERO)
-	for side: int in [-1, 1]:
-		var origin := Vector2(_card.size.x / 2, 32 + _title.size.y / 2)
-		var d := Vector2(side, 0)
-		_card.draw_line(origin + d * 185, origin + d * 450, BRONZE, 2)
-		for j in 3:
-			var p := origin + d * (150 + j * 14)
-			var h := Vector2(0, 8 - 2 * j)
-			_card.draw_colored_polygon([p - d * 6, p - h, p + d * 6, p + h], GOLD)
-
-
-func _rule() -> Control:
-	var line := ColorRect.new()
-	line.color = Color(0.55, 0.4, 0.2, 0.8)
-	line.custom_minimum_size = Vector2(0, 2)
-	return line
+	UiStyle.draw_frame(_card, _title)
 
 
 func open() -> void:
@@ -347,7 +311,7 @@ func _bag() -> void:
 	var done := deed_keys(Game.deeds)
 	if done.is_empty():
 		return
-	_body.add_child(_rule())
+	_body.add_child(UiStyle.rule())
 	_body.add_child(UiStyle.label(tr("UI_BAG_DEEDS"), 23, GOLD))
 	var deeds := GridContainer.new()
 	deeds.columns = 2 if done.size() > 1 else 1

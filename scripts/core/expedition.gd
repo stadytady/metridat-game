@@ -38,12 +38,17 @@ const WIND_DB := -14.0
 const FADE := 1.2
 ## Strokes of the brush to clear the mirror; how far it sits sunk until then.
 const STROKES := 3
+const PICKS := [preload("res://assets/audio/pick_0.wav"), preload("res://assets/audio/pick_1.wav"),
+		preload("res://assets/audio/pick_2.wav")]
+const BRUSHES := [preload("res://assets/audio/brush_0.wav"), preload("res://assets/audio/brush_1.wav"),
+		preload("res://assets/audio/brush_2.wav")]
 const SUNK := 0.012
 ## Seconds to look at the mirror in the floor before the day ends.
 const LOOK := 3.5
 
 ## pick → fetch → dig → found → talk → evening → sleep
 var stage := ""
+var _hits := 0
 var brush_spot: UseSpot
 var tool: Node3D
 var _warned := false
@@ -101,7 +106,11 @@ func begin_morning() -> void:
 	lying.global_position = frame * LYING_EYE
 	lying.look_at(frame * LYING_LOOK, Vector3.UP)
 	lying.make_current()
+
+
+func _wind() -> void:
 	var wind := AudioStreamPlayer.new()
+	wind.bus = &"Camp"
 	wind.name = "Wind"
 	wind.stream = preload("res://assets/audio/wind.wav")
 	wind.volume_db = WIND_DB
@@ -136,6 +145,7 @@ func _open_world(walker := true, hour := DAY_HOUR) -> void:
 	site = DigSite.new()
 	site.name = "DigSite"
 	viewport.add_child(site)
+	_wind()
 	if not walker:
 		return
 	site.start_work(STROKES)
@@ -223,6 +233,8 @@ func _work() -> void:
 	swing.parallel().tween_property(tool, "rotation:x", -1.12, 0.16)
 	await swing.finished
 	if stage == "pick":
+		_contact(PICKS[_hits % PICKS.size()], -5.0)
+		_hits += 1
 		site.blocks.pop_back().queue_free()
 		if site.blocks.is_empty():
 			stage = "fetch"
@@ -230,6 +242,7 @@ func _work() -> void:
 			site.loose.show()
 			_main.get_node("HUD").show_toast("UI_DIG_FETCH")
 	else:
+		_contact(BRUSHES[strokes % BRUSHES.size()], -8.0)
 		_brush()
 	var recover := create_tween()
 	recover.tween_property(tool, "position", rest, 0.2)
@@ -240,6 +253,18 @@ func _work() -> void:
 	else:
 		tool.queue_free()
 		brush_spot.on = stage == "fetch"
+
+
+func _contact(stream: AudioStream, db: float) -> void:
+	var sound := AudioStreamPlayer3D.new()
+	sound.bus = &"Camp"
+	sound.stream = stream
+	sound.volume_db = db
+	sound.unit_size = 2.0
+	sound.max_distance = 8.0
+	dig_spot.add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
 
 
 func _brush() -> void:

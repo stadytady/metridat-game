@@ -24,8 +24,6 @@ const DAWN_SKY := Vector3(0.35, 0.65, 0.0)
 
 func _ready() -> void:
 	super._ready()
-	# Only this viewport needs a time-dependent sky.
-	sky_mat.shader = preload("res://assets/shaders/psx_field_sky.gdshader")
 	t = hour
 	apply(t)
 
@@ -44,7 +42,7 @@ func apply(h: float) -> void:
 		sun.rotation_degrees.y = 68.0
 		RenderingServer.global_shader_parameter_set(&"psx_key_dir", sun.global_transform.basis.z)
 	sky_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
-	sky_mat.set_shader_parameter("evening", DayCycle.sample(h).sky_weights.y)
+	sky_mat.set_shader_parameter("morning", h < 0.0 or dawn)
 	if dawn:
 		sun.rotation_degrees = Vector3(-DAWN_ELEV, DAWN_YAW, 0.0)
 		sun.light_color = DAWN_SUN
@@ -55,6 +53,7 @@ func apply(h: float) -> void:
 		env.ambient_light_energy = DAWN_AMBIENT_ENERGY
 		env.fog_light_color = DAWN_FOG
 		sky_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z)
-		sky_mat.set_shader_parameter("evening", DAWN_SKY.y)
+		sky_mat.set_shader_parameter("weights", DAWN_SKY)
+		_set_sky_haze(DAWN_FOG)
 		RenderingServer.global_shader_parameter_set(&"psx_fog_color", DAWN_FOG)
 		RenderingServer.global_shader_parameter_set(&"psx_key_dir", sun.global_transform.basis.z)

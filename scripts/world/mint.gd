@@ -97,6 +97,8 @@ func _ready() -> void:
 		var p := _xf * c
 		lowest = minf(lowest, Topo.terrain(p.x, p.z))
 	var info := Arch.cottage(kit, _xf, W, D, H, {"drop": _xf.origin.y - lowest + 1.2})
+	set_meta(&"room", AABB(Vector3(-W * 0.5, 0, -D), Vector3(W, H, D)))
+	set_meta(&"room_frame", _xf.affine_inverse())
 	_floor = info.floor
 	_striker()
 	_furniture(kit)

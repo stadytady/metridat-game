@@ -480,11 +480,9 @@ func _lantern() -> Node3D:
 	root.name = "Lantern"
 	root.position = Vector3(0, -0.3, 0)
 	var kit := MeshKit.new()
-	# the ring he holds it by, the cap, the horn panes and the foot
-	kit.box("bronze", Vector3(0, 0.02, 0), Vector3(0.015, 0.07, 0.015), [])
-	kit.box("bronze", Vector3(0, -0.05, 0), Vector3(0.15, 0.03, 0.15), [])
-	kit.box("window_glow", Vector3(0, -0.15, 0), LANTERN_PANES, [])
-	kit.box("bronze", Vector3(0, -0.245, 0), Vector3(0.13, 0.02, 0.13), [])
+	kit.xform = Transform3D(Basis.IDENTITY, Vector3(0, -0.15, 0))
+	Props.lantern_frame(kit, "bronze", LANTERN_PANES.x, LANTERN_PANES.y, 0.2)
+	kit.box("window_glow", Vector3.ZERO, LANTERN_PANES, ["top", "bottom"])
 	var mi := MeshInstance3D.new()
 	mi.mesh = kit.commit()
 	root.add_child(mi)

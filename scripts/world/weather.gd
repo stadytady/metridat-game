@@ -33,9 +33,10 @@ const STORM_SUN := 0.35
 const STORM_DARK := 0.62
 const STORM_FOG_END := 95.0
 const STORM_AMBIENT := 0.7
-const STORM_SWELL := 1.5
-## How much of the painted sky the storm's cloud covers.
-const STORM_SKY := 0.9
+const DAWN_SWELL := 0.12
+const STORM_SWELL := 1.7
+## The storm shader handles horizon haze. Uniform fog washes out the ceiling.
+const STORM_SKY := 0.09
 ## The wind in a storm drives the rain this much harder.
 const STORM_WIND := 1.3
 ## Lightning: the sky is cut into windows of BOLT_EVERY seconds; in a window a
@@ -61,7 +62,7 @@ const SUN_LEFT := 0.3
 const FOG_GREY := Color(0.52, 0.55, 0.6)
 const FOG_END_RAIN := 150.0
 const FOG_BEGIN_RAIN := 10.0
-const HAZE_SKY := 0.55
+const HAZE_SKY := 0.32
 ## The rain box around the camera, and how hard it falls.
 const BOX := Vector3(34.0, 14.0, 34.0)
 const DROPS := 2400
@@ -105,6 +106,13 @@ static func rain_at(hour: float, seed: int) -> float:
 ## How much of that rain is storm (0 .. 1): all of it on a storm walk.
 static func storm_at(hour: float, seed: int) -> float:
 	return rain_at(hour, seed) if kind(seed) == STORM else 0.0
+
+
+## The first light at the stern lasts into the walk. Rain breaks the stillness.
+static func swell_at(hour: float, wet: Vector2) -> float:
+	var breeze := smoothstep(0.0, 0.16, hour)
+	var sea := lerpf(DAWN_SWELL, 1.0, maxf(breeze, wet.x))
+	return lerpf(sea, STORM_SWELL, wet.y)
 
 
 ## The weather now: Vector2(rain, storm). None in the dream or the prologue; the
@@ -406,6 +414,13 @@ func _ready() -> void:
 	_thunder = AudioStreamPlayer.new()
 	_thunder.stream = THUNDER
 	add_child(_thunder)
+	_restore_swell()
+	Game.state_restored.connect(_restore_swell)
+
+
+func _restore_swell() -> void:
+	var hour := Game.time_target()
+	Sea.swell = swell_at(hour, now(hour))
 
 
 func _hour() -> float:
@@ -417,13 +432,15 @@ func _process(delta: float) -> void:
 	_t += delta
 	var t0 := clock
 	clock = fmod(clock + delta, 3600.0)
-	var w := now(_hour())
+	var hour := _hour()
+	var w := now(hour)
 	step(w.x, w.y)
 	# the grass (psx_sway) leans and ripples with the same wind as the rain
 	wind_now = grass_wind(w, gust(_t))
 	RenderingServer.global_shader_parameter_set(&"psx_wind", wind_now)
-	# the swell builds and lays over minutes, not at once (the menu snaps the sky)
-	Sea.swell = move_toward(Sea.swell, lerpf(1.0, STORM_SWELL, w.y), delta * 0.05)
+	# The night-to-dawn cut is hidden by a fade. During play the sea follows the wind gradually.
+	var target := swell_at(hour, w)
+	Sea.swell = target if Game.prologue else move_toward(Sea.swell, target, delta * 0.05)
 	if w.y >= BOLT_FROM and clock > t0:
 		for n in thunders(t0, clock):
 			_thunder.pitch_scale = lerpf(0.8, 1.1, _draw(n, 4))

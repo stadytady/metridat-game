@@ -152,14 +152,14 @@ const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sl
 ## long sleeves to the wrist, belted over a short skirt) and "hood" (a pointed
 ## cap, its cloth). Long hair falls from under the hood.
 const LOOKS := {
-	"potter": {"beard": 2, "hair": 1, "cloth": "chiton_ochre"},
+	"potter": {"beard": 2, "hair": 1, "cloth": "chiton_ochre", "smile": 0},
 	"turner": {"beard": 0, "hair": 0},
 	"fisher": {"beard": 1, "hair": 2},
 	"sailor": {"beard": 2, "hair": 0},
 	"carrier": {"beard": 1, "hair": 1},
 	"splicer": {"beard": 0, "hair": 1},
-	"actor": {"beard": 0, "hair": 1, "cloth": "chiton_red"},
-	"baker": {"woman": true, "kerchief": "cloth", "skirt": "long", "cloth": "chiton_dark"},
+	"actor": {"beard": 0, "hair": 1, "cloth": "chiton_red", "smile": 2},
+	"baker": {"woman": true, "kerchief": "cloth", "skirt": "long", "cloth": "chiton_dark", "smile": 1},
 	"water_carrier": {"woman": true, "kerchief": "chiton_dark", "skirt": "long", "cloth": "chiton_blue"},
 	"cottage_woman": {"woman": true, "kerchief": "chiton_dark", "skirt": "long", "cloth": "chiton_red"},
 	"scythian": {"beard": 2, "hair": 1, "cloth": "chiton_red", "trousers": "chiton_blue", "sleeves": true, "hood": "fleece"},
@@ -208,6 +208,12 @@ static func traits(look: Dictionary, seed: int) -> Dictionary:
 	var r_mantle := rng.randf()
 	var r_cut := rng.randf()
 	var r_mcloth := rng.randi()
+	var smile: int = [0, 0, 1, 2][rng.randi_range(0, 3)]
+	var eyes := rng.randi_range(0, 3)
+	var nose := rng.randi_range(0, NOSES.size() - 1)
+	l.get_or_add("smile", smile)
+	l.get_or_add("eyes", eyes)
+	l.get_or_add("nose", nose)
 	if not l.has("skin"):
 		# women keep more to the house: the lighter half of the tones
 		l["skin"] = SKINS[posmod(r_skin, 3)] if woman else SKINS[posmod(r_skin, SKINS.size())]
@@ -267,6 +273,7 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 	var tints := {}
 	if look.has("skin"):
 		tints["skin"] = look.skin
+		tints[face_of(look)] = look.skin
 	if look.has("hair_tint"):
 		tints[String(look.get("hair_mat", "hair"))] = look.hair_tint
 	if look.has("shade"):
@@ -296,6 +303,8 @@ static func build(root: Node3D, body_mat: String = "chiton", look: Dictionary = 
 		elif name != "head":
 			mi.scale = Vector3(lerpf(1.0, bw, 0.5), 1.0, lerpf(1.0, bw, 0.5))
 		j.add_child(mi)
+		if name == "pelvis":
+			j.set_meta(&"skirt", look.get("skirt", "long" if look.get("woman", false) else "short"))
 		if name == "head" and String(look.get("hat", "")) != "":
 			# its own mesh, so a load carried on the head can take its place (Npc)
 			var hk := MeshKit.new()
@@ -339,40 +348,75 @@ static func _hat(kit: MeshKit, kind: String) -> void:
 					Vector3(0, 0, 0.01), 1.0, true, "", false)
 
 
+## Clockwise around the body from the front. Each loop shares the next seam.
+static func _seam(y: float, width: float, depth: float, folds := 0.0, drop := 0.0,
+		sides := 12) -> PackedVector3Array:
+	var ring := PackedVector3Array()
+	for i in sides:
+		var a := TAU * i / sides
+		var r := 1.0 - folds * float(i % 2)
+		ring.append(Vector3(sin(a) * width * r, y - drop * (0.6 * cos(2 * a) + 0.4 * sin(3 * a)),
+				-cos(a) * depth * r))
+	return ring
+
+
+## UVs follow the weave around the body. Keep the woven trim at the actual hem.
+static func _drape(kit: MeshKit, mat: String, lower: PackedVector3Array, upper: PackedVector3Array,
+		bottom_v: float, top_v: float) -> void:
+	for i in lower.size():
+		var j := (i + 1) % lower.size()
+		var u := float(i) / lower.size()
+		var next := float(i + 1) / lower.size()
+		kit.quad(mat, lower[i], upper[i], upper[j], lower[j],
+				PackedVector2Array([Vector2(u, bottom_v), Vector2(u, top_v), Vector2(next, top_v), Vector2(next, bottom_v)]))
+
+
+static func _skirt(kit: MeshKit, cloth: String, skirt: String) -> void:
+	if skirt == "none":
+		kit.frustum(cloth, Vector3(0, -0.08, 0), Vector2(0.31, 0.21), Vector2(0.32, 0.2), 0.16)
+		kit.box("belt", Vector3(0, 0.07, 0), Vector3(0.33, 0.04, 0.215), [])
+		return
+	var long := skirt == "long"
+	var waist := _seam(0.045, 0.158, 0.112)
+	var hips := _seam(-0.084, 0.195, 0.147, 0.045)
+	var hem_y := -0.844 if long else -0.346
+	var width := 0.255 if long else 0.226
+	var hem := _seam(hem_y, width, 0.221, 0.095, 0.018)
+	var trim := _seam(hem_y + (0.043 if long else 0.025), width - 0.004, 0.217, 0.095, 0.018)
+	_drape(kit, "belt", waist, _seam(0.085, 0.148, 0.104), 0.1, 0.0)
+	_drape(kit, cloth, hips, waist, 0.25, 0.06)
+	_drape(kit, cloth, trim, hips, 0.85, 0.25 if long else 0.56)
+	_drape(kit, "hem", hem, trim, 0.1, 0.0)
+
+
+static func _tunic(kit: MeshKit, cloth: String, woman: bool) -> void:
+	var waist := _seam(-0.005, 0.157, 0.111, 0, 0, 8)
+	var shoulders := _seam(0.446, 0.212 if woman else 0.228, 0.132, 0, 0, 8)
+	var neck := _seam(0.512, 0.088, 0.078, 0, 0, 8)
+	neck[0].y -= 0.067
+	neck[0].z = -0.124
+	neck[1].y -= 0.022
+	neck[-1].y -= 0.022
+	_drape(kit, cloth, waist, shoulders, 0.76, 0.18)
+	_drape(kit, cloth, shoulders, neck, 0.18, 0.04)
+	_drape(kit, "skin", neck, _seam(0.575, 0.046, 0.047, 0, 0, 8), 0.12, 0.0)
+
+
 ## One body part, in its joint's frame (limbs hang down -y, the face looks -z).
 static func _segment(kit: MeshKit, name: String, cloth: String, look: Dictionary) -> void:
 	var woman: bool = look.get("woman", false)
 	match name:
 		"pelvis":
-			kit.frustum(cloth, Vector3(0, -0.08, 0), Vector2(0.36 if woman else 0.31, 0.21), Vector2(0.32, 0.2), 0.16)
-			kit.box("belt", Vector3(0, 0.07, 0), Vector3(0.33, 0.04, 0.215), [])
-			var skirt: String = look.get("skirt", "long" if woman else "short")
-			if skirt == "short":
-				# the tunic's hem flares over the thighs, a madder border at its edge
-				kit.frustum(cloth, Vector3(0, -0.32, 0), Vector2(0.42, 0.3), Vector2(0.32, 0.21), 0.26, ["top", "bottom"], 4)
-				kit.frustum("hem", Vector3(0, -0.34, 0), Vector2(0.425, 0.305), Vector2(0.42, 0.3), 0.03, ["top", "bottom"])
-			elif skirt == "long":
-				kit.frustum(cloth, Vector3(0, -0.84, 0), Vector2(0.46, 0.36), Vector2(0.34, 0.22), 0.8, ["top", "bottom"], 5)
-				kit.frustum("hem", Vector3(0, -0.86, 0), Vector2(0.465, 0.365), Vector2(0.46, 0.36), 0.03, ["top", "bottom"])
+			_skirt(kit, cloth, look.get("skirt", "long" if woman else "short"))
 		"chest":
-			var waist := Vector2(0.29 if woman else 0.31, 0.2)
-			var shoulders := Vector2(0.36 if woman else 0.4, 0.22)
-			kit.frustum(cloth, Vector3.ZERO, waist, shoulders, 0.44, ["bottom"], 3)
-			# shoulders sloping to the neck, then the neck itself
-			kit.frustum(cloth, Vector3(0, 0.44, 0), shoulders, Vector2(0.24, 0.17), 0.08, ["bottom"])
-			kit.lathe("skin", PackedVector2Array([Vector2(0.045, 0.5), Vector2(0.045, 0.57)]), 6, Vector3.ZERO, 1.0, true, "", true)
+			_tunic(kit, cloth, woman)
 			_mantle(kit, look)
 		"head":
-			kit.box("skin", Vector3(0, 0.13, 0), Vector3(0.19, 0.23, 0.21), [])
 			if look.get("shroud", false):
+				kit.box("skin", Vector3(0, 0.13, 0), Vector3(0.19, 0.23, 0.21), [])
 				return
-			# the face: a painted quad just proud of the front, uv 0..1 so the
-			# whole 32 px face lands on it, mirrored as seen from the front
-			var z := -0.1065
-			var x := 0.095
-			kit.quad(face_of(look), Vector3(x, 0.015, z), Vector3(-x, 0.015, z), Vector3(-x, 0.245, z), Vector3(x, 0.245, z),
-					PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]))
-			kit.box("skin", Vector3(0, 0.12, -0.118), Vector3(0.035, 0.05, 0.025), [])  # nose
+			_head(kit, look)
+			_mouth(kit, look)
 			_hair(kit, look)
 		"l_shoulder", "r_shoulder":
 			if look.get("sleeves", false):
@@ -381,12 +425,19 @@ static func _segment(kit: MeshKit, name: String, cloth: String, look: Dictionary
 			else:
 				kit.lathe("skin", PackedVector2Array([Vector2(0.038, -0.3), Vector2(0.046, 0.0)]), 6, Vector3.ZERO, 1.0, true, "", true)
 				# a short sleeve of the tunic over the top of the arm
-				kit.lathe(cloth, PackedVector2Array([Vector2(0.058, -0.13), Vector2(0.06, 0.03)]), 6, Vector3.ZERO, 1.0, true, "", true)
+				var inset := 0.034 if woman else 0.024
+				var sleeve := Vector3.RIGHT * (inset if name == "l_shoulder" else -inset)
+				kit.lathe(cloth, PackedVector2Array([Vector2(0.085, -0.125), Vector2(0.081, -0.022),
+						Vector2(0.048, 0.018)]), 8, sleeve, 1.0, true, "", true)
 		"l_elbow", "r_elbow":
 			kit.lathe(cloth if look.get("sleeves", false) else "skin",
 					PackedVector2Array([Vector2(0.034 if look.get("sleeves", false) else 0.03, -0.24), Vector2(0.042 if look.get("sleeves", false) else 0.038, 0.0)]),
 					6, Vector3.ZERO, 1.0, true, "", true)
-			kit.box("skin", Vector3(0, -0.285, -0.005), Vector3(0.05, 0.085, 0.03), [])  # hand
+			kit.frustum("skin", Vector3(0, -0.331, -0.006), Vector2(0.047, 0.033),
+					Vector2(0.058, 0.046), 0.099, ["top"])
+			var thumb := -0.026 if name == "r_elbow" else 0.026
+			kit.frustum("skin", Vector3(thumb, -0.297, -0.021), Vector2(0.016, 0.022),
+					Vector2(0.024, 0.026), 0.042, ["top"])
 		"l_hip", "r_hip":
 			var leg: String = look.get("trousers", "skin")
 			kit.lathe(leg, PackedVector2Array([Vector2(0.06 if leg != "skin" else 0.052, -0.44), Vector2(0.072 if leg != "skin" else 0.068, 0.0)]),
@@ -400,48 +451,144 @@ static func _segment(kit: MeshKit, name: String, cloth: String, look: Dictionary
 				kit.lathe("belt", PackedVector2Array([Vector2(0.05, -0.4), Vector2(0.052, -0.22)]), 6, Vector3.ZERO, 1.0, true, "", false)
 				kit.box("belt", Vector3(0, -0.415, -0.05), Vector3(0.085, 0.06, 0.21), [])
 			else:
-				kit.box("belt", Vector3(0, -0.415, -0.045), Vector3(0.075, 0.05, 0.2), [])  # a sandalled foot
+				# Only the instep and toes show above the leather.
+				kit.box("belt", Vector3(0, -0.415, -0.045), Vector3(0.083, 0.05, 0.2), [], {"top": "skin"})
+				kit.quad("belt", Vector3(-0.042, -0.386, -0.066), Vector3(0.042, -0.386, -0.066),
+						Vector3(0.042, -0.386, -0.102), Vector3(-0.042, -0.386, -0.102))
 
 
+## Half-width, bridge height, tip height and projection from the cheek plane.
+const NOSES := [
+	Vector4(0.013, 0.151, 0.116, 0.019),
+	Vector4(0.011, 0.145, 0.123, 0.014),
+	Vector4(0.012, 0.161, 0.108, 0.029),
+	Vector4(0.019, 0.148, 0.114, 0.023),
+]
+
+
+## One mirrored pair per eight-pixel strip. The lids sit just above the cheeks.
+static func _eyes(kit: MeshKit, look: Dictionary) -> void:
+	var style := clampi(int(look.get("eyes", 0)), 0, 3)
+	var u := style * 0.25
+	var gap: float = [0.026, 0.029, 0.024, 0.028][style]
+	for s: float in [-1, 1]:
+		var x := s * gap
+		var a := u if s > 0 else u + 0.25
+		var b := u + 0.25 if s > 0 else u
+		kit.quad(face_of(look), Vector3(x + 0.022, 0.131, -0.108), Vector3(x - 0.022, 0.131, -0.108),
+				Vector3(x - 0.022, 0.183, -0.108), Vector3(x + 0.022, 0.183, -0.108),
+				PackedVector2Array([Vector2(a, 13.0 / 32), Vector2(b, 13.0 / 32),
+						Vector2(b, 5.0 / 32), Vector2(a, 5.0 / 32)]))
+
+
+## The painted front shares its edges with the cheeks. Keep the UV seam below the eyes.
+static func _head(kit: MeshKit, look: Dictionary) -> void:
+	var chin := 0.044 if look.get("woman", false) else 0.052
+	var face := face_of(look)
+	var prev := PackedVector3Array()
+	var v := 1.0
+	for row: Vector3 in [Vector3(chin, 0.031, 0.062), Vector3(0.079, 0.102, 0.098), Vector3(0.071, 0.24, 0.088)]:
+		var y := row.y
+		var ring := PackedVector3Array([Vector3(row.x, y, -0.106), Vector3(-row.x, y, -0.106),
+				Vector3(-row.z, y, -0.049), Vector3(-row.z, y, 0.092),
+				Vector3(row.z, y, 0.092), Vector3(row.z, y, -0.049)])
+		var top := lerpf(13.0 / 32.0, 1.0, (0.24 - y) / 0.209)
+		if prev.is_empty():
+			for i in range(1, 5):
+				kit.tri("skin", ring[0], ring[i + 1], ring[i], Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+		else:
+			kit.quad(face, prev[0], prev[1], ring[1], ring[0],
+					PackedVector2Array([Vector2(0, v), Vector2(1, v), Vector2(1, top), Vector2(0, top)]))
+			for i in range(1, 6):
+				var j := (i + 1) % 6
+				kit.quad("skin", prev[i], prev[j], ring[j], ring[i])
+		prev = ring
+		v = top
+	for i in range(1, 5):
+		kit.tri("skin", prev[0], prev[i], prev[i + 1], Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+	_eyes(kit, look)
+	var style := clampi(int(look.get("nose", 0)), 0, NOSES.size() - 1)
+	var nose: Vector4 = NOSES[style]
+	var tip := Vector3(0, nose.z, -0.106 - nose.w)
+	var bridge := Vector3(0, nose.y, -0.106)
+	var half_bridge := Vector3.RIGHT * nose.x * 0.27
+	var half_tip := Vector3.RIGHT * nose.x * (0.32 if style == 2 else 0.56)
+	var left := Vector3(-nose.x, nose.z - 0.008, -0.106)
+	var right := Vector3(nose.x, nose.z - 0.008, -0.106)
+	kit.quad("skin", tip + half_tip, tip - half_tip, bridge - half_bridge, bridge + half_bridge)
+	kit.tri("skin", bridge + half_bridge, right, tip + half_tip, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+	kit.tri("skin", left, bridge - half_bridge, tip - half_tip, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+	kit.quad("skin", right, left, tip - half_tip, tip + half_tip)
+
+
+## Six points follow the same temples and nape as the skull, all in head space.
 static func _hair(kit: MeshKit, look: Dictionary) -> void:
 	var hm: String = look.get("hair_mat", "hair")
-	if look.get("woman", false):
-		var kerchief: String = look.get("kerchief", "")
-		if kerchief.is_empty():
-			# hair parted over the crown and falling down the back to the shoulders
-			kit.box(hm, Vector3(0, 0.25, 0.015), Vector3(0.205, 0.06, 0.225), [])
-			if look.get("bun", false):
-				# gathered up into a knot at the back of the head
-				kit.box(hm, Vector3(0, 0.15, 0.11), Vector3(0.19, 0.16, 0.04), [])
-				kit.box(hm, Vector3(0, 0.22, 0.15), Vector3(0.1, 0.09, 0.07), [])
-			else:
-				kit.box(hm, Vector3(0, 0.08, 0.112), Vector3(0.19, 0.3, 0.05), [])
-			return
-		# A kerchief tied close over the head, as on the vases: a cap just over the
-		# skull from the hairline back, a fold hanging over the nape, and the hair
-		# showing below it. Kept to the head's own width, so it reads as cloth on
-		# a head and not as a box sat on top of one.
-		kit.box(kerchief, Vector3(0, 0.235, 0.012), Vector3(0.2, 0.075, 0.22), [])
-		kit.box(kerchief, Vector3(0, 0.16, 0.108), Vector3(0.198, 0.13, 0.04), [])
-		kit.box(hm, Vector3(0, 0.03, 0.11), Vector3(0.15, 0.13, 0.045), [])
+	var woman: bool = look.get("woman", false)
+	var cut := int(look.get("hair", 0))
+	var cap: String = look.get("kerchief", look.get("hood", hm))
+	var full := woman or look.has("hood") or cut not in [2, 3]
+	var curl := cut == 1 and not woman and not look.has("hood")
+	var width := 0.116 if curl else 0.105
+	var high := 0.298 if curl else 0.281
+	var brow := 0.193 if curl else 0.202
+	var side := 0.086 if woman else (0.117 if curl else 0.15)
+	var nape := 0.054 if full else 0.093
+	var edge := PackedVector3Array([Vector3(0.081, brow, -0.112), Vector3(-0.081, brow, -0.112),
+			Vector3(-width, side, -0.057), Vector3(-width, nape, 0.105),
+			Vector3(width, nape, 0.105), Vector3(width, side, -0.057)])
+	var crown := PackedVector3Array([Vector3(0.083, 0.244, -0.116), Vector3(-0.083, 0.244, -0.116),
+			Vector3(-width, 0.24, -0.056), Vector3(-width, 0.236, 0.108),
+			Vector3(width, 0.236, 0.108), Vector3(width, 0.24, -0.056)])
+	var peak := Vector3(0, high, 0.006)
+	for i in 6:
+		var j := (i + 1) % 6
+		if not full and i not in [2, 3, 4]:
+			continue
+		if i == 0 and (woman or curl) and cap == hm:
+			var part := Vector3(0.012, brow + 0.018, -0.118)
+			kit.tri(cap, edge[i], part, crown[i], Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			kit.tri(cap, part, crown[j], crown[i], Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			kit.tri(cap, part, edge[j], crown[j], Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			kit.tri(cap, part, edge[i], Vector3(0, brow, -0.098), Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			kit.tri(cap, edge[j], part, Vector3(0, brow, -0.098), Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			kit.tri(cap, crown[i], crown[j], peak, Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			continue
+		kit.quad(cap, edge[i], edge[j], crown[j], crown[i])
+		if full:
+			kit.tri(cap, crown[i], crown[j], peak, Vector2.ZERO, Vector2(0.2, 0), Vector2(0.1, 0.15))
+		# Return the hairline into the skull so the lower edge is closed in profile.
+		var a := edge[i] * Vector3(0.68, 1, 0.67)
+		var b := edge[j] * Vector3(0.68, 1, 0.67)
+		kit.quad(cap, edge[j], edge[i], a, b)
+	if not full:
+		var back := 0.018 if cut == 2 else 0.065
+		kit.frustum(hm, Vector3(0, 0.211, back), Vector2(0.21, 0.214 - back * 2.0),
+				Vector2(0.142, 0.154 - back * 2.0), 0.049)
+	if woman:
+		if look.get("bun", false) and not look.has("kerchief"):
+			kit.lathe(hm, PackedVector2Array([Vector2(0.032, 0.16), Vector2(0.066, 0.208),
+					Vector2(0.028, 0.268)]), 6, Vector3(0, 0, 0.135), 1.0, true, "", true)
+		else:
+			kit.frustum(hm, Vector3(0, -0.064, 0.099), Vector2(0.132, 0.075), Vector2(0.196, 0.068), 0.188)
 		return
 	if look.has("hood"):
-		# the pointed cap: tight round the skull, rising to a soft point bent
-		# forward, side flaps over the ears; long hair down the back below it
-		var hood: String = look.hood
-		kit.box(hood, Vector3(0, 0.235, 0.012), Vector3(0.215, 0.09, 0.235), [])
-		kit.lathe(hood, PackedVector2Array([Vector2(0.1, 0.27), Vector2(0.06, 0.36), Vector2(0.015, 0.43)]), 6,
-				Vector3(0, 0.0, -0.01), 1.0, true, "", false)
-		for sx: float in [-1.0, 1.0]:
-			kit.box(hood, Vector3(sx * 0.105, 0.11, 0.02), Vector3(0.02, 0.2, 0.12), [])
-		kit.box(hm, Vector3(0, 0.07, 0.112), Vector3(0.17, 0.26, 0.05), [])
-	else:
-		_hair_style(kit, look)
-	match int(look.get("beard", 0)):
-		1:
-			kit.box(hm, Vector3(0, 0.02, -0.085), Vector3(0.16, 0.06, 0.05), [])
-		2:
-			kit.box(hm, Vector3(0, 0.0, -0.08), Vector3(0.19, 0.11, 0.07), [])
+		kit.lathe(cap, PackedVector2Array([Vector2(0.104, 0.242), Vector2(0.06, 0.36),
+				Vector2(0.012, 0.43)]), 6, Vector3(0, 0, -0.01), 1.0, true, "", true)
+		kit.frustum(hm, Vector3(0, -0.05, 0.104), Vector2(0.15, 0.046), Vector2(0.19, 0.065), 0.16)
+	elif cut == 4:
+		kit.frustum(hm, Vector3(0, -0.073, 0.115), Vector2(0.044, 0.046), Vector2(0.095, 0.082), 0.188)
+	var beard := int(look.get("beard", 0))
+	if beard > 0:
+		var length := 0.103 if beard == 2 else 0.049
+		kit.frustum(hm, Vector3(0, 0.064 - length, -0.09), Vector2(0.075, 0.054),
+				Vector2(0.143, 0.066), length)
+		for s: float in [-1, 1]:
+			var cheek := Vector3(s * 0.078, 0.126, -0.107)
+			var corner := Vector3(s * 0.071, 0.049, -0.121)
+			var lip := Vector3(s * 0.026, 0.063, -0.111)
+			kit.tri(hm, cheek, corner if s > 0 else lip, lip if s > 0 else corner,
+					Vector2.ZERO, Vector2(0.1, 0), Vector2(0, 0.1))
 
 
 ## A mantle (himation) over the tunic: for a man, a band of cloth from the left
@@ -452,36 +599,42 @@ static func _mantle(kit: MeshKit, look: Dictionary) -> void:
 	if m == "":
 		return
 	if look.get("woman", false):
-		kit.frustum(m, Vector3(0, 0.3, 0), Vector2(0.4, 0.25), Vector2(0.43, 0.26), 0.16, ["bottom"], 3)
+		var edge := _seam(0.349, 0.238, 0.164, 0.06)
+		edge[0].y = 0.214
+		edge[1].y = 0.282
+		edge[-1].y = 0.282
+		var fold := _seam(0.439, 0.237, 0.154)
+		fold[0].y = 0.383
+		_drape(kit, m, edge, fold, 0.98, 0.51)
+		_drape(kit, m, fold, _seam(0.508, 0.131, 0.124), 0.51, 0.32)
 		return
-	var was := kit.xform
-	kit.xform = was * Transform3D(Basis(Vector3(0, 0, 1), -0.62), Vector3(0.0, 0.26, 0.0))
-	kit.box(m, Vector3.ZERO, Vector3(0.13, 0.62, 0.245), [])
-	kit.xform = was
-	kit.box(m, Vector3(-0.15, 0.24, 0.115), Vector3(0.13, 0.46, 0.035), [])  # the end down the back
-	kit.box(m, Vector3(-0.17, 0.46, 0.0), Vector3(0.1, 0.06, 0.25), [])  # over the shoulder
+	# Each row runs across the wrap. The centre ridge follows the shoulder to the hip.
+	var rows := [
+		[Vector3(-0.174, 0.014, 0.069), Vector3(-0.095, -0.02, 0.137), Vector3(0, 0.012, 0.123)],
+		[Vector3(-0.211, 0.422, 0.062), Vector3(-0.138, 0.414, 0.137), Vector3(-0.056, 0.43, 0.139)],
+		[Vector3(-0.218, 0.49, 0), Vector3(-0.14, 0.525, 0), Vector3(-0.068, 0.51, 0)],
+		[Vector3(-0.21, 0.405, -0.094), Vector3(-0.135, 0.445, -0.152), Vector3(-0.057, 0.472, -0.139)],
+		[Vector3(-0.119, 0.21, -0.113), Vector3(-0.042, 0.264, -0.153), Vector3(0.062, 0.348, -0.129)],
+		[Vector3(0.048, 0.044, -0.111), Vector3(0.107, 0.127, -0.124), Vector3(0.156, 0.224, -0.084)],
+		[Vector3(0.151, 0.002, 0), Vector3(0.18, 0.069, 0), Vector3(0.18, 0.154, 0)],
+	]
+	for i in rows.size() - 1:
+		for j in 2:
+			var u := 0.46 * j
+			var v := 0.98 - i * 0.15
+			kit.quad(m, rows[i][j], rows[i][j+1], rows[i+1][j+1], rows[i+1][j],
+					PackedVector2Array([Vector2(u, v), Vector2(u + 0.46, v),
+					Vector2(u + 0.46, v - 0.15), Vector2(u, v - 0.15)]))
 
 
-static func _hair_style(kit: MeshKit, look: Dictionary) -> void:
-	var hm: String = look.get("hair_mat", "hair")
-	match int(look.get("hair", 0)):
-		1:  # curly: fuller on top and over the ears
-			kit.box(hm, Vector3(0, 0.26, 0.02), Vector3(0.23, 0.09, 0.25), [])
-			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.23, 0.18, 0.07), [])
-		2:  # thinning: a fringe of grey-dark at the back and sides
-			kit.box(hm, Vector3(0, 0.255, 0.05), Vector3(0.2, 0.035, 0.15), [])
-			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.21, 0.14, 0.05), [])
-		3:  # bald on top: only a fringe round the back and over the ears
-			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.21, 0.12, 0.05), [])
-			for sx: float in [-1.0, 1.0]:
-				kit.box(hm, Vector3(sx * 0.1, 0.15, 0.04), Vector3(0.025, 0.1, 0.1), [])
-		4:  # long, tied back at the nape
-			kit.box(hm, Vector3(0, 0.25, 0.02), Vector3(0.21, 0.07, 0.23), [])
-			kit.box(hm, Vector3(0, 0.12, 0.1), Vector3(0.2, 0.22, 0.05), [])
-			kit.box(hm, Vector3(0, 0.0, 0.13), Vector3(0.06, 0.16, 0.05), [])
-		_:  # cropped
-			kit.box(hm, Vector3(0, 0.25, 0.02), Vector3(0.21, 0.07, 0.23), [])
-			kit.box(hm, Vector3(0, 0.15, 0.1), Vector3(0.21, 0.16, 0.05), [])
+## Mouth variants share a strip above the forehead in each portrait tile.
+static func _mouth(kit: MeshKit, look: Dictionary) -> void:
+	var smile := clampi(int(look.get("smile", 0)), 0, 2)
+	var u := float(smile * 10 + 1) / 32.0
+	var end := u + 10.0 / 32.0
+	kit.quad(face_of(look), Vector3(0.031, 0.068, -0.108), Vector3(-0.031, 0.068, -0.108),
+			Vector3(-0.031, 0.096, -0.108), Vector3(0.031, 0.096, -0.108),
+			PackedVector2Array([Vector2(u, 0.155), Vector2(end, 0.155), Vector2(end, 0), Vector2(u, 0)]))
 
 
 ## The mysterious figure (the night street, the dream path): a standing body
@@ -530,8 +683,19 @@ static func _attach(joint: Node3D, kit: MeshKit) -> void:
 
 static func apply_pose(joints: Dictionary, pose: String, extra: Dictionary = {}) -> void:
 	var p: Dictionary = POSES.get(pose, {})
+	var pelvis: Node3D = joints.pelvis
+	var skirt: String = pelvis.get_meta(&"skirt", "none")
+	var stride := 1.0
+	if skirt != "none":
+		var swing: Vector3 = extra.get("l_hip", Vector3.ZERO)
+		var hem := pelvis.get_child(0) as MeshInstance3D
+		hem.rotation_degrees.y = swing.x * 0.45
+		stride = 0.27 if skirt == "long" else 0.7
 	for name: String in joints:
-		var deg: Vector3 = p.get(name, Vector3.ZERO) + extra.get(name, Vector3.ZERO)
+		var offset: Vector3 = extra.get(name, Vector3.ZERO)
+		if name in ["l_hip", "r_hip", "l_knee", "r_knee"]:
+			offset.x *= stride
+		var deg: Vector3 = p.get(name, Vector3.ZERO) + offset
 		(joints[name] as Node3D).rotation_degrees = deg
 	(joints["pelvis"] as Node3D).position.y = SEAT.get(pose, 0.92)
 

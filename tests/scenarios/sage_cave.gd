@@ -31,6 +31,9 @@ func run() -> void:
 	check(absf(p.y - SageCave.chamber_floor()) < 0.3, "the player stands at %.2f, not on the chamber floor (%.2f)" % [p.y, SageCave.chamber_floor()])
 	await seconds(0.5)
 	check(not weather.falling(), "it rains in the cave")
+	var bus := AudioServer.get_bus_index(&"LocalSounds")
+	check(bus > 0 and AudioServer.is_bus_effect_enabled(bus, 0), "no cave reverb")
+	check(player().footsteps.bus == &"LocalSounds", "steps bypass the cave reverb")
 	step("a word with the hermit, and oil for his lamp")
 	var low: float = cave.lamp().base_energy
 	await talk("sage")
@@ -45,4 +48,5 @@ func run() -> void:
 	check(await walk_to(Vector2(m.x - 2.5, m.z)), "the mouth does not let the player out")
 	await seconds(0.5)
 	check(weather.falling(), "the rain did not come back outside")
+	check(bus > 0 and not AudioServer.is_bus_effect_enabled(bus, 0), "echo follows player outside")
 	Game.weather_override = -1

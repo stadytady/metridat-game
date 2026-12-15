@@ -71,6 +71,7 @@ var _home := Vector3.ZERO
 var _waypoint := 0
 var _pause_left := 0.0
 var _stride := 0.0
+var _stride_length := STRIDE
 var _face := 0.0
 var _pose_now := ""
 var _step: AudioStreamPlayer3D
@@ -87,6 +88,9 @@ func _ready() -> void:
 	var key := npc_id if not npc_id.is_empty() else "%d,%d" % [roundi(position.x * 10.0), roundi(position.z * 10.0)]
 	# and traits of their own from the same key: skin, hair, build, a hat or mantle
 	joints = Figure.build(body, body_mat, look if not look.is_empty() else Figure.look_for(key), hash(key) | 1)
+	# A long tunic limits leg swing, so take shorter steps at the same patrol speed.
+	if joints.pelvis.get_meta(&"skirt") == "long":
+		_stride_length = 0.48
 	_sync_hat()
 	Figure.apply_pose(joints, pose)
 	if not solid:
@@ -216,7 +220,7 @@ func _pace(delta: float) -> bool:
 		global_position.y = Topo.surface(global_position.x, global_position.z)
 	var before := _stride
 	# a boy's stride is shorter than a man's
-	_stride = fposmod(_stride + step / (STRIDE * figure_scale), 1.0)
+	_stride = fposmod(_stride + step / (_stride_length * figure_scale), 1.0)
 	# two steps per stride: at the half, and at the wrap
 	if _step != null and ((before < 0.5 and _stride >= 0.5) or before > _stride):
 		_step.pitch_scale = randf_range(0.9, 1.1)

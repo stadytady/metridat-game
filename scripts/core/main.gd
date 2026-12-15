@@ -24,6 +24,9 @@ var native := false
 
 
 func _ready() -> void:
+	var mix := preload("res://scripts/core/world_audio.gd").new()
+	mix.name = "WorldAudio"
+	add_child(mix)
 	get_viewport().size_changed.connect(_fit)
 	Game.settings_changed.connect(_apply_settings)
 	if "--low-graphics" in OS.get_cmdline_user_args():

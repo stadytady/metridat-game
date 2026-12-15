@@ -14,6 +14,7 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform float texel_meters = 6.0;
 uniform float amplitude = 1.0;
+uniform float roughness_at_sea = 0.0;
 uniform float speed = 0.75;
 // The sea's clock, advanced by sea.gd, so scripts can sample the same waves
 // (Sea.height_at) and float ships on them.
@@ -27,6 +28,7 @@ uniform vec2 shore_z_range = vec2(-512.0, 512.0);
 // the hour: both come from DayCycle via global uniforms.
 global uniform vec3 psx_key_dir;
 global uniform vec3 psx_light_tint;
+global uniform vec4 psx_fog_color : source_color;
 uniform vec4 foam_color : source_color = vec4(0.84, 0.86, 0.80, 1.0);
 uniform vec4 crest_color : source_color = vec4(0.53, 0.66, 0.65, 1.0);
 
@@ -89,27 +91,46 @@ void vertex() {
 void fragment() {
 	vec2 uv = wpos.xz / texel_meters * uv_scale;
 	vec4 a = texture(albedo_tex, uv + vec2(sea_time * 0.010, sea_time * 0.004));
-	vec4 b = texture(albedo_tex, uv * 0.5 - vec2(sea_time * 0.006, -sea_time * 0.008));
+	vec2 cross_uv = vec2(uv.x + uv.y * 0.32, uv.y - uv.x * 0.32);
+	vec4 b = texture(albedo_tex, cross_uv * vec2(0.65, 0.36) + vec2(0.024, -0.01) * sea_time);
 	vec3 base = mix(a.rgb, b.rgb, 0.5) * tint.rgb;
+	float storm = max(0.0, roughness_at_sea);
+	float still = max(0.0, -roughness_at_sea);
+	float ripple = clamp((a.g + b.g - 0.10) * 5.0, 0.0, 1.0);
 
 	// flat facet normal from screen derivatives: one shade per polygon
 	vec3 n = normalize(cross(dFdy(wpos), dFdx(wpos)));
 	n *= sign(n.y);
 	float lit = clamp(dot(n, normalize(psx_key_dir)), 0.0, 1.0);
-	vec3 col = base * (0.62 + 0.75 * lit);
-	col = mix(col, crest_color.rgb, smoothstep(0.35, 0.8, crest) * 0.6);
+	vec3 col = base * (0.56 + 0.75 * lit + 0.24 * ripple);
+	col *= mix(vec3(1.0), vec3(0.55, 0.32, 0.28), storm);
+	col *= 1.0 + crest * (0.32 + storm * 0.52);
+	vec3 lip = crest_color.rgb * mix(1.0, 0.44, storm);
+	col = mix(col, lip, smoothstep(0.28, 0.78, crest) * 0.55);
+	// A low view catches the horizon colour between the small morning ripples.
+	if (still > 0.0) {
+		vec3 eye = normalize(CAMERA_POSITION_WORLD - wpos);
+		float grazing = pow(1.0 - clamp(eye.y, 0.0, 1.0), 3.0);
+		vec3 quiet = mix(vec3(0.032, 0.105, 0.144), base, 0.32);
+		quiet *= 0.92 + 0.15 * ripple + 0.06 * crest;
+		quiet = mix(quiet, psx_fog_color.rgb, grazing * (0.50 + 0.20 * ripple));
+		col = mix(col, quiet, still);
+	}
 
 	// foam: whitecaps on high crests + surf bands running to the waterline
-	float caps = smoothstep(0.62, 0.9, crest) * 0.8;
+	float broken = crest + (ripple - 0.4) * (0.11 + 0.16 * storm);
+	float caps = smoothstep(0.60 - 0.15 * storm, 0.88 - 0.17 * storm, broken) * 0.82;
 	float d = shore_d;
 	float bands = sin(d * 0.55 + sea_time * 1.9 * speed + sin(wpos.z * 0.05) * 1.5);
-	float surf = smoothstep(0.55, 0.95, bands) * (1.0 - smoothstep(4.0, 28.0, d)) * 0.85;
+	float surf = smoothstep(0.55, 0.95, bands + (ripple - 0.4) * 0.55 + crest * 0.4)
+			* (1.0 - smoothstep(4.0, 28.0, d)) * 0.85;
 	float edge = (1.0 - smoothstep(0.0, 2.5, d + a.r * 1.5)) * 0.9;
 	float foam = clamp(max(max(caps, surf), edge), 0.0, 1.0);
+	foam = mix(foam, edge * 0.16, still);
 	ivec2 p = ivec2(FRAGCOORD.xy);
 	float th = (BAYER[(p.y % 4) * 4 + (p.x % 4)] + 0.5) / 16.0;
 	if (foam > th) {
-		col = foam_color.rgb * mix(0.85, 1.05, lit);
+		col = foam_color.rgb * mix(0.85, 1.05, lit) * mix(vec3(1.0), vec3(0.31, 0.38, 0.46), storm);
 	}
 	ALBEDO = col * psx_light_tint;
 }

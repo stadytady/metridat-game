@@ -848,6 +848,30 @@ static func mirror(kit: MeshKit) -> void:
 	kit.box("bronze_old", Vector3(0, 0.016, 0.31), Vector3(0.04, 0.028, 0.03), [])     # the knob
 
 
+## Pane centre is the origin. Keep the cage separate from the light at the pier.
+static func lantern_frame(kit: MeshKit, metal: String, width: float, height: float, hook: float) -> void:
+	var y := height * 0.5
+	var rib := width * 0.105
+	var brim := Vector2.ONE * (width + rib * 3.0)
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.5, 0.5]:
+			kit.box(metal, Vector3(x * width, 0, z * width), Vector3(rib, height, rib), ["top", "bottom"])
+	kit.frustum(metal, Vector3(0, -y - rib * 2, 0), brim * 0.66, brim, rib * 2)
+	kit.box(metal, Vector3(0, y + rib * 0.5, 0), Vector3(brim.x, rib, brim.y), ["top"])
+	var peak := y + rib * 3
+	kit.frustum(metal, Vector3(0, y + rib, 0), brim, brim * 0.42, rib * 2, ["bottom"])
+	beam_chain(kit, metal, [Vector3(-width * 0.22, peak, 0), Vector3(0, hook, 0),
+			Vector3(width * 0.22, peak, 0)], rib * 0.8)
+
+
+## Clay reservoir with a rolled lip and a short wick reaching the particle emitter.
+static func lamp_bowl(kit: MeshKit, at: Vector3) -> void:
+	kit.lathe("clay", PackedVector2Array([Vector2(0.048, 0), Vector2(0.096, 0.032),
+			Vector2(0.076, 0.058), Vector2(0.084, 0.07), Vector2(0.061, 0.07)]), 8,
+			at, 1.0, true, "dark", true)
+	kit.box("dark", at + Vector3(0, 0.084, 0), Vector3(0.019, 0.032, 0.019), ["bottom"])
+
+
 ## Bronze lampstand with a clay oil lamp on top (flame at FLAME_Y["lampstand"]).
 static func lampstand(kit: MeshKit) -> void:
 	for i in 3:
@@ -855,17 +879,20 @@ static func lampstand(kit: MeshKit) -> void:
 		kit.xform = align_y(Vector3(cos(ang) * 0.22, 0, sin(ang) * 0.22), Vector3(0, 0.18, 0))
 		kit.box("bronze", Vector3(0, 0.13, 0), Vector3(0.04, 0.26, 0.04), [])
 	kit.xform = Transform3D.IDENTITY
-	kit.lathe("bronze", PackedVector2Array([Vector2(0.035, 0.15), Vector2(0.025, 1.25), Vector2(0.11, 1.3)]), 6,
+	kit.lathe("bronze", PackedVector2Array([Vector2(0.055, 0.15), Vector2(0.055, 0.2),
+			Vector2(0.031, 0.23), Vector2(0.025, 1.19), Vector2(0.048, 1.21),
+			Vector2(0.036, 1.24), Vector2(0.115, 1.28), Vector2(0.115, 1.3)]), 6,
 			Vector3.ZERO, 1.0, true, "bronze", true)
-	kit.lathe("clay", PackedVector2Array([Vector2(0.05, 1.3), Vector2(0.08, 1.33), Vector2(0.06, 1.37)]), 6,
-			Vector3.ZERO, 1.0, true, "dark", true)
-	kit.box("clay", Vector3(0.1, 1.355, 0), Vector3(0.07, 0.025, 0.03), [])
+	lamp_bowl(kit, Vector3.UP * 1.3)
 
 
 ## Wooden post with a bronze torch cup (flame at FLAME_Y["torch_post"]).
 static func torch_post(kit: MeshKit) -> void:
 	kit.box("wood", Vector3(0, 0.9, 0), Vector3(0.11, 1.8, 0.11), ["bottom"])
-	kit.lathe("bronze", PackedVector2Array([Vector2(0.05, 1.78), Vector2(0.12, 1.92)]), 6,
+	for y: float in [1.61, 1.765]:
+		kit.box("bronze", Vector3.UP * y, Vector3(0.129, 0.035, 0.129), [])
+	kit.lathe("bronze", PackedVector2Array([Vector2(0.063, 1.78), Vector2(0.12, 1.89),
+			Vector2(0.135, 1.895), Vector2(0.135, 1.92), Vector2(0.104, 1.92)]), 8,
 			Vector3.ZERO, 1.0, true, "dark", true)
 
 

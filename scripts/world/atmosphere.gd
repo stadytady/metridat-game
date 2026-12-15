@@ -38,9 +38,6 @@ var _flash := 0.0
 func _ready() -> void:
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = preload("res://assets/shaders/psx_sky.gdshader")
-	sky_mat.set_shader_parameter("day_tex", preload("res://assets/textures/sky.png"))
-	sky_mat.set_shader_parameter("dusk_tex", preload("res://assets/textures/sky_dusk.png"))
-	sky_mat.set_shader_parameter("night_tex", preload("res://assets/textures/sky_night.png"))
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -131,8 +128,20 @@ func apply(hour: float) -> void:
 	env.fog_depth_end = k.fog_end
 	env.fog_sky_affect = k.fog_sky  # in the dream the fog swallows the stars too
 	sky_mat.set_shader_parameter("weights", k.sky_weights)
+	# Shadows stop at one degree. The visible disc continues below the horizon.
+	sky_mat.set_shader_parameter("sun_dir", Basis.from_euler(Vector3(
+			deg_to_rad(-float(k.sun_elevation)), deg_to_rad(SUN_YAW), 0)).z)
+	sky_mat.set_shader_parameter("moon_dir", moon.global_transform.basis.z)
+	sky_mat.set_shader_parameter("weather", w)
+	_set_sky_haze(env.fog_light_color)
 	var tint: Color = k.light_tint
 	RenderingServer.global_shader_parameter_set(&"psx_light_tint", Vector3(tint.r, tint.g, tint.b))
 	RenderingServer.global_shader_parameter_set(&"psx_fog_color", k.fog_color)
 	var key := sun if sun.visible else moon
 	RenderingServer.global_shader_parameter_set(&"psx_key_dir", key.global_transform.basis.z)
+
+
+func _set_sky_haze(color: Color) -> void:
+	# Both renderers mix sky colours in linear space before presentation.
+	var linear := color.srgb_to_linear()
+	sky_mat.set_shader_parameter("haze", Vector3(linear.r, linear.g, linear.b))

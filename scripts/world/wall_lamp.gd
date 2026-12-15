@@ -15,10 +15,12 @@ var _ignite: AudioStreamPlayer3D
 func _ready() -> void:
 	add_to_group(&"wall_lamp")
 	var kit := MeshKit.new()
-	# iron bracket and the dish of the lamp
-	kit.box("dark", Vector3(0, 0.06, 0.06), Vector3(0.06, 0.06, 0.34), ["bottom"], {})
-	kit.box("dark", Vector3(0, 0.18, 0.2), Vector3(0.05, 0.24, 0.05), ["bottom"], {})
-	kit.box("clay", Vector3(0, 0.3, 0.2), Vector3(0.2, 0.08, 0.2), ["bottom"], {})
+	kit.box("dark", Vector3(0, 0.13, -0.035), Vector3(0.08, 0.28, 0.09), [])
+	kit.box("dark", Vector3(0, 0.23, 0.11), Vector3(0.045, 0.04, 0.25), [])
+	Props.beam_chain(kit, "dark", [Vector3(0, 0.04, 0), Vector3(0, 0.22, 0.2)], 0.03)
+	kit.lathe("dark", PackedVector2Array([Vector2(0.035, 0.24), Vector2(0.106, 0.27)]),
+			6, Vector3(0, 0, 0.2), 1.0, true, "dark", true)
+	Props.lamp_bowl(kit, Vector3(0, 0.27, 0.2))
 	var mi := MeshInstance3D.new()
 	mi.mesh = kit.commit()
 	add_child(mi)
