@@ -424,16 +424,21 @@ func _ready() -> void:
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	var kit := MeshKit.new()
 	var glow := MeshKit.new()
+	# door relief (straps, frames, rivets, hinges, handles) in a kit of its own:
+	# three centimetres of bronze cast no shadow anyone sees, and the shadow pass
+	# draws every triangle again - the door faces stay in `kit` and do cast
+	var relief := MeshKit.new()
 	var houses := plan()
 	var cottage := _pick_cottage(houses)
 	if cottage:
 		cottage["opts"]["cottage"] = true
 	for hs: Dictionary in houses:
-		_house(kit, glow, hs)
+		_house(kit, glow, hs, relief)
 	_walls(kit)
 	_herms(kit, houses)
 	_wall_props(kit, houses)
 	add_child(kit.build("Backdrop"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(relief.build("DoorRelief")))
 	_glow = glow.build("WindowGlow")
 	add_child(_glow)
 	_lanes(houses)
@@ -475,7 +480,7 @@ func _voices(houses: Array) -> void:
 	add_child(voices)
 
 
-func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary) -> void:
+func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary, relief: MeshKit) -> void:
 	var basis := Basis.from_euler(Vector3(0, hs.yaw, 0))
 	var center := Vector3(hs.pos.x, 0, hs.pos.y)
 	var lo := INF
@@ -506,6 +511,7 @@ func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary) -> void:
 	opts["steps"] = clampi(roundi((front.y - Topo.terrain(door_at.x, door_at.z)) / Arch.FLOOR_STEP), 0, 2)
 	opts["drop"] = maxf(front.y - lo, 0.0) + 1.0
 	opts["glow"] = glow
+	opts["relief"] = relief
 	hs["front"] = front
 	var xf := Transform3D(basis, front)
 	if opts.get("cottage", false):
