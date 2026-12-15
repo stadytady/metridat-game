@@ -334,6 +334,49 @@ static func wall_props(houses: Array) -> Array:
 	return out
 
 
+## Flowers in terracotta pots by a doorstep: one house in three, on the side of
+## the door the wall props left free. What a Greek house kept instead of a flower
+## bed - a pot or two of roses, violets or lilies against the plaster.
+## [{pos, kind, count, dir}] - `dir` runs along the wall, to stand a second pot.
+const FLOWER_POT_EVERY := 3
+const POT_KINDS := ["rose", "violet", "lily"]
+
+static func flower_pots(houses: Array) -> Array:
+	var out := []
+	for hs: Dictionary in houses:
+		if not hs.opts.get("door", true):
+			continue
+		var s := hash(int(hs.opts.get("seed", 0)) * 41 + 3)
+		if posmod(s, FLOWER_POT_EVERY) != 0:
+			continue
+		var basis := Basis.from_euler(Vector3(0, hs.yaw, 0))
+		var front := Vector3(hs.pos.x, 0, hs.pos.y) + basis * Vector3(0, 0, hs.d / 2.0)
+		# the side of the door a wall prop already took, if any: the pot goes to
+		# the other one, so a bench and a flower pot never stand in each other
+		var ps := hash(int(hs.opts.get("seed", 0)) * 7 + 11)
+		var taken := 0.0
+		if posmod(ps, 2) == 0:
+			taken = 1.0 if posmod(ps >> 6, 2) == 0 else -1.0
+		var side := -taken if taken != 0.0 else (1.0 if posmod(s >> 7, 2) == 0 else -1.0)
+		var dx: float = clampf(float(hs.opts.get("door_x", 0.0)) + side * 0.98, -hs.w / 2.0 + 0.5, hs.w / 2.0 - 0.5)
+		var at := front + basis * Vector3(dx, 0, 0.3)
+		at.y = Topo.terrain(at.x, at.z)
+		out.append({"pos": at, "kind": POT_KINDS[posmod(s >> 3, POT_KINDS.size())],
+				"count": 1 + posmod(s >> 5, 2), "dir": basis.x})
+	return out
+
+
+## The pots themselves, into a kit of their own (built shadowless: a pot of
+## flowers throws no shadow anyone sees, and the shadow pass would draw it again).
+func _gardens(gk: MeshKit, houses: Array) -> void:
+	var rng := RandomNumberGenerator.new()
+	for p: Dictionary in flower_pots(houses):
+		rng.seed = hash(int(float(p.pos.x) * 100.0) * 31 + int(float(p.pos.z) * 100.0))
+		for i in int(p.count):
+			var at: Vector3 = p.pos + (p.dir as Vector3) * (0.3 * float(i)) - (p.dir as Vector3) * (0.15 * float(int(p.count) - 1))
+			Arch.flower_pot(gk, at, String(p.kind), rng)
+
+
 
 
 ## Wall lamps beside the doors of the back lanes: one house in nine, seeded, and
@@ -439,6 +482,10 @@ func _ready() -> void:
 	_wall_props(kit, houses)
 	add_child(kit.build("Backdrop"))
 	add_child(preload("res://scripts/world/world.gd").shadowless(relief.build("DoorRelief")))
+	# flowers in pots by the doorsteps, shadowless like the rest of the planting
+	var garden := MeshKit.new()
+	_gardens(garden, houses)
+	add_child(preload("res://scripts/world/world.gd").shadowless(garden.build("FlowerPots", &"dirt")))
 	_glow = glow.build("WindowGlow")
 	add_child(_glow)
 	_lanes(houses)
