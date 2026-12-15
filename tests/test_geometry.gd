@@ -74,6 +74,18 @@ func test_blob_faces_outward() -> void:
 	_faces_outward(kit.commit(), Vector3(3, 1, 2), "blob")
 
 
+func test_lantern_frame_reaches_its_hook() -> void:
+	var kit := MeshKit.new()
+	kit.xform.origin = Vector3(2, 1, -3)
+	var at := kit.xform
+	Props.lantern_frame(kit, "bronze", 0.18, 0.2, 0.26)
+	var bounds := kit.commit().get_aabb()
+	check(kit.xform == at, "the frame displaced the panes")
+	check(bounds.position.y < at.origin.y - 0.1, "the foot stops above the pane bottom")
+	check(bounds.end.y >= at.origin.y + 0.26, "the lantern hangs in mid-air")
+	check(bounds.size.x > 0.18 and bounds.size.z > 0.18, "the panes protrude through the frame")
+
+
 func test_all_props_build() -> void:
 	for name: String in Props.MODELS + Props.EXTRA:
 		var kit := Props.build(name)

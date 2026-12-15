@@ -156,12 +156,9 @@ func _lantern() -> void:
 	lantern.name = "Lantern"
 	lantern.position = at + Vector3(0, 0.98, -0.14)
 	var lk := MeshKit.new()
-	Props.beam_chain(lk, "dark", [Vector3(0,0.12,-0.05), Vector3(0,0.2,0), Vector3(0,0.12,0.05)], 0.012)
-	for s: float in [-1.0, 1.0]:
-		lk.box("lead", Vector3(0,0.03,0.055*s), Vector3(0.014,0.19,0.014), [])
-	lk.box("lead", Vector3(0, 0.13, 0), Vector3(0.12, 0.03, 0.12), [])
-	lk.box("flame", Vector3(0, 0.03, 0), Vector3(0.08, 0.16, 0.08), [])
-	lk.box("lead", Vector3(0, -0.06, 0), Vector3(0.12, 0.03, 0.12), [])
+	lk.xform = Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 0))
+	Props.lantern_frame(lk, "lead", 0.09, 0.16, 0.17)
+	lk.box("flame", Vector3.ZERO, Vector3(0.09, 0.16, 0.09), ["top", "bottom"])
 	var glass := MeshInstance3D.new()
 	glass.mesh = lk.commit()
 	lantern.add_child(glass)

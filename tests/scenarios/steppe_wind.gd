@@ -18,6 +18,13 @@ func run() -> void:
 	step("a fair wind over the steppe")
 	await seconds(1.0)
 	var fair: float = weather.wind_now
+	var leaves: AudioStreamPlayer = main().world.get_node("Ambience/Leaves")
+	var night: AudioStreamPlayer = main().world.get_node("Ambience/Crickets")
+	var market: AudioStreamPlayer3D = main().world.get_node("Ambience/Market")
+	var rustle := leaves.volume_db
+	var chatter := market.volume_db
+	check(leaves.playing and leaves.bus == &"Outside" and rustle > -55.0, "trees are silent")
+	check(night.volume_db < -60.0, "crickets in daytime")
 	check(fair > 0.5 and fair < 1.5, "the fair-day wind is %.2f" % fair)
 	await shot("steppe_wind_a")
 	await seconds(1.6)
@@ -28,3 +35,8 @@ func run() -> void:
 	var storm: float = weather.wind_now
 	check(storm > fair * 1.6, "the storm does not blow harder: %.2f against %.2f" % [storm, fair])
 	Game.weather_override = -1
+	check(leaves.volume_db > rustle + 3.0, "the storm does not stir the leaves")
+	Game.time_override = 1.0
+	await seconds(2.4)
+	check(night.volume_db > -50.0 and market.volume_db < chatter - 15.0, "no change after dusk")
+	Game.time_override = -1.0

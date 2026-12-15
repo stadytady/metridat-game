@@ -783,10 +783,12 @@ SR = 22050
 
 
 LOOPS = {"wind", "waves", "fire", "dream_drone", "market", "wheel", "cicada", "symposium", "chorus", "rain", "gale",
-         "music_title", "hoop"}
+         "music_title", "hoop", "lapping", "breakers", "leaves", "crickets"}
 
 
 def write_wav(name: str, x: np.ndarray) -> None:
+    if not np.isfinite(x).all() or not np.any(np.abs(x) > 1 / 32000):
+        raise ValueError(f"{name}: invalid or silent audio")
     x = np.clip(x, -1, 1)
     data = (x * 32000).astype("<i2").tobytes()
     with wave.open(str(AUD / f"{name}.wav"), "wb") as w:
@@ -1098,50 +1100,48 @@ def door_creak(rng):
 
 
 def faces(rng):
-    """Four 32x32 faces for the figures' heads, front on: clean-shaven, a short
-    beard, a full beard, a woman. Brows, eyes with a dark pupil, the shadow down
-    one side of the nose, a mouth; beards in the hair's colours with a little
-    stubble noise. Same skin ramp as the body, so the face sits on the head."""
-    s = 32
-    skin = ["#6e4630", "#8a5a3c", "#a2704c", "#b8865e"]
-    hair = ["#140e0a", "#22180f", "#33241a"]
+    """32 px portraits. Hair and beard colour come from the sculpted silhouette."""
+    y, x = np.indices((32, 32))
+    side = np.minimum(x, 31 - x)
     for name in ["face_bare", "face_short", "face_beard", "face_woman"]:
-        field = 0.62 + (vnoise(s, 4, rng) - 0.5) * 0.2
-        rgb = ramp(field, skin)
-        dark = hexc("#2a1a12")
-        hair_field = ramp(0.5 + (vnoise(s, 6, rng) - 0.5) * 0.6, hair)
-        if name != "face_woman":
-            rgb[0:4, :] = hair_field[0:4, :]  # a fringe under the hair block
-        else:
-            rgb[0:3, :] = hair_field[0:3, :]
-            for x0, x1 in ((0, 3), (29, 32)):
-                rgb[0:22, x0:x1] = hair_field[0:22, x0:x1]  # hair down the sides
-        rgb[10:12, 7:13] = dark  # brows
-        rgb[10:12, 19:25] = dark
-        for cx in (10, 21):
-            rgb[13:15, cx - 2:cx + 3] = hexc("#d8ccb8")
-            rgb[13:15, cx:cx + 1] = hexc("#1a120c")
-        if name == "face_woman":
-            rgb[12, 7:13] = dark  # lashes
-            rgb[12, 19:25] = dark
-        rgb[14:21, 16:18] = ramp(np.full((7, 2), 0.15), skin)  # the nose's shadow side
-        rgb[20, 14:18] = hexc("#5a3424")
-        lips = "#8a3a2c" if name == "face_woman" else "#5a2a20"
-        rgb[24, 12:20] = hexc(lips)
-        if name == "face_woman":
-            rgb[25, 13:19] = hexc("#a04a38")
+        woman = name == "face_woman"
+        field = 0.79 - 0.24 * (side < 4) - 0.13 * (side < 2)
+        field -= 0.15 * (y < 6) + 0.12 * (y > 27)
+        field += (vnoise(32, 4, rng) - 0.5) * 0.12
+        rgb = ramp(field, ["#764632", "#93583b", "#af734e", "#c98c61", "#e0a879"], 0.18)
+        # Keep cheek colour under the separate eye and mouth tiles.
+        rgb[(side >= 4) & (side < 11) & (y >= 17) & (y <= 19)] = hexc("#c37c59" if woman else "#bd8059")
         if name in ("face_short", "face_beard"):
-            top = 22 if name == "face_short" else 18
-            beard = hair_field.copy()
-            mask = np.zeros((s, s), bool)
-            mask[top:, 4:28] = True
-            if name == "face_beard":
-                mask[13:, 1:6] = True
-                mask[13:, 26:31] = True
-            mask[23:26, 12:20] = False  # the mouth shows through
-            stubble = rng.random((s, s)) < 0.15
-            rgb[mask & ~stubble] = beard[mask & ~stubble]
-            rgb[24, 12:20] = hexc("#3a1a14")
+            # Soft stubble joins the tinted beard below the mouth.
+            line = (16 if name == "face_beard" else 19) + np.minimum(side, 10)
+            mask = (y >= line) | ((y == 22) & (side >= 11))
+            rgb[mask] = ramp(vnoise(32, 8, rng), ["#563829", "#714937", "#845640"], 0.15)[mask]
+        # Rows 0-4 hold three mouths, 5-12 hold four mirrored eye designs.
+        rgb[13:] = rgb[np.rint(np.linspace(0, 31, 19)).astype(int)]
+        rgb[:13] = hexc("#c98c61")
+        eyes = [
+            (".bbbbb..", "b.....b.", "........", ".llllll.", "..w*pw..", "..siii.."),
+            ("..bbb...", ".b...bb.", "........", "..llll..", ".lw*piw.", "..wipiw.", "...sss.."),
+            ("........", ".bbbbbb.", "......b.", "........", ".llllll.", "..w*pw.."),
+            ("...bbb..", ".bb...b.", "........", ".lll....", "..w*pll.", "...iiiw.", "....ss.."),
+        ]
+        palette = dict(b="#502d21", l="#40271f", w="#efd8b9", s="#d29972", p="#211916")
+        palette["*"] = "#f8dfa9"
+        for i, rows in enumerate(eyes):
+            palette["i"] = ("#623921", "#506047", "#372820", "#78542a")[i]
+            for dy, row in enumerate(rows):
+                for dx, mark in enumerate(row):
+                    if mark != ".":
+                        rgb[5 + dy, 8 * i + dx] = hexc(palette[mark])
+        for i, line in enumerate(((2, 2, 2, 2, 2, 2, 2, 2),
+                                  (1, 2, 2, 2, 2, 2, 2, 1),
+                                  (1, 1, 2, 2, 2, 2, 1, 1))):
+            start = 2 + i * 10
+            for dx, row in enumerate(line):
+                rgb[row, start + dx] = hexc("#803d30" if woman else "#71392b")
+            rgb[3, start + 2:start + 6] = hexc("#b85d4d" if woman else "#ab694d")
+            if i == 2:
+                rgb[2, start + 2:start + 6] = hexc("#e3b999")
         save(name, rgb)
 
 
@@ -1726,9 +1726,56 @@ def main() -> None:
              ["#65402b", "#81543a", "#9d704d", "#b68760", "#cc9e76", "#dfb689", "#f0d7aa"], 138)
     dig_soil(np.random.default_rng(571), "dig_loose",
              ["#513322", "#684327", "#835837", "#996943", "#b07f53", "#c69465", "#debe8c"], 240)
+    shore_beds(np.random.default_rng(572))
+    grove_beds(np.random.default_rng(573))
+    dig_sounds(np.random.default_rng(574))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")
+
+
+def shore_beds(rng):
+    n = SR * 11
+    t = np.arange(n) / SR
+    # Circular distance lets the backwash run across the loop boundary.
+    for storm, name in enumerate(("lapping", "breakers")):
+        wash = np.zeros(n)
+        for centre in np.linspace(0, 11, 5 if storm else 12, endpoint=False):
+            dt = (t - centre - rng.uniform(0, 0.6)) % 11
+            wash += (1 - np.exp(-dt * 13)) * np.exp(-dt * (1 if storm else 4)) * rng.uniform(.4, 1)
+        foam = bandpass(rng.standard_normal(n), 480, 4500 if storm else 1900)
+        body = bandpass(rng.standard_normal(n), 55 if storm else 170, 390)
+        x = foam * wash + body * (0.25 + wash) * (3.4 if storm else 1.3)
+        write_wav(name, norm(x, .78 if storm else .44))
+
+
+def grove_beds(rng):
+    n = SR * 9
+    leaves = bandpass(rng.standard_normal(n), 850, 5800)
+    flutter = periodic_env(n, 37, rng) * .3 + periodic_env(n, 7, rng) * .5
+    write_wav("leaves", norm(leaves * (.25 + flutter), .48))
+    night = np.zeros(n)
+    t = np.arange(int(.19 * SR)) / SR
+    for start in (.32, .67, 1.03, 2.98, 3.28, 5.72, 6.09, 6.44, 7.95):
+        i = int(start * SR)
+        song = np.sin(2 * np.pi * rng.uniform(3650, 3780) * t)
+        night[i:i+len(t)] += song * np.sin(np.pi * 24 * t)**6 * np.hanning(len(t)) * rng.uniform(.4, 1)
+    write_wav("crickets", norm(night, .19))
+
+
+def dig_sounds(rng):
+    for i in range(3):
+        t = np.arange(int(.56 * SR)) / SR
+        thud = bandpass(rng.standard_normal(len(t)), 85, 570) * np.exp(-34*t)
+        impact = norm(thud, .74) + .17 * np.sin(2*np.pi*rng.uniform(880, 1100)*t) * np.exp(-27*t)
+        for at in rng.uniform(.035, .46, 34):
+            d = np.maximum(0, t-at)
+            impact += np.sin(2*np.pi*rng.uniform(370, 2600)*d) * np.exp(-190*d) * .09 * (1.1-2*at)
+        write_wav(f"pick_{i}", norm(impact * np.minimum(1, t*900), .8))
+        t = np.arange(int(.29 * SR)) / SR
+        bristles = bandpass(rng.standard_normal(len(t)), 680, 6200)
+        grains = np.abs(lowpass(rng.standard_normal(len(t)), 86))
+        write_wav(f"brush_{i}", norm(bristles * (.08 + grains) * np.hanning(len(t)), .6))
 
 
 def symposium(rng):
@@ -1888,7 +1935,7 @@ def creak(rng):
     out = np.zeros(n)
     for at, ln in ((0.05, 0.7), (0.9 + rng.uniform(0, 0.2), 0.55), (1.6 + rng.uniform(0, 0.2), 0.6)):
         i0, i1 = int(at * SR), min(n, int((at + ln) * SR))
-        tt = t[i0:i1] - at
+        tt = t[i0:i1] - t[i0]
         f0 = rng.uniform(70, 110) * (1 + 0.35 * np.sin(np.pi * tt / ln) + 0.05 * np.sin(2 * np.pi * 9 * tt))
         ph = 2 * np.pi * np.cumsum(f0) / SR
         # friction: a sawtooth-ish rub, its grain from noise bursts at the stick-slip rate
@@ -1925,7 +1972,7 @@ def hail(rng):
     out = np.zeros(n)
     for at, ln, f_hi, f_lo, gain in ((0.05, 1.2, 190.0, 140.0, 1.0), (1.5, 0.8, 170.0, 150.0, 0.55)):
         i0, i1 = int(at * SR), min(n, int((at + ln) * SR))
-        tt = t[i0:i1] - at
+        tt = t[i0:i1] - t[i0]
         f0 = f_hi + (f_lo - f_hi) * (tt / ln) ** 1.3
         f0 = f0 * (1 + 0.012 * np.sin(2 * np.pi * 5.5 * tt))
         ph = 2 * np.pi * np.cumsum(f0) / SR

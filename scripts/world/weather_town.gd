@@ -31,7 +31,6 @@ var _puddles: Array[MeshInstance3D] = []
 var _roof: Array[AudioStreamPlayer3D] = []
 var _drip: Array[AudioStreamPlayer3D] = []
 var _atm: Node
-var _market: AudioStreamPlayer3D
 var _fishing: Node
 var _steppe: Node
 var _scythians: Node
@@ -154,13 +153,6 @@ func step(w: Vector2, wet: float) -> void:
 			p.scale = Vector3(r, 1.0, r)
 	_level(_roof, roof_level(w.x), "")
 	_level(_drip, drip_level(w.x, wet), "CAP_DRIP")
-	if _market == null:
-		# the ambience is built after this node: look it up once it exists
-		var amb := get_parent().get_node_or_null("Ambience")
-		if amb != null:
-			_market = amb.get_node_or_null("Market") as AudioStreamPlayer3D
-	if _market != null:
-		_market.volume_db = market_db(w.x)
 	if _fishing != null and _fishing.has_method("net") and _fishing.net() != null:
 		Weather.settle(_fishing.net(), not Weather.storm_on(w))
 	if _steppe != null:

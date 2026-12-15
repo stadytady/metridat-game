@@ -233,6 +233,16 @@ func test_the_menu_forces_the_weather() -> void:
 	Game.dreaming = was[2]
 
 
+func test_dawn_calm_gives_way_to_wind() -> void:
+	var dawn := W.swell_at(Prologue.DAWN_HOUR, Vector2.ZERO)
+	var rising := W.swell_at(DayCycle.target_for(1, 19), Vector2.ZERO)
+	check(dawn > 0.0 and dawn < 0.2, "dawn needs a small ripple")
+	check(dawn < rising and rising < 1.0, "the first find should ease out of calm")
+	check(is_equal_approx(W.swell_at(0.2, Vector2.ZERO), 1.0), "the day stays calm")
+	check(is_equal_approx(W.swell_at(0.0, Vector2(1, 0)), 1.0), "rain leaves the sea still")
+	check(is_equal_approx(W.swell_at(0.0, Vector2.ONE), W.STORM_SWELL), "dawn suppresses storms")
+
+
 ## The swell: the sea's height and the shader rise together with Sea.swell.
 func test_the_storm_raises_the_swell() -> void:
 	var was := Sea.swell

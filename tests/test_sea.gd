@@ -6,6 +6,9 @@ const B := preload("res://scripts/world/backdrop.gd")
 
 
 func test_waves_calm_on_the_beach_and_bounded() -> void:
+	# A previously loaded world can leave the shared swell at dawn.
+	var was := Sea.swell
+	Sea.swell = Weather.swell_at(0.5, Vector2.ZERO)
 	var max_h := 0.0
 	for i in 200:
 		var t := i * 0.37
@@ -14,6 +17,19 @@ func test_waves_calm_on_the_beach_and_bounded() -> void:
 	check(max_h > 0.3, "no waves in the shallows: %.2f" % max_h)
 	check(max_h < 1.08 * 1.7 * 1.25 + 0.01, "waves higher than the shader can make: %.2f" % max_h)
 	check(Sea.height_at(120.0, 0.0, 1.0) != Sea.height_at(120.0, 0.0, 2.0), "the sea stands still")
+	Sea.swell = was
+
+
+func test_storm_waves_stay_below_the_pier() -> void:
+	var was := Sea.swell
+	Sea.swell = Weather.STORM_SWELL
+	var highest := 0.0
+	for i in 180:
+		for x in range(ceil(Topo.pier_x1() - Topo.PIER_OUT), ceil(Topo.pier_x1()) + 1):
+			for side: float in [-1, 1]:
+				highest = maxf(highest, Sea.height_at(x, Topo.PIER_Z + side * Topo.PIER_HALF, i * 0.37))
+	Sea.swell = was
+	check(highest < Topo.PIER_H, "storm wave %.2f m washes over the pier" % highest)
 
 
 func test_floating_hull_keeps_its_deck_dry() -> void:

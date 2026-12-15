@@ -12,7 +12,11 @@ func fixture() -> Dictionary:
 func run() -> void:
 	var mint: Mint = main().world.find_child("Mint", true, false)
 	step("ask him")
+	var outside := AudioServer.get_bus_index(&"Outside")
+	check(outside > 0 and not AudioServer.is_bus_effect_enabled(outside, 0), "muffled street outside")
 	await walk_to(Vector2(-1.0, 6.0))
+	await seconds(0.45)
+	check(outside > 0 and AudioServer.get_bus_volume_db(outside) < -12.0, "street too loud inside")
 	await talk("striker", "LOC_STRIKER_CHOICE_4", 2)
 	step("the hammer")
 	# The anvil waits for Game.can_interact_now(), which counts REARM_MS of

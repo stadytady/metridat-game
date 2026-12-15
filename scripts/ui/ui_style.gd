@@ -9,6 +9,65 @@ const TEXT := Color("#e6d6b4")
 const MUTED := Color("#a8977a")
 const HISTORY := Color("#7aa39b")
 const FICTION := Color("#d98b55")
+const GOLD := Color("#ebc487")
+const BRONZE := Color("#967547")
+const INK := Color("#101e24")
+
+
+static func book_panel() -> StyleBoxFlat:
+	var frame := panel()
+	frame.bg_color = INK
+	frame.border_color = GOLD
+	frame.set_content_margin_all(32)
+	return frame
+
+
+static func book_button(b: Button, primary := false) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var active := primary or state.contains("pressed")
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#654628") if active else (Color("#29434a") if state == "hover" else Color("#192e35"))
+		if primary and state == "hover":
+			style.bg_color = Color("#805932")
+		style.border_color = GOLD if active else Color("#385158")
+		style.border_width_bottom = 3
+		style.set_content_margin_all(10)
+		b.add_theme_stylebox_override(state, style)
+		if state != "normal":
+			b.add_theme_color_override("font_" + state + "_color", GOLD if active else UiStyle.TEXT)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = GOLD
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus", focus)
+	b.add_theme_color_override("font_focus_color", GOLD)
+
+
+static func draw_frame(card: Control, title: Label) -> void:
+	var box := Rect2(Vector2.ZERO, card.size).grow(-12)
+	card.draw_rect(box, BRONZE, false, 2)
+	for i in 4:
+		var corner := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
+		card.draw_set_transform(corner[i], i * PI / 2)
+		card.draw_polyline([Vector2(0,42), Vector2(18,42), Vector2(18,18), Vector2(9,18),
+				Vector2(9,27), Vector2(0,27), Vector2.ZERO, Vector2(42,0), Vector2(42,9), Vector2(18,9)], GOLD, 3)
+	card.draw_set_transform(Vector2.ZERO)
+	for side: int in [-1, 1]:
+		var origin := Vector2(card.size.x / 2, 32 + title.size.y / 2)
+		var gap := maxf(150.0, title.get_minimum_size().x * 0.5 + 32.0)
+		var d := Vector2(side, 0)
+		card.draw_line(origin + d * (gap + 35), origin + d * 450, BRONZE, 2)
+		for j in 3:
+			var p := origin + d * (gap + j * 14)
+			var h := Vector2(0, 8 - 2 * j)
+			card.draw_colored_polygon([p - d * 6, p - h, p + d * 6, p + h], GOLD)
+
+
+static func rule() -> Control:
+	var line := ColorRect.new()
+	line.color = Color(0.55, 0.4, 0.2, 0.8)
+	line.custom_minimum_size = Vector2(0, 2)
+	return line
 
 
 ## The canvas the UI is laid out on. Stretch aspect "expand" keeps it 1080 high

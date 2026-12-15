@@ -7,7 +7,7 @@ extends Node3D
 
 
 
-## Grid: 4 m cells near the shore (where the swell is seen up close),
+## Grid: 2 m cells around the harbour to resolve the short breaking crests,
 ## coarser towards the horizon, where fog hides it anyway.
 const SHORE_Z := Vector2(-512.0, 512.0)
 const SHORE_SAMPLES := 256
@@ -99,6 +99,13 @@ func _process(delta: float) -> void:
 	clock = fmod(clock + delta, 3600.0)
 	_mat.set_shader_parameter("sea_time", clock)
 	_mat.set_shader_parameter("amplitude", AMPLITUDE * swell)
+	_mat.set_shader_parameter("roughness_at_sea", sea_state(swell))
+
+
+## Shared by the shader and the shore mix, from still (-1) to storm (+1).
+static func sea_state(height: float) -> float:
+	var limit := Weather.DAWN_SWELL if height < 1.0 else Weather.STORM_SWELL
+	return signf(height - 1.0) * clampf(inverse_lerp(1.0, limit, height), 0.0, 1.0)
 
 
 static func _axis(segments: Array) -> PackedFloat32Array:
@@ -113,8 +120,10 @@ static func _axis(segments: Array) -> PackedFloat32Array:
 
 
 static func _grid() -> ArrayMesh:
-	var xs := _axis([[20.0, 420.0, 4.0], [420.0, 1620.0, 20.0], [1620.0, 8100.0, 300.0]])
-	var zs := _axis([[-4500.0, -1500.0, 300.0], [-1500.0, -300.0, 20.0], [-300.0, 300.0, 4.0],
+	var xs := _axis([[20.0, 60.0, 4.0], [60.0, 132.0, 2.0], [132.0, 420.0, 4.0],
+			[420.0, 1620.0, 20.0], [1620.0, 8100.0, 300.0]])
+	var zs := _axis([[-4500.0, -1500.0, 300.0], [-1500.0, -300.0, 20.0],
+			[-300.0, -72.0, 4.0], [-72.0, 72.0, 2.0], [72.0, 300.0, 4.0],
 			[300.0, 1500.0, 20.0], [1500.0, 4500.0, 300.0]])
 	var verts := PackedVector3Array()
 	verts.resize(xs.size() * zs.size())

@@ -564,6 +564,8 @@ func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary, relief: MeshKit) -> voi
 	if opts.get("cottage", false):
 		var info := Arch.cottage(kit, xf, hs.w, hs.d, hs.h, opts)
 		_cottage_at = xf
+		set_meta(&"room", AABB(Vector3(-hs.w * 0.5, 0, -hs.d), Vector3(hs.w, hs.h, hs.d)))
+		set_meta(&"room_frame", xf.affine_inverse())
 		_cottage_lamp = WallLamp.new()
 		_cottage_lamp.name = "DoorLamp"
 		_cottage_lamp.position = xf * (info["lamp"] as Vector3)

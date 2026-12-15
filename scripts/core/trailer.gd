@@ -243,9 +243,7 @@ func _set_time(shot: Dictionary) -> void:
 		while Weather.bolt_time(n) < 0.0:
 			n += 1
 		Weather.clock = Weather.bolt_time(n) - 1.5
-		Sea.swell = Weather.STORM_SWELL
-	else:
-		Sea.swell = 1.0
+	Sea.swell = Weather.swell_at(shot.hour, Weather.now(shot.hour))
 	if weather != Weather.SHOWER and weather != Weather.STORM:
 		_uncover(get_tree().root)
 	if shot.get("lamps", false):
