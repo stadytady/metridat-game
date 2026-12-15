@@ -350,7 +350,7 @@ static func _hat(kit: MeshKit, kind: String) -> void:
 
 ## Clockwise around the body from the front. Each loop shares the next seam.
 static func _seam(y: float, width: float, depth: float, folds := 0.0, drop := 0.0,
-		sides := 12) -> PackedVector3Array:
+		sides := 10) -> PackedVector3Array:
 	var ring := PackedVector3Array()
 	for i in sides:
 		var a := TAU * i / sides
@@ -439,9 +439,10 @@ static func _segment(kit: MeshKit, name: String, cloth: String, look: Dictionary
 			kit.frustum("skin", Vector3(thumb, -0.297, -0.021), Vector2(0.016, 0.022),
 					Vector2(0.024, 0.026), 0.042, ["top"])
 		"l_hip", "r_hip":
+			# The top of the thigh is inside the pelvis.
 			var leg: String = look.get("trousers", "skin")
 			kit.lathe(leg, PackedVector2Array([Vector2(0.06 if leg != "skin" else 0.052, -0.44), Vector2(0.072 if leg != "skin" else 0.068, 0.0)]),
-					6, Vector3.ZERO, 1.0, true, "", true)
+					6)
 		"l_knee", "r_knee":
 			var shin: String = look.get("trousers", "skin")
 			kit.lathe(shin, PackedVector2Array([Vector2(0.044 if shin != "skin" else 0.036, -0.4), Vector2(0.054 if shin != "skin" else 0.05, 0.0)]),

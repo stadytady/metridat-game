@@ -11,6 +11,11 @@ var problems := PackedStringArray()
 
 
 func _init() -> void:
+	# Discovery models can load scripts that reference autoloads.
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var table := _table()
 	_dialogues()
 	_discoveries(table)

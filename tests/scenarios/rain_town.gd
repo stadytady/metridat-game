@@ -50,6 +50,7 @@ func run() -> void:
 	check(wt.roof_players()[0].playing, "the rain does not drum on the stoa's roof")
 	var market: AudioStreamPlayer3D = main().world.get_node("Ambience/Market")
 	check(market.volume_db < WeatherTown.MARKET_DB - 6.0, "the market is as loud in the rain: %.1f dB" % market.volume_db)
+	var rainy_db := market.volume_db
 	await shot("under_the_stoa")
 	step("dry again")
 	Game.weather_override = Weather.DRY
@@ -61,4 +62,5 @@ func run() -> void:
 	check(not agora.find_child("StallCover", true, false).visible, "the stall stays covered")
 	check(wt.puddles().all(func(p: MeshInstance3D) -> bool: return not p.visible), "puddles in the dry")
 	check(not wt.roof_players()[0].playing, "the roof drums in the dry")
+	check(market.volume_db > rainy_db + 6.0, "market stays quiet after the rain")
 	Game.weather_override = -1

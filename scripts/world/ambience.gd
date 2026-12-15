@@ -93,7 +93,7 @@ func _ready() -> void:
 	market.name = "Market"
 	market.stream = preload("res://assets/audio/market.wav")
 	market.position = Vector3(Topo.AGORA_CENTER.x, Topo.AGORA_H + 1.6, Topo.AGORA_CENTER.y)
-	market.volume_db = -22.0
+	market.volume_db = WeatherTown.MARKET_DB
 	market.unit_size = 9.0
 	market.max_distance = 42.0
 	market.autoplay = true
@@ -121,13 +121,11 @@ func _ready() -> void:
 	_cicadas_at()
 	# The city's sounds go quiet in the dream (footsteps remain).
 	Game.dream_changed.connect(func(on: bool) -> void:
-		for p: Node in get_children():
-			if p.has_meta(&"cicada") or p in [_leaves, _night, _market] or p in _surf:
-				continue  # these beds are mixed each frame
-			if p is AudioStreamPlayer or p is AudioStreamPlayer3D:
-				var base: float = p.get_meta(&"base_db", p.volume_db)
-				p.set_meta(&"base_db", base)
-				p.volume_db = base - (40.0 if on else 0.0)
+		# All other beds mix the dream attenuation each frame.
+		for p: Node in [wind, _gull, cry]:
+			var base: float = p.get_meta(&"base_db", p.volume_db)
+			p.set_meta(&"base_db", base)
+			p.volume_db = base - (40.0 if on else 0.0)
 		timer.paused = on
 		cry_timer.paused = on)
 
@@ -146,7 +144,6 @@ func _cicadas_at() -> void:
 		c.unit_size = 14.0
 		c.max_distance = 70.0
 		c.volume_db = CICADA_DB
-		c.set_meta(&"cicada", true)
 		add_child(c)
 		_cicadas.append(c)
 		c.play(_rng.randf_range(0.0, 12.0))
@@ -190,7 +187,7 @@ func _mix(hour: float, delta: float) -> void:
 		var layer := i % 3
 		_surf[i].volume_db = SURF_DB[layer] + linear_to_db(maxf(gains[layer], 0.0001)) + hush
 	_day = move_toward(_day, 1.0 - smoothstep(0.55, DayCycle.LAMPS_ON, hour), delta * 0.5)
-	_market.volume_db = -22.0 - 20.0 * (1.0 - _day) + hush
+	_market.volume_db = WeatherTown.market_db(Weather.now(hour).x) - 20.0 * (1.0 - _day) + hush
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
