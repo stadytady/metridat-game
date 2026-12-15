@@ -9,6 +9,12 @@ const END_X := 3.0
 var courtyards: Array[Transform3D] = []
 ## Every courtyard in the plan's order, null where the crossing leaves it out.
 var _yards: Array = []
+## The flower beds of the yards: {at, yaw, kind}.
+var _beds: Array = []
+const BED_KINDS := ["violet", "rose", "lily"]
+## Where a yard's flower bed stands in the yard's own frame: along the west wall,
+## clear of the jars, the stamped amphora, the olive and the gate.
+const BED_LOCAL := Vector3(-1.95, 0, -1.6)
 var _glow: Node3D
 var _glow_kit := MeshKit.new()
 var _atm: Node
@@ -29,6 +35,7 @@ func _ready() -> void:
 	add_child(_glow)
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	_furnish(rng)
+	_beds_build()
 
 
 static func _street_dir(x: float) -> Vector3:
@@ -133,6 +140,10 @@ func _furnish(rng: RandomNumberGenerator) -> void:
 		for i in 3:
 			place("amphora", p.call(Vector3(1.4 + i * 0.32, 0, -4.6 + i * 0.1)), rng.randf_range(0, 360))
 		place("olive_tree", p.call(Vector3(1.6, 0, -2.0)), rng.randf_range(0, 360), Vector3.ONE * 0.8, 0.18, 2.0)
+		# a bed of garden flowers along the west wall, clear of the jars and the
+		# olive: a kerb of slabs with three clumps, one kind of flower per yard
+		_beds.append({"at": p.call(BED_LOCAL), "yaw": xf.basis.get_euler().y,
+				"kind": BED_KINDS[_beds.size() % BED_KINDS.size()]})
 		if first:
 			# local yaw: face the gate
 			var yaw := rad_to_deg(xf.basis.get_euler().y)
@@ -146,6 +157,17 @@ func _furnish(rng: RandomNumberGenerator) -> void:
 		var out := Vector3(-dir.z, 0, dir.x) * side
 		var pos := Vector3(x, Topo.street_height(x), Topo.street_z(x)) + out * (Topo.STREET_HALF - 0.25)
 		place("amphora", pos, rng.randf_range(0, 360), Vector3.ONE, 0.17, 0.8)
+
+
+## The flower beds of the yards, into a kit of their own built shadowless: petals
+## and grass cast no shadow, and the shadow pass would draw them again.
+func _beds_build() -> void:
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	for b: Dictionary in _beds:
+		rng.seed = hash(int(float(b.at.x) * 100.0) * 17 + int(float(b.at.z) * 100.0))
+		Arch.flower_bed(kit, Transform3D(Basis.from_euler(Vector3(0, float(b.yaw), 0)), b.at), String(b.kind), rng)
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("YardBeds", &"dirt")))
 
 
 func _process(_delta: float) -> void:

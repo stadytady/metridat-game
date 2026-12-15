@@ -55,6 +55,9 @@ const COLOURS := {
 	"bedstraw": Color(1.0, 0.9, 0.25),
 	"dropwort": Color(1.0, 1.0, 1.0),
 	"rose": Color(1.0, 0.55, 0.75),
+	# the two garden flowers of a Greek yard, in a pot or a bed by the door
+	"violet": Color(0.58, 0.36, 0.95),
+	"lily": Color(1.0, 0.98, 0.88),
 }
 const PETALS := "fleece"
 ## A flower spot is a patch of clumps this wide (m), with this many clumps.
@@ -255,6 +258,8 @@ static func clump(kit: MeshKit, p: Vector3, kind: String, s: float, rng: RandomN
 				_card(kit, PETALS, top + Vector3(0, 0.08 * s, 0), 0.07 * s, 0.18 * s, a)
 			"bedstraw":
 				_card(kit, PETALS, top, 0.16 * s, 0.09 * s, a)
+			"lily":
+				_card(kit, PETALS, top + Vector3(0, 0.06 * s, 0), 0.1 * s, 0.17 * s, a)
 			_:
 				_card(kit, PETALS, top + Vector3(0, 0.02, 0), 0.14 * s, 0.05 * s, a)
 

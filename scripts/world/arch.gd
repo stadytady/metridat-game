@@ -808,6 +808,49 @@ static func bench(kit: MeshKit, xf: Transform3D, length: float) -> void:
 	kit.xform = Transform3D.IDENTITY
 
 
+## A garden flower in a terracotta pot: what a Greek house really had by its door
+## instead of a flower bed. The pot is a clay lathe with earth showing at the
+## mouth and a clump of one garden flower growing out of it.
+## kind: "rose", "violet" or "lily" (Flora.COLOURS).
+static func flower_pot(kit: MeshKit, at: Vector3, kind: String, rng: RandomNumberGenerator) -> void:
+	var prev := kit.xform
+	var pc := kit.color
+	kit.xform = Transform3D.IDENTITY
+	kit.color = Color(1, 1, 1)
+	kit.lathe("clay", PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.085, 0.0), Vector2(0.1, 0.06),
+			Vector2(0.095, 0.13), Vector2(0.125, 0.19), Vector2(0.115, 0.2), Vector2(0.1, 0.19)]), 8, at)
+	kit.lathe("earth", PackedVector2Array([Vector2(0.0, 0.185), Vector2(0.1, 0.185)]), 8, at)
+	kit.color = pc
+	kit.xform = prev
+	Flora.clump(kit, at + Vector3(0, 0.18, 0), kind, 0.62, rng)
+
+
+## A bed of garden flowers in a yard: four low stone slabs for a kerb, earth
+## inside and three clumps of one flower. Local frame: the bed runs along x,
+## centred on the origin, standing on the ground. Not a formal parterre - the
+## Greek yard's small patch. Returns the bed's length so callers can keep clear.
+static func flower_bed(kit: MeshKit, xf: Transform3D, kind: String, rng: RandomNumberGenerator,
+		w: float = 1.1, d: float = 0.55) -> float:
+	var prev := kit.xform
+	var pc := kit.color
+	kit.xform = xf
+	kit.color = Color(1, 1, 1)
+	var kerb := 0.09
+	var h := 0.16
+	kit.box("limestone", Vector3(0, h * 0.5 - 0.02, d * 0.5 - kerb * 0.5), Vector3(w, h, kerb), ["bottom"])
+	kit.box("limestone", Vector3(0, h * 0.5 - 0.02, -d * 0.5 + kerb * 0.5), Vector3(w, h, kerb), ["bottom"])
+	kit.box("limestone", Vector3(w * 0.5 - kerb * 0.5, h * 0.5 - 0.02, 0), Vector3(kerb, h, d - kerb * 2.0), ["bottom"])
+	kit.box("limestone", Vector3(-w * 0.5 + kerb * 0.5, h * 0.5 - 0.02, 0), Vector3(kerb, h, d - kerb * 2.0), ["bottom"])
+	kit.box("earth", Vector3(0, 0.115, 0), Vector3(w - kerb * 2.0, 0.03, d - kerb * 2.0), ["bottom"])
+	kit.color = pc
+	kit.xform = Transform3D.IDENTITY
+	for i in 3:
+		var lx := (float(i) - 1.0) * w * 0.28 + rng.randf_range(-0.05, 0.05)
+		var lz := rng.randf_range(-d * 0.16, d * 0.16)
+		Flora.clump(kit, xf * Vector3(lx, 0.13, lz), kind, 0.72, rng)
+	return w
+
+
 ## Fallen column drum lying on its side.
 static func drum(kit: MeshKit, xf: Transform3D, r: float, length: float) -> void:
 	kit.xform = xf * Transform3D(Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3(length / 2.0, r * 0.92, 0))
