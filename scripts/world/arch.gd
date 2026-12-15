@@ -110,7 +110,8 @@ static func _open_door(kit: MeshKit, rk: MeshKit, dx: float, style: Dictionary) 
 	var xf := base * Transform3D(Basis(Vector3.UP, deg_to_rad(DOOR_SWING)), Vector3(dx - 0.49, 0, DOOR_FACE + 0.01))
 	kit.xform = xf
 	rk.xform = xf
-	_leaf(kit, rk, kind, String(style.get("handle", "ring")), DOOR_W - 0.02, DOOR_H - 0.05, true)
+	_leaf(kit, rk, kind, String(style.get("handle", "ring")), String(style.get("metal", "iron")),
+			DOOR_W - 0.02, DOOR_H - 0.05, true)
 	kit.xform = base
 	rk.xform = base
 
@@ -122,13 +123,17 @@ static func _door_jambs(kit: MeshKit, dx: float, height: float) -> void:
 				Vector3(0.15, height, 0.2), ["bottom"])
 
 
-## Doors: three leaves and three handles, one of each from the house's own seed.
-## The leaf is geometry over the painted board, not a repaint - straps and
+## Doors: three leaves, three handles and two metals, all from the house's own
+## seed. The leaf is geometry over the painted board, not a repaint - straps and
 ## rivets, a raised frame with recessed panels, two halves with a cover batten -
 ## so a street shows nine sorts of door and the low sun catches the relief.
-## Bronze is the only metal on them: hinges, rings, knobs, pull bars.
+## Iron is the metal of the lanes and wood is the commonest thing to put a hand
+## on; bronze is a rarity - in a town of artisans it was costly and went to the
+## melting pot - so only one door in twelve is hung with bronze.
 const DOOR_LEAVES := ["plank", "panel", "double"]
 const DOOR_HANDLES := ["ring", "knob", "bar"]
+const DOOR_METALS := ["iron", "bronze"]
+const DOOR_BRONZE_IN := 12
 const DOOR_W := 1.0
 const DOOR_H := 1.95
 ## The face of the leaf: a hair proud of the plaster, as the painted board was.
@@ -141,7 +146,7 @@ const DOOR_SWING := -38.0
 ## studs read as rivets holding the straps on.
 const DOOR_STUD_Y := [0.39, 1.57]
 ## The wood of the straps, the panels, the frame and the shadow line, and the
-## bronze of the fittings - all tints over the project's own textures.
+## fittings - all tints over the project's own textures.
 const DOOR_STRAP := Color(0.56, 0.48, 0.4)
 const DOOR_PANEL := Color(0.7, 0.66, 0.6)
 const DOOR_FRAME := Color(1.28, 1.18, 1.0)
@@ -150,13 +155,33 @@ const DOOR_SHADOW := Color(0.24, 0.2, 0.16)
 ## Over 1 on purpose: bronze has to catch the eye from the far side of a lane,
 ## and the vertex colour is what brightens the wrought metal over dark boards.
 const DOOR_BRONZE := Color(1.3, 1.08, 0.68)
+## Iron is the rock texture tinted to a cold grey: on a door of brown boards it
+## has to read as metal from the far side of a lane, so it is kept light enough
+## to catch the eye in the dusk.
+const DOOR_IRON := Color(0.8, 0.8, 0.86)
+## A wooden knob or pull: the wood texture, rubbed light, warmer than the boards.
+## The texture is dark in linear light (the wood is ~0.11), so the tint is high:
+## rubbed wood has to stand out from the door it is fitted to.
+const DOOR_WOOD_HANDLE := Color(3.0, 2.6, 2.0)
 
 
-## Which leaf and which handle a house gets, from its own seed and nothing else:
-## the plan must not shift by a metre because a door grew a handle.
+## Which leaf, which handle and which metal a house gets, from its own seed and
+## nothing else: the plan must not shift by a metre because a door grew a handle.
 static func door_style(seed_value: int) -> Dictionary:
 	var h := hash(seed_value * 13 + 5)
-	return {"leaf": DOOR_LEAVES[posmod(h, 3)], "handle": DOOR_HANDLES[posmod(h >> 3, 3)]}
+	var metal := "bronze" if posmod(h >> 9, DOOR_BRONZE_IN) == 0 else "iron"
+	return {"leaf": DOOR_LEAVES[posmod(h, 3)], "handle": DOOR_HANDLES[posmod(h >> 3, 3)], "metal": metal}
+
+
+## The tint of the metal fittings: iron everywhere, bronze on the rare door.
+static func door_metal_tint(metal: String) -> Color:
+	return DOOR_BRONZE if metal == "bronze" else DOOR_IRON
+
+
+## The material the metal fittings are drawn with: the bronze texture for bronze,
+## the rock texture tinted cold for iron. Both are the project's own textures.
+static func door_metal_mat(metal: String) -> String:
+	return "bronze" if metal == "bronze" else "rock"
 
 
 ## The whole relief of a door is a few faces: the face of a board is a quad, and
@@ -178,7 +203,8 @@ static func _closed_door(kit: MeshKit, rk: MeshKit, dx: float, style: Dictionary
 	var xf := base * Transform3D(Basis.IDENTITY, Vector3(dx - DOOR_W * 0.5, 0, DOOR_FACE))
 	kit.xform = xf
 	rk.xform = xf
-	_leaf(kit, rk, String(style.get("leaf", "plank")), String(style.get("handle", "ring")), DOOR_W, DOOR_H)
+	_leaf(kit, rk, String(style.get("leaf", "plank")), String(style.get("handle", "ring")),
+			String(style.get("metal", "iron")), DOOR_W, DOOR_H)
 	kit.xform = base
 	rk.xform = base
 
@@ -188,34 +214,45 @@ static func _closed_door(kit: MeshKit, rk: MeshKit, dx: float, style: Dictionary
 ## frames, rivets, hinges, the handle - drawn into `rk`, which may be a shadowless
 ## kit of its own: relief three centimetres proud casts no shadow anyone sees.
 ## The slab behind the face is drawn only when the leaf is seen from the side.
-static func _leaf(kit: MeshKit, rk: MeshKit, kind: String, handle: String, w: float, h: float, thick: bool = false) -> void:
+static func _leaf(kit: MeshKit, rk: MeshKit, kind: String, handle: String, metal: String,
+		w: float, h: float, thick: bool = false) -> void:
 	if thick:
 		_slab(kit, w, h)
 	match kind:
 		"panel":
 			_leaf_panel(kit, rk, w, h)
 		"double":
-			_leaf_double(kit, rk, w, h, handle)
+			_leaf_double(kit, rk, w, h, handle, metal)
 			return
 		_:
-			_leaf_plank(kit, rk, w, h)
+			_leaf_plank(kit, rk, w, h, metal)
 	# a single leaf: hinges on the hanging edge, the handle by the free one
-	_hinges(rk, h)
-	_door_handle(rk, handle, Vector3(w - 0.17, 1.05, 0.0))
+	_hinges(rk, h, metal)
+	_door_handle(rk, handle, metal, Vector3(w - 0.17, 1.05, 0.0))
 
 
 ## Boards and iron: the painted plank face, two dark straps laid over the stud
-## rows, a third across the middle with bronze rivets of its own.
-static func _leaf_plank(kit: MeshKit, rk: MeshKit, w: float, h: float) -> void:
+## rows, a third across the middle with rivets of its own.
+static func _leaf_plank(kit: MeshKit, rk: MeshKit, w: float, h: float, metal: String) -> void:
 	_face(kit, "door", 0.0, w, h)
+	_stud_straps(rk, w, h)
+	var prev := rk.color
+	rk.color = DOOR_STRAP
+	_relief(rk, "wood", Vector3(w * 0.5, 1.0, 0.014), Vector3(w - 0.03, 0.075, 0.032), true)
+	rk.color = prev
+	for i in 5:
+		_rivet(rk, 0.12 + i * (w - 0.24) / 4.0, 1.0, 0.03, metal)
+
+
+## The two straps that lie over the painted stud rows of the plank face, common
+## to the single plank leaf and to both halves of the double one: they hide the
+## gold the texture painted there, so the studs read as the straps' own rivets.
+static func _stud_straps(rk: MeshKit, w: float, h: float) -> void:
 	var prev := rk.color
 	rk.color = DOOR_STRAP
 	for y: float in DOOR_STUD_Y:
 		_relief(rk, "wood", Vector3(w * 0.5, y * h / DOOR_H, 0.014), Vector3(w - 0.03, 0.085, 0.032), true)
-	_relief(rk, "wood", Vector3(w * 0.5, 1.0, 0.014), Vector3(w - 0.03, 0.075, 0.032), true)
 	rk.color = prev
-	for i in 5:
-		_rivet(rk, 0.12 + i * (w - 0.24) / 4.0, 1.0, 0.03)
 
 
 ## A framed door: stiles and three rails raised over a plain wood face, the
@@ -241,14 +278,15 @@ static func _leaf_panel(kit: MeshKit, rk: MeshKit, w: float, h: float) -> void:
 
 
 ## Two halves meeting at the middle: the plank face split in two, a dark seam
-## behind the joint, a cover batten with bronze studs over it, a handle on each
-## half and hinges on both outer edges.
-static func _leaf_double(kit: MeshKit, rk: MeshKit, w: float, h: float, handle: String) -> void:
+## behind the joint, a cover batten with rivets over it, the two stud straps
+## across both halves, a handle on each half and hinges on both outer edges.
+static func _leaf_double(kit: MeshKit, rk: MeshKit, w: float, h: float, handle: String, metal: String) -> void:
 	var half := w * 0.5 - 0.022
 	_face(kit, "door", 0.0, half, h, 0.0, 0.5)
 	_face(kit, "door", w - half, half, h, 0.5, 1.0)
 	kit.quad("dark", Vector3(w * 0.5 - 0.03, 0, -0.002), Vector3(w * 0.5 + 0.03, 0, -0.002),
 			Vector3(w * 0.5 + 0.03, h, -0.002), Vector3(w * 0.5 - 0.03, h, -0.002))
+	_stud_straps(rk, w, h)
 	var prev := rk.color
 	rk.color = DOOR_BATTEN
 	# the cover batten lies over the right half only, so a line of dark seam
@@ -256,16 +294,16 @@ static func _leaf_double(kit: MeshKit, rk: MeshKit, w: float, h: float, handle: 
 	_relief(rk, "wood", Vector3(w * 0.5 + 0.012, h * 0.5, 0.018), Vector3(0.058, h - 0.08, 0.036), true, true)
 	rk.color = prev
 	for i in 5:
-		_rivet(rk, w * 0.5 + 0.012, 0.3 + i * (h - 0.6) / 4.0, 0.04)
-	rk.color = DOOR_BRONZE
+		_rivet(rk, w * 0.5 + 0.012, 0.3 + i * (h - 0.6) / 4.0, 0.04, metal)
+	rk.color = door_metal_tint(metal)
 	for sx: float in [0.035, w - 0.035]:
 		var inward := 0.14 if sx < w * 0.5 else -0.14
 		for y: float in [0.42, h - 0.42]:
-			_relief(rk, "bronze", Vector3(sx, y, 0.016), Vector3(0.07, 0.15, 0.03), true)
-			_relief(rk, "bronze", Vector3(sx + inward, y, 0.012), Vector3(0.2, 0.055, 0.026), true)
+			_relief(rk, door_metal_mat(metal), Vector3(sx, y, 0.016), Vector3(0.07, 0.15, 0.03), true)
+			_relief(rk, door_metal_mat(metal), Vector3(sx + inward, y, 0.012), Vector3(0.2, 0.055, 0.026), true)
 	rk.color = prev
-	_door_handle(rk, handle, Vector3(w * 0.5 - 0.16, 1.05, 0.0))
-	_door_handle(rk, handle, Vector3(w * 0.5 + 0.16, 1.05, 0.0))
+	_door_handle(rk, handle, metal, Vector3(w * 0.5 - 0.16, 1.05, 0.0))
+	_door_handle(rk, handle, metal, Vector3(w * 0.5 + 0.16, 1.05, 0.0))
 
 
 ## The board behind the face: squared planks seen edge-on, for a leaf that is
@@ -283,67 +321,74 @@ static func _face(kit: MeshKit, mat: String, x: float, w: float, h: float, u0: f
 			PackedVector2Array([Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0)]))
 
 
-## A bronze stud riveting a strap to the boards.
-static func _rivet(rk: MeshKit, x: float, y: float, z: float) -> void:
+## A stud riveting a strap to the boards: the metal of its door, gold on the rare
+## bronze one and dark iron scale on the rest.
+static func _rivet(rk: MeshKit, x: float, y: float, z: float, metal: String) -> void:
 	var prev := rk.color
-	rk.color = DOOR_BRONZE
-	_relief(rk, "bronze", Vector3(x, y, z + 0.012), Vector3(0.03, 0.03, 0.024))
+	rk.color = door_metal_tint(metal)
+	_relief(rk, door_metal_mat(metal), Vector3(x, y, z + 0.012), Vector3(0.03, 0.03, 0.024))
 	rk.color = prev
 
 
-## Two bronze hinges on the hanging edge: a knuckle on the edge itself and the
-## strap running across the boards.
-static func _hinges(rk: MeshKit, h: float) -> void:
+## Two hinges on the hanging edge: a knuckle on the edge itself and the strap
+## running across the boards.
+static func _hinges(rk: MeshKit, h: float, metal: String) -> void:
 	var prev := rk.color
-	rk.color = DOOR_BRONZE
+	rk.color = door_metal_tint(metal)
 	for y: float in [0.42, h - 0.42]:
-		_relief(rk, "bronze", Vector3(0.035, y, 0.016), Vector3(0.07, 0.15, 0.03), true)
-		_relief(rk, "bronze", Vector3(0.17, y, 0.012), Vector3(0.2, 0.055, 0.026), true)
+		_relief(rk, door_metal_mat(metal), Vector3(0.035, y, 0.016), Vector3(0.07, 0.15, 0.03), true)
+		_relief(rk, door_metal_mat(metal), Vector3(0.17, y, 0.012), Vector3(0.2, 0.055, 0.026), true)
 	rk.color = prev
 
 
-## A bronze fitting on the face of a leaf. Three kinds, each with something to
-## put a hand through or on:
-##   ring  - a ring hanging from a pin on a round boss
-##   knob  - a turned knob on a low boss plate
-##   bar   - a vertical pull bar on two standoffs
-static func _door_handle(rk: MeshKit, kind: String, at: Vector3) -> void:
+## What a hand takes hold of. Three kinds, each with something to put a hand
+## through or on, and the material the lane would really have had:
+##   ring  - a metal ring hanging from a pin on a round boss (iron, or bronze)
+##   knob  - a turned knob, wood on most doors and bronze on the rare one
+##   bar   - a vertical pull bar on two standoffs, wood or bronze
+static func _door_handle(rk: MeshKit, kind: String, metal: String, at: Vector3) -> void:
 	var prev := rk.color
-	rk.color = DOOR_BRONZE
+	var bronze := metal == "bronze"
 	match kind:
 		"knob":
-			_turned(rk, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
+			rk.color = DOOR_BRONZE if bronze else DOOR_WOOD_HANDLE
+			_turned(rk, "bronze" if bronze else "wood",
+					PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
 					Vector2(0.04, 0.046), Vector2(0.0, 0.09)]), at)
 		"bar":
+			rk.color = DOOR_BRONZE if bronze else DOOR_WOOD_HANDLE
 			for dy: float in [-0.13, 0.13]:
-				_relief(rk, "bronze", Vector3(at.x, at.y + dy, at.z + 0.024), Vector3(0.06, 0.04, 0.048), true)
-			_relief(rk, "bronze", Vector3(at.x, at.y, at.z + 0.062), Vector3(0.044, 0.34, 0.034), true, true)
+				_relief(rk, "bronze" if bronze else "wood", Vector3(at.x, at.y + dy, at.z + 0.024),
+						Vector3(0.06, 0.04, 0.048), true)
+			_relief(rk, "bronze" if bronze else "wood", Vector3(at.x, at.y, at.z + 0.062),
+					Vector3(0.044, 0.34, 0.034), true, true)
 		_:
-			_turned(rk, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
+			rk.color = door_metal_tint(metal)
+			_turned(rk, door_metal_mat(metal), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
 					Vector2(0.0, 0.026)]), at + Vector3(0, 0.04, 0))
-			_relief(rk, "bronze", Vector3(at.x, at.y + 0.035, at.z + 0.044), Vector3(0.034, 0.04, 0.04))
-			_ring(rk, at + Vector3(0, -0.03, 0.05), 0.062, 0.024, 8)
+			_relief(rk, door_metal_mat(metal), Vector3(at.x, at.y + 0.035, at.z + 0.044), Vector3(0.034, 0.04, 0.04))
+			_ring(rk, door_metal_mat(metal), at + Vector3(0, -0.03, 0.05), 0.062, 0.024, 8)
 	rk.color = prev
 
 
-## A turned bronze fitting: profile = (radius, depth out of the leaf). A lathe
-## stood on the face of the door instead of on the ground (+Y turned to +Z).
-static func _turned(rk: MeshKit, profile: PackedVector2Array, at: Vector3) -> void:
+## A turned fitting: profile = (radius, depth out of the leaf). A lathe stood on
+## the face of the door instead of on the ground (+Y turned to +Z).
+static func _turned(rk: MeshKit, mat: String, profile: PackedVector2Array, at: Vector3) -> void:
 	var base := rk.xform
 	rk.xform = base * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at)
-	rk.lathe("bronze", profile, 6)
+	rk.lathe(mat, profile, 6)
 	rk.xform = base
 
 
 ## A ring on the face of the door: an annulus of flat segments, facing +z. A
 ## torus would cost ten times the triangles for a shape four centimetres wide.
-static func _ring(rk: MeshKit, at: Vector3, r: float, band: float, segs: int) -> void:
+static func _ring(rk: MeshKit, mat: String, at: Vector3, r: float, band: float, segs: int) -> void:
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
 		var d0 := Vector3(cos(a0), sin(a0), 0)
 		var d1 := Vector3(cos(a1), sin(a1), 0)
-		rk.quad("bronze", at + d0 * (r - band * 0.5), at + d0 * (r + band * 0.5),
+		rk.quad(mat, at + d0 * (r - band * 0.5), at + d0 * (r + band * 0.5),
 				at + d1 * (r + band * 0.5), at + d1 * (r - band * 0.5))
 
 
