@@ -41,16 +41,23 @@ static func house(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float, o
 			kit.box("wood", Vector3(-w / 2.0 + 0.6 + bx * 1.2, h - 0.25, 0.12), Vector3(0.14, 0.14, 0.3), ["bottom"])
 	if opts.get("door", true):
 		var dx: float = opts.get("door_x", 0.0)
+		var style: Dictionary = opts.get("style", door_style(int(opts.get("seed", 0))))
+		# door relief goes to a kit of its own when the caller hands one over
+		# (Backdrop: drawn without shadows, since three centimetres of strap cast
+		# nothing anyone sees); without one it goes into the house's own kit
+		var rk: MeshKit = opts.get("relief", kit)
 		if opts.get("ajar", false):
 			# an open door sells a street: the reveal, the dark of the room and
 			# a leaf standing in it, instead of a painted rectangle
-			_open_door(kit, dx, opts)
+			_open_door(kit, rk, dx, style)
 		else:
-			kit.quad("door", Vector3(dx - 0.5, 0, 0.03), Vector3(dx + 0.5, 0, 0.03), Vector3(dx + 0.5, 1.95, 0.03), Vector3(dx - 0.5, 1.95, 0.03),
-					PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]))
+			_closed_door(kit, rk, dx, style)
 			if opts.get("recess", false):
 				_door_jambs(kit, dx, 2.0)
 		kit.box("limestone", Vector3(dx, 2.05, 0.06), Vector3(1.4, 0.2, 0.14), ["bottom"])
+		# the lip of the lintel over the head of the door: one more stone line,
+		# and the plaster above the door stops looking like a blank poster
+		kit.box("limestone", Vector3(dx, 1.93, 0.07), Vector3(1.18, 0.06, 0.12), ["bottom", "top", "nz"])
 		kit.box("limestone", Vector3(dx, -0.06, 0.25), Vector3(1.3, 0.12, 0.5), ["bottom"])
 		# A house stands on the highest corner of its plot, so on a slope its door
 		# can hang a step or two over the street: stone steps take the drop, as
@@ -79,6 +86,8 @@ static func house(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float, o
 			glow.xform = Transform3D.IDENTITY
 			glow.color = Color.WHITE
 	kit.xform = Transform3D.IDENTITY
+	if opts.has("relief"):
+		(opts["relief"] as MeshKit).xform = Transform3D.IDENTITY
 
 
 ## A door that reads as a hole and not as a painted rectangle. The house behind
@@ -87,17 +96,23 @@ static func house(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float, o
 ## between two stone reveals, and the leaf hung on one jamb, standing open out
 ## into the lane the way a Greek door did. What sells it is the shadow of the
 ## reveal and the dark beside the leaf, which is all a PS1 doorway ever had.
-static func _open_door(kit: MeshKit, dx: float, opts: Dictionary) -> void:
+## A double door opens by one half, the way a double door does.
+static func _open_door(kit: MeshKit, rk: MeshKit, dx: float, style: Dictionary) -> void:
 	var base := kit.xform
 	# the dark of the room, a hair proud of the plaster so it stays visible
 	kit.quad("void", Vector3(dx - 0.5, 0, 0.045), Vector3(dx + 0.5, 0, 0.045),
 			Vector3(dx + 0.5, 1.95, 0.045), Vector3(dx - 0.5, 1.95, 0.045))
 	_door_jambs(kit, dx, 1.95)
+	var kind := String(style.get("leaf", "plank"))
+	if kind == "double":
+		kind = "plank"
 	# the leaf, hinged at the left jamb and swung out into the street
-	kit.xform = base * Transform3D(Basis(Vector3.UP, deg_to_rad(-38.0)), Vector3(dx - 0.48, 0, 0.06))
-	kit.box("door", Vector3(0.47, 0.95, 0), Vector3(0.94, 1.9, 0.07), [])
-	kit.box("wood", Vector3(0.82, 1.0, 0.05), Vector3(0.06, 0.12, 0.04), [])  # the ring on its face
+	var xf := base * Transform3D(Basis(Vector3.UP, deg_to_rad(DOOR_SWING)), Vector3(dx - 0.49, 0, DOOR_FACE + 0.01))
+	kit.xform = xf
+	rk.xform = xf
+	_leaf(kit, rk, kind, String(style.get("handle", "ring")), DOOR_W - 0.02, DOOR_H - 0.05, true)
 	kit.xform = base
+	rk.xform = base
 
 
 ## The two stone reveals either side of a doorway, proud of the plaster.
@@ -105,6 +120,231 @@ static func _door_jambs(kit: MeshKit, dx: float, height: float) -> void:
 	for s: float in [-1.0, 1.0]:
 		kit.box("limestone", Vector3(dx + s * 0.57, height * 0.5, 0.01),
 				Vector3(0.15, height, 0.2), ["bottom"])
+
+
+## Doors: three leaves and three handles, one of each from the house's own seed.
+## The leaf is geometry over the painted board, not a repaint - straps and
+## rivets, a raised frame with recessed panels, two halves with a cover batten -
+## so a street shows nine sorts of door and the low sun catches the relief.
+## Bronze is the only metal on them: hinges, rings, knobs, pull bars.
+const DOOR_LEAVES := ["plank", "panel", "double"]
+const DOOR_HANDLES := ["ring", "knob", "bar"]
+const DOOR_W := 1.0
+const DOOR_H := 1.95
+## The face of the leaf: a hair proud of the plaster, as the painted board was.
+const DOOR_FACE := 0.045
+const DOOR_THICK := 0.05
+## The shutter of the leaf when it hangs open (degrees about the hinge jamb).
+const DOOR_SWING := -38.0
+## Where the two painted stud rows of the door texture fall, in metres up a full
+## leaf (v = 12/64 and 51/64 from the top): the straps go right over them, so the
+## studs read as rivets holding the straps on.
+const DOOR_STUD_Y := [0.39, 1.57]
+## The wood of the straps, the panels, the frame and the shadow line, and the
+## bronze of the fittings - all tints over the project's own textures.
+const DOOR_STRAP := Color(0.56, 0.48, 0.4)
+const DOOR_PANEL := Color(0.7, 0.66, 0.6)
+const DOOR_FRAME := Color(1.28, 1.18, 1.0)
+const DOOR_BATTEN := Color(1.22, 1.12, 0.96)
+const DOOR_SHADOW := Color(0.24, 0.2, 0.16)
+## Over 1 on purpose: bronze has to catch the eye from the far side of a lane,
+## and the vertex colour is what brightens the wrought metal over dark boards.
+const DOOR_BRONZE := Color(1.3, 1.08, 0.68)
+
+
+## Which leaf and which handle a house gets, from its own seed and nothing else:
+## the plan must not shift by a metre because a door grew a handle.
+static func door_style(seed_value: int) -> Dictionary:
+	var h := hash(seed_value * 13 + 5)
+	return {"leaf": DOOR_LEAVES[posmod(h, 3)], "handle": DOOR_HANDLES[posmod(h >> 3, 3)]}
+
+
+## The whole relief of a door is a few faces: the face of a board is a quad, and
+## a strap or a frame is a box that has been stripped to the faces the street can
+## see. The town's shadow budget is tight and a door is seen from two metres.
+##   front only: 2 triangles; front and top: 4; front, top and bottom: 6.
+static func _relief(rk: MeshKit, mat: String, center: Vector3, size: Vector3, top: bool = false, bottom: bool = false) -> void:
+	var skip: Array = ["nx", "px", "nz"]
+	if not top:
+		skip.append("top")
+	if not bottom:
+		skip.append("bottom")
+	rk.box(mat, center, size, skip)
+
+
+## A closed door: the leaf filling the opening, hung on the left jamb.
+static func _closed_door(kit: MeshKit, rk: MeshKit, dx: float, style: Dictionary) -> void:
+	var base := kit.xform
+	var xf := base * Transform3D(Basis.IDENTITY, Vector3(dx - DOOR_W * 0.5, 0, DOOR_FACE))
+	kit.xform = xf
+	rk.xform = xf
+	_leaf(kit, rk, String(style.get("leaf", "plank")), String(style.get("handle", "ring")), DOOR_W, DOOR_H)
+	kit.xform = base
+	rk.xform = base
+
+
+## One leaf in its own frame: the hinge edge at x = 0, the leaf running to +x,
+## the street face at z = 0 (drawn into `kit`) and everything laid on it - straps,
+## frames, rivets, hinges, the handle - drawn into `rk`, which may be a shadowless
+## kit of its own: relief three centimetres proud casts no shadow anyone sees.
+## The slab behind the face is drawn only when the leaf is seen from the side.
+static func _leaf(kit: MeshKit, rk: MeshKit, kind: String, handle: String, w: float, h: float, thick: bool = false) -> void:
+	if thick:
+		_slab(kit, w, h)
+	match kind:
+		"panel":
+			_leaf_panel(kit, rk, w, h)
+		"double":
+			_leaf_double(kit, rk, w, h, handle)
+			return
+		_:
+			_leaf_plank(kit, rk, w, h)
+	# a single leaf: hinges on the hanging edge, the handle by the free one
+	_hinges(rk, h)
+	_door_handle(rk, handle, Vector3(w - 0.17, 1.05, 0.0))
+
+
+## Boards and iron: the painted plank face, two dark straps laid over the stud
+## rows, a third across the middle with bronze rivets of its own.
+static func _leaf_plank(kit: MeshKit, rk: MeshKit, w: float, h: float) -> void:
+	_face(kit, "door", 0.0, w, h)
+	var prev := rk.color
+	rk.color = DOOR_STRAP
+	for y: float in DOOR_STUD_Y:
+		_relief(rk, "wood", Vector3(w * 0.5, y * h / DOOR_H, 0.014), Vector3(w - 0.03, 0.085, 0.032), true)
+	_relief(rk, "wood", Vector3(w * 0.5, 1.0, 0.014), Vector3(w - 0.03, 0.075, 0.032), true)
+	rk.color = prev
+	for i in 5:
+		_rivet(rk, 0.12 + i * (w - 0.24) / 4.0, 1.0, 0.03)
+
+
+## A framed door: stiles and three rails raised over a plain wood face, the
+## panels between them a tone darker, a shadow line where a panel meets the
+## frame - with no normal map to help it, that line is what makes a recess read
+## as a recess.
+static func _leaf_panel(kit: MeshKit, rk: MeshKit, w: float, h: float) -> void:
+	var prev := rk.color
+	rk.color = DOOR_PANEL
+	_face(kit, "wood", 0.0, w, h)
+	rk.color = DOOR_FRAME
+	var stile := 0.085
+	for sx: float in [stile * 0.5, w - stile * 0.5]:
+		_relief(rk, "wood", Vector3(sx, h * 0.5, 0.012), Vector3(stile, h, 0.034))
+	for ry: float in [0.085, 1.0, h - 0.085]:
+		_relief(rk, "wood", Vector3(w * 0.5, ry, 0.012), Vector3(w - stile * 2.0, 0.12 if ry != 1.0 else 0.11, 0.034))
+	rk.color = DOOR_SHADOW
+	for sx: float in [stile + 0.012, w - stile - 0.012]:
+		_relief(rk, "wood", Vector3(sx, h * 0.5, 0.004), Vector3(0.024, h - 0.36, 0.012))
+	for ry: float in [0.17 + 0.012, 1.0 - 0.055 - 0.012, 1.0 + 0.055 + 0.012, h - 0.17 - 0.012]:
+		_relief(rk, "wood", Vector3(w * 0.5, ry, 0.004), Vector3(w - stile * 2.0 - 0.05, 0.024, 0.012))
+	rk.color = prev
+
+
+## Two halves meeting at the middle: the plank face split in two, a dark seam
+## behind the joint, a cover batten with bronze studs over it, a handle on each
+## half and hinges on both outer edges.
+static func _leaf_double(kit: MeshKit, rk: MeshKit, w: float, h: float, handle: String) -> void:
+	var half := w * 0.5 - 0.022
+	_face(kit, "door", 0.0, half, h, 0.0, 0.5)
+	_face(kit, "door", w - half, half, h, 0.5, 1.0)
+	kit.quad("dark", Vector3(w * 0.5 - 0.03, 0, -0.002), Vector3(w * 0.5 + 0.03, 0, -0.002),
+			Vector3(w * 0.5 + 0.03, h, -0.002), Vector3(w * 0.5 - 0.03, h, -0.002))
+	var prev := rk.color
+	rk.color = DOOR_BATTEN
+	# the cover batten lies over the right half only, so a line of dark seam
+	# stays open beside it: that line is what tells a double door from a single
+	_relief(rk, "wood", Vector3(w * 0.5 + 0.012, h * 0.5, 0.018), Vector3(0.058, h - 0.08, 0.036), true, true)
+	rk.color = prev
+	for i in 5:
+		_rivet(rk, w * 0.5 + 0.012, 0.3 + i * (h - 0.6) / 4.0, 0.04)
+	rk.color = DOOR_BRONZE
+	for sx: float in [0.035, w - 0.035]:
+		var inward := 0.14 if sx < w * 0.5 else -0.14
+		for y: float in [0.42, h - 0.42]:
+			_relief(rk, "bronze", Vector3(sx, y, 0.016), Vector3(0.07, 0.15, 0.03), true)
+			_relief(rk, "bronze", Vector3(sx + inward, y, 0.012), Vector3(0.2, 0.055, 0.026), true)
+	rk.color = prev
+	_door_handle(rk, handle, Vector3(w * 0.5 - 0.16, 1.05, 0.0))
+	_door_handle(rk, handle, Vector3(w * 0.5 + 0.16, 1.05, 0.0))
+
+
+## The board behind the face: squared planks seen edge-on, for a leaf that is
+## seen from the side. A closed door keeps this hidden in the wall and skips it.
+static func _slab(kit: MeshKit, w: float, h: float) -> void:
+	kit.box("wood", Vector3(w * 0.5, h * 0.5, -DOOR_THICK * 0.5 - 0.001), Vector3(w, h, DOOR_THICK),
+			["bottom", "pz", "nz"])
+
+
+## The street face of the leaf, the texture once over the board: u runs along
+## the face, v from the head (0) to the sill (1), as the door texture is painted.
+## A half leaf takes its half of the texture so the boards run on across a seam.
+static func _face(kit: MeshKit, mat: String, x: float, w: float, h: float, u0: float = 0.0, u1: float = 1.0) -> void:
+	kit.quad(mat, Vector3(x, 0, 0), Vector3(x + w, 0, 0), Vector3(x + w, h, 0), Vector3(x, h, 0),
+			PackedVector2Array([Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0), Vector2(u0, 0)]))
+
+
+## A bronze stud riveting a strap to the boards.
+static func _rivet(rk: MeshKit, x: float, y: float, z: float) -> void:
+	var prev := rk.color
+	rk.color = DOOR_BRONZE
+	_relief(rk, "bronze", Vector3(x, y, z + 0.012), Vector3(0.03, 0.03, 0.024))
+	rk.color = prev
+
+
+## Two bronze hinges on the hanging edge: a knuckle on the edge itself and the
+## strap running across the boards.
+static func _hinges(rk: MeshKit, h: float) -> void:
+	var prev := rk.color
+	rk.color = DOOR_BRONZE
+	for y: float in [0.42, h - 0.42]:
+		_relief(rk, "bronze", Vector3(0.035, y, 0.016), Vector3(0.07, 0.15, 0.03), true)
+		_relief(rk, "bronze", Vector3(0.17, y, 0.012), Vector3(0.2, 0.055, 0.026), true)
+	rk.color = prev
+
+
+## A bronze fitting on the face of a leaf. Three kinds, each with something to
+## put a hand through or on:
+##   ring  - a ring hanging from a pin on a round boss
+##   knob  - a turned knob on a low boss plate
+##   bar   - a vertical pull bar on two standoffs
+static func _door_handle(rk: MeshKit, kind: String, at: Vector3) -> void:
+	var prev := rk.color
+	rk.color = DOOR_BRONZE
+	match kind:
+		"knob":
+			_turned(rk, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
+					Vector2(0.04, 0.046), Vector2(0.0, 0.09)]), at)
+		"bar":
+			for dy: float in [-0.13, 0.13]:
+				_relief(rk, "bronze", Vector3(at.x, at.y + dy, at.z + 0.024), Vector3(0.06, 0.04, 0.048), true)
+			_relief(rk, "bronze", Vector3(at.x, at.y, at.z + 0.062), Vector3(0.044, 0.34, 0.034), true, true)
+		_:
+			_turned(rk, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
+					Vector2(0.0, 0.026)]), at + Vector3(0, 0.04, 0))
+			_relief(rk, "bronze", Vector3(at.x, at.y + 0.035, at.z + 0.044), Vector3(0.034, 0.04, 0.04))
+			_ring(rk, at + Vector3(0, -0.03, 0.05), 0.062, 0.024, 8)
+	rk.color = prev
+
+
+## A turned bronze fitting: profile = (radius, depth out of the leaf). A lathe
+## stood on the face of the door instead of on the ground (+Y turned to +Z).
+static func _turned(rk: MeshKit, profile: PackedVector2Array, at: Vector3) -> void:
+	var base := rk.xform
+	rk.xform = base * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at)
+	rk.lathe("bronze", profile, 6)
+	rk.xform = base
+
+
+## A ring on the face of the door: an annulus of flat segments, facing +z. A
+## torus would cost ten times the triangles for a shape four centimetres wide.
+static func _ring(rk: MeshKit, at: Vector3, r: float, band: float, segs: int) -> void:
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var d0 := Vector3(cos(a0), sin(a0), 0)
+		var d1 := Vector3(cos(a1), sin(a1), 0)
+		rk.quad("bronze", at + d0 * (r - band * 0.5), at + d0 * (r + band * 0.5),
+				at + d1 * (r + band * 0.5), at + d1 * (r - band * 0.5))
 
 
 ## A window with a stone sill and its shutters: one folded back against the wall,
