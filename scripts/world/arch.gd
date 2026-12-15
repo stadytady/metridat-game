@@ -159,10 +159,11 @@ const DOOR_BRONZE := Color(1.3, 1.08, 0.68)
 ## has to read as metal from the far side of a lane, so it is kept light enough
 ## to catch the eye in the dusk.
 const DOOR_IRON := Color(0.8, 0.8, 0.86)
-## A wooden knob or pull: the wood texture, rubbed light, warmer than the boards.
-## The texture is dark in linear light (the wood is ~0.11), so the tint is high:
-## rubbed wood has to stand out from the door it is fitted to.
-const DOOR_WOOD_HANDLE := Color(3.0, 2.6, 2.0)
+## A wooden knob or pull is drawn with the plain white texture of "bone", tinted
+## to rubbed wood: the wood texture is dark in linear light (~0.11) and the
+## vertex colour clamps at 1, so a handle on "wood" would blend into the boards.
+const DOOR_WOOD_MAT := "bone"
+const DOOR_WOOD_HANDLE := Color(0.72, 0.5, 0.28)
 
 
 ## Which leaf, which handle and which metal a house gets, from its own seed and
@@ -349,19 +350,17 @@ static func _hinges(rk: MeshKit, h: float, metal: String) -> void:
 static func _door_handle(rk: MeshKit, kind: String, metal: String, at: Vector3) -> void:
 	var prev := rk.color
 	var bronze := metal == "bronze"
+	var mat := "bronze" if bronze else DOOR_WOOD_MAT
 	match kind:
 		"knob":
 			rk.color = DOOR_BRONZE if bronze else DOOR_WOOD_HANDLE
-			_turned(rk, "bronze" if bronze else "wood",
-					PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
+			_turned(rk, mat, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),
 					Vector2(0.04, 0.046), Vector2(0.0, 0.09)]), at)
 		"bar":
 			rk.color = DOOR_BRONZE if bronze else DOOR_WOOD_HANDLE
 			for dy: float in [-0.13, 0.13]:
-				_relief(rk, "bronze" if bronze else "wood", Vector3(at.x, at.y + dy, at.z + 0.024),
-						Vector3(0.06, 0.04, 0.048), true)
-			_relief(rk, "bronze" if bronze else "wood", Vector3(at.x, at.y, at.z + 0.062),
-					Vector3(0.044, 0.34, 0.034), true, true)
+				_relief(rk, mat, Vector3(at.x, at.y + dy, at.z + 0.024), Vector3(0.06, 0.04, 0.048), true)
+			_relief(rk, mat, Vector3(at.x, at.y, at.z + 0.062), Vector3(0.044, 0.34, 0.034), true, true)
 		_:
 			rk.color = door_metal_tint(metal)
 			_turned(rk, door_metal_mat(metal), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.07, 0.0), Vector2(0.07, 0.016),

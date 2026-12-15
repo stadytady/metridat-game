@@ -118,6 +118,7 @@ func test_every_door_has_metal_on_its_face_and_a_shape_of_its_own() -> void:
 			var all := PackedVector3Array()
 			all.append_array(_metal_vertices(relief, "iron"))
 			all.append_array(MeshKit.vertices_of(relief, "wood"))
+			all.append_array(MeshKit.vertices_of(relief, "bone"))
 			fittings[leaf + "/" + handle] = all
 	var names: Array = fittings.keys()
 	for i in names.size():
