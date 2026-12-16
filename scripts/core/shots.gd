@@ -8,6 +8,9 @@ extends Node
 
 var _out := "user://shots"
 var _only: PackedStringArray = []
+## --shard=k/n: one shard of the viewpoints and the UI phases (CI renders two
+## halves in parallel to halve the lavapipe time).
+var _shard := ""
 ## --text=1.4: every UI text at that size (the accessibility setting).
 ## A single shot from anywhere: "--at=x,z" and "--yaw=degrees".
 var _at := ""
@@ -25,6 +28,8 @@ func _ready() -> void:
 			_out = a.substr(6)
 		elif a.begins_with("--only="):
 			_only = a.substr(7).split(",")
+		elif a.begins_with("--shard="):
+			_shard = a.substr(8)
 		elif a.begins_with("--at="):
 			# A shot from anywhere: --at=x,z looks along --yaw (degrees, 0 = -z).
 			_at = a.substr(5)
@@ -45,6 +50,23 @@ func _ready() -> void:
 
 func _main() -> Node:
 	return get_parent()
+
+
+## One shard of a list: "k/n" keeps the k-th item of every n, in the order given.
+## Empty when the shard is not "k/n" with 1 <= k <= n. Used by --shard and tested.
+static func shard_pick(all: Array, shard: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var parts := shard.split("/")
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return out
+	var k := int(parts[0])
+	var n := int(parts[1])
+	if n < 1 or k < 1 or k > n:
+		return out
+	for i in all.size():
+		if i % n == k - 1:
+			out.append(String(all[i]))
+	return out
 
 
 func _inspectables() -> Dictionary:
@@ -78,6 +100,12 @@ func _shots() -> void:
 		get_tree().quit()  # otherwise shots.sh waits on a window nobody closes
 		return
 	var vps: Dictionary = _main().world.viewpoints()
+	if _only.is_empty() and _shard != "":
+		# one shard of everything the default run renders: the viewpoints and the
+		# three phases after them
+		var all: Array = vps.keys()
+		all.append_array(["ui", "finds", "end"])
+		_only = shard_pick(all, _shard)
 	for name: String in vps:
 		if not _only.is_empty() and name not in _only:
 			continue
