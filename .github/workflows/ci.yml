@@ -42,7 +42,9 @@ jobs:
           if-no-files-found: warn
 
   export:
-    needs: test
+    # Not gated on `test`: the packages build while the tests run, and the one
+    # step that publishes them (pages) waits for the tests as well, so a red
+    # main never puts a broken build on the site.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -103,7 +105,7 @@ jobs:
   pages:
     # Needs Settings -> Pages -> Source: GitHub Actions (enabled once by the owner).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: export
+    needs: [export, test]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -116,8 +118,12 @@ jobs:
         uses: actions/deploy-pages@v4
 
   screenshots:
-    needs: test
+    # two shards: --shard=k/2 splits the viewpoints and the UI phases
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -144,26 +150,26 @@ jobs:
       - name: Render viewpoints with Forward+ (lavapipe)
         run: |
           godot --headless --path . --import >/dev/null 2>&1 || true
-          tools/shots.sh build/shots | grep -E 'shot|perf'
+          tools/shots.sh build/shots --shard=${{ matrix.shard }}/2 | grep -E 'shot|perf'
       - uses: actions/upload-artifact@v4
         with:
-          name: panticapaeum-screenshots
+          name: panticapaeum-screenshots-${{ matrix.shard }}
           path: build/shots/*.png
           if-no-files-found: error
 
   qa-shots:
     # The scenarios again with the real renderer (lavapipe), so the report shows
     # the frames they take: the watchman's round, the children going home, the
-    # torches on the wall. The test job already gated on them headless; this
-    # one adds the pictures to its report and uploads it as -full.
-    needs: test
+    # torches on the wall. Six shards in parallel, split by measured cost
+    # (tools/qa_shots.sh): by name order three shards got 401, 685 and 873 s and
+    # the slowest held the build for 17 minutes. The shards only render - the
+    # report is put together once, in qa-report, from the test job's headless
+    # report and all six shards' frames.
     runs-on: ubuntu-24.04
-    # three shards in parallel: 24 scenarios in one job took 30 of its 45 minutes
-    # and every new one added more (tools/qa_shots.sh SHARD=k/n)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -187,18 +193,40 @@ jobs:
           tools/install-godot.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           tools/apt-cached.sh mesa-vulkan-drivers xvfb
-      - name: Take the test job's report
+      - name: Scenarios with frames
+        run: |
+          godot --headless --path . --import >/dev/null 2>&1 || true
+          QA_NO_REPORT=1 SHARD=${{ matrix.shard }}/6 tools/qa_shots.sh build/qa-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panticapaeum-qa-shots-${{ matrix.shard }}
+          path: build/qa-shots
+          if-no-files-found: warn
+
+  qa-report:
+    # One report for the whole run: the headless results from `test`, the frames
+    # and scenario files from the six `qa-shots` shards.
+    needs: [test, qa-shots]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Headless report from the test job
         uses: actions/download-artifact@v4
         with:
           name: panticapaeum-qa-report
           path: build/qa
-      - name: Scenarios with frames
-        run: |
-          godot --headless --path . --import >/dev/null 2>&1 || true
-          SHARD=${{ matrix.shard }}/3 tools/qa_shots.sh build/qa
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - name: Frames and scenario files from the six render shards
+        uses: actions/download-artifact@v4
         with:
-          name: panticapaeum-qa-report-full-${{ matrix.shard }}
+          pattern: panticapaeum-qa-shots-*
+          merge-multiple: true
           path: build/qa
-          if-no-files-found: warn
+      - name: Rebuild the report with the frames in it
+        run: python3 tools/qa_report.py build/qa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panticapaeum-qa-report-full
+          path: build/qa
+          if-no-files-found: error
