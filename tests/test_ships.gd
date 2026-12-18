@@ -7,6 +7,27 @@ extends "res://tests/test_case.gd"
 const S := preload("res://scripts/world/ships.gd")
 
 
+func test_sail_has_one_continuous_uv_chart() -> void:
+	var mesh := Props.build("ship").commit()
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name != "sail":
+			continue
+		var arrays := mesh.surface_get_arrays(i)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var centre := false
+		for j in vertices.size():
+			var v := (10.15 - vertices[j].y) / 5.95
+			var u := 0.5 + vertices[j].z / lerpf(8.8, 8.0, v)
+			if uv[j].distance_to(Vector2(u, v)) > 0.001:
+				check(false, "sail seams must follow the same coordinates across panels")
+				return
+			centre = centre or uv[j].distance_to(Vector2(0.5, 0.5)) < 0.001
+		check(centre, "the wind needs a vertex at the centre of the sail")
+		return
+	check(false, "missing sail")
+
+
 func test_afternoon_at_sea_night_at_anchor() -> void:
 	for s: Array in S.SHIPS:
 		var start: Vector3 = s[0]
@@ -112,6 +133,7 @@ func test_sails_are_furled_at_anchor_and_set_under_way() -> void:
 	check(furled, "set_furl does not reach the sail's shader")
 	var shader := FileAccess.get_file_as_string("res://assets/shaders/psx_sail.gdshader")
 	check(shader.contains("uniform float furl"), "psx_sail has no furl")
+	check(shader.contains("uniform int pattern"), "psx_sail ignores ship patterns")
 
 
 ## No shader keeps a per-instance uniform: the web build (Compatibility renderer)
@@ -131,6 +153,8 @@ func test_no_shader_uses_instance_uniforms() -> void:
 func test_one_ship_furls_alone() -> void:
 	var a := Props.instance("ship")
 	var b := Props.instance("ship")
+	District.set_sail(a, District.Sail.SWALLOW)
+	District.set_sail(b, District.Sail.GRAIN)
 	District.set_furl(a, 1.0)
 	District.set_furl(b, 0.0)
 	var fa := 0.0
@@ -139,10 +163,12 @@ func test_one_ship_furls_alone() -> void:
 		var v: Variant = Mats.param_of(g, "psx_sail.gdshader", &"furl")
 		if v != null:
 			fa = v
+			check(Mats.param_of(g, "psx_sail.gdshader", &"pattern") == District.Sail.SWALLOW, "lost Swallow sail")
 	for g: GeometryInstance3D in b.find_children("*", "GeometryInstance3D", true, false):
 		var v: Variant = Mats.param_of(g, "psx_sail.gdshader", &"furl")
 		if v != null:
 			fb = v
+			check(Mats.param_of(g, "psx_sail.gdshader", &"pattern") == District.Sail.GRAIN, "lost grain ship sail")
 	a.free()
 	b.free()
 	check(is_equal_approx(fa, 1.0) and is_equal_approx(fb, 0.0), "furling one ship furls another: %.1f, %.1f" % [fa, fb])

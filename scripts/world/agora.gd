@@ -39,6 +39,8 @@ func _ready() -> void:
 	# stoa on the north edge, open to the south
 	var stoa_xf := Arch.frame(Vector3(c.x, y, -5.0), Vector3.RIGHT)
 	var cols := Arch.stoa(kit, stoa_xf, 20.0, 5.5, 6, COL_H)
+	var trim := MeshKit.new()
+	_stoa_paint(trim, stoa_xf, cols)
 	# parapet on the east edge, where the square stands above the slope
 	kit.solid_box("limestone", Vector3(c.x + h.x - 0.3, y + 0.45, 3.0), Vector3(0.5, 0.9, h.y * 2 - 6.0), ["bottom"])
 	# south parapet, with a gap where the footpath leaves for the courtyard house
@@ -50,13 +52,29 @@ func _ready() -> void:
 		kit.solid_box("limestone", Vector3(gx, y + 0.65, c.y + h.y - 0.3), Vector3(0.6, 1.3, 0.6), ["bottom"])  # gate posts
 	# stall on the south side, facing the stoa, under red and cream cloth
 	var stall_pos := Vector3(c.x - 2.0, y, 6.5)
-	Arch.stall(kit, Arch.frame(stall_pos, Vector3.LEFT), ["awning_red", "awning_cream"])
+	_market_trim(trim, stall_pos)
+	var details := MeshInstance3D.new()
+	details.name = "AgoraDetails"
+	details.mesh = trim.commit()
+	details.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(details)
+	var stall_frame := Arch.frame(stall_pos, Vector3.LEFT)
+	Arch.stall(kit, stall_frame)
+	var canopy := Arch.market_canopy()
+	canopy.transform = stall_frame
+	add_child(canopy)
 	for b: Array in [[Vector3(c.x - h.x + 0.6, y, -6.0), Vector3.BACK, 3.0], [Vector3(c.x - h.x + 0.6, y, 5.5), Vector3.BACK, 2.5],
 			[Vector3(c.x + 6.0, y, -2.0), Vector3.RIGHT, 2.8]]:
 		Arch.bench(kit, Arch.frame(b[0], b[1]), b[2])
 	# statue base (the bronze is gone) and architectural pieces
 	kit.solid_box("limestone", Vector3(c.x + 1.0, y + 0.6, 0.5), Vector3(1.4, 1.2, 1.4), ["bottom"])
 	kit.box("limestone", Vector3(c.x + 1.0, y + 1.27, 0.5), Vector3(1.6, 0.14, 1.6), ["bottom"])
+	var plinth := Vector3(c.x + 1.0, y, 0.5)
+	kit.box("limestone", plinth + Vector3.UP * 0.09, Vector3(1.7, 0.18, 1.7))
+	kit.box("limestone", plinth + Vector3.UP * 0.23, Vector3(1.53, 0.1, 1.53))
+	kit.box("limestone", plinth + Vector3.UP * 1.15, Vector3(1.49, 0.11, 1.49), [])
+	for dx: float in [-0.24, 0.24]:
+		kit.box("bronze", plinth + Vector3(dx, 1.36, dx * 0.55), Vector3(0.13, 0.04, 0.25))
 	Arch.drum(kit, Arch.frame(Vector3(c.x + 8.5, y, 7.5), Vector3(1, 0, 0.3)), 0.3, 1.0)
 	Arch.drum(kit, Arch.frame(Vector3(c.x + 9.8, y, 6.2), Vector3(0.2, 0, 1)), 0.3, 0.8)
 	for i in 3:
@@ -78,6 +96,47 @@ func _ready() -> void:
 	spawn_inspectable("coin_stater", stall_pos + Vector3(0.4, 0.89, -0.1), 180.0)
 	spawn_inspectable("grain_pithos", Vector3(c.x + 2.3, y, 7.6), 200.0)
 	spawn_quest_item("astragal", Vector3(LOST_ASTRAGAL.x, y + STOA_STEP, LOST_ASTRAGAL.y), 15.0)
+
+
+## Painted timber and plaster share the shadows of the structure underneath.
+static func _stoa_paint(kit: MeshKit, xf: Transform3D, cols: Array[Vector3]) -> void:
+	kit.xform = xf
+	var top := cols[0].y + COL_H
+	var span := cols[1].x - cols[0].x
+	kit.box("clay", Vector3(0, top + 0.49, 0.35), Vector3(20.24, 0.07, 0.09), [])
+	for i in cols.size() * 2 - 1:
+		var x := cols[0].x + i * span * 0.5
+		for j in range(-1, 2):
+			kit.box("chiton_blue", Vector3(x + j * 0.118, top + 0.69, 0.35), Vector3(0.095, 0.33, 0.06), [])
+		kit.box("limestone", Vector3(x, top + 0.42, 0.385), Vector3(0.43, 0.085, 0.105), [])
+	# A dado and narrow ochre line break up the plaster in the shade.
+	kit.box("clay", Vector3(0, 0.84, -4.89), Vector3(18.8, 1.04, 0.04))
+	kit.box("limestone", Vector3(0, 0.46, -4.85), Vector3(18.8, 0.28, 0.14))
+	kit.box("clay", Vector3(0, 1.47, -4.89), Vector3(18.8, 0.055, 0.04))
+	var beam_y := top + 1.64
+	kit.box("wood", Vector3(0, beam_y, -4.78), Vector3(18.8, 0.22, 0.25), [])
+	for i in range(1, cols.size() - 1):
+		var x := cols[i].x
+		var cap := beam_y - 0.11
+		kit.box("limestone", Vector3(x, (cap + STOA_STEP) * 0.5, -4.8), Vector3(0.32, cap - STOA_STEP, 0.23))
+		kit.box("limestone", Vector3(x, cap - 0.09, -4.77), Vector3(0.52, 0.18, 0.29), [])
+	kit.xform = Transform3D.IDENTITY
+
+
+static func _market_trim(kit: MeshKit, p: Vector3) -> void:
+	kit.xform = Arch.frame(p, Vector3.LEFT)
+	for z: float in [0.75, -0.95]:
+		var h := 2.3 + (1.05 - z) * 0.5 / 2.2
+		kit.box("wood", Vector3(0, h - 0.07, z), Vector3(3.42, 0.115, 0.12), [])
+		for s: float in [-1.0, 1.0]:
+			kit.box("basket", Vector3(s * 1.5, h - 0.17, z), Vector3(0.16, 0.11, 0.16), [])
+			Props.beam_chain(kit, "wood", [Vector3(s * 1.5, h - 0.53, z), Vector3(s * 1.05, h - 0.08, z)], 0.08)
+	# Leave the coin and its interaction ray clear on the other half.
+	kit.box("awning_red", Vector3(0.66, 0.899, 0), Vector3(1.05, 0.015, 1.04))
+	kit.box("awning_red", Vector3(0.66, 0.68, 0.514), Vector3(1.05, 0.44, 0.02), [])
+	for h: float in [0.51, 0.57]:
+		kit.box("awning_cream", Vector3(0.66, h, 0.53), Vector3(1.05, 0.026, 0.01))
+	kit.xform = Transform3D.IDENTITY
 
 
 ## The forecourt before the agora (Topo.FORECOURTS): paving at the street's
@@ -137,10 +196,26 @@ func _ribbons(cols: Array, xf: Transform3D) -> void:
 			pivot.add_child(kit.build("Ribbon"))
 			add_child(pivot)
 			_sway.append(pivot)
-	var b := banner(xf * (cols[2] as Vector3), xf * (cols[3] as Vector3))
-	_banner_mat = (b.mesh.surface_get_material(0) as ShaderMaterial).duplicate()
-	b.material_override = _banner_mat
-	add_child(b)
+	for i in cols.size() - 1:
+		var b := banner(xf * (cols[i] as Vector3), xf * (cols[i + 1] as Vector3))
+		b.scale.y = [0.84, 0.54, 1.0, 0.54, 0.84][i]
+		_hang(b)
+	var y := Topo.AGORA_H
+	# Short valances on the shed beam leave the entrance and shelves clear.
+	for i in 3:
+		var cloth := banner(Vector3.ZERO, Vector3(2.1, 0, 0))
+		cloth.position = Vector3(11.35 + i * 2.1, y + 2.45, 7.09)
+		cloth.rotation.y = PI
+		cloth.scale = Vector3(1.38, 0.34 if i == 1 else 0.47, 0.55)
+		_hang(cloth)
+
+
+func _hang(cloth: MeshInstance3D) -> void:
+	if _banner_mat == null:
+		_banner_mat = (cloth.mesh.surface_get_material(0) as ShaderMaterial).duplicate()
+	cloth.material_override = _banner_mat
+	cloth.get_node("Pole").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cloth)
 
 
 ## The cloth between two columns: tied along its top edge, just in front of the
@@ -308,6 +383,27 @@ func _process(delta: float) -> void:
 			f.set_lit(on)
 
 
+## The rain cloth rests on the rims and falls in folds around the jars.
+static func _drape(kit: MeshKit, base: Vector3, size: Vector3) -> void:
+	var peak := base + Vector3.UP * size.y
+	var last: Array[Vector3] = []
+	for i in 25:
+		var angle := TAU * i / 24.0
+		var x := cos(angle)
+		var z := sin(angle)
+		var edge := Vector3(x * size.x, 0, z * size.z) * 0.5 / pow(pow(x, 6) + pow(z, 6), 1.0 / 6.0)
+		var fold := cos(angle * 9.0)
+		var row: Array[Vector3] = [
+			base + edge * (1.05 + 0.045 * fold) + Vector3.UP * (0.035 + 0.025 * sin(7 * angle)),
+			peak + edge * (0.91 + 0.025 * fold) - Vector3.UP * size.y * 0.32,
+			peak + edge * 0.69 - Vector3.UP * (0.04 + 0.02 * fold)]
+		if i > 0:
+			for j in 2:
+				kit.quad("awning_red", last[j], last[j + 1], row[j + 1], row[j])
+			kit.tri("awning_red", last[2], peak, row[2], Vector2.ZERO, Vector2.UP, Vector2.RIGHT)
+		last = row
+
+
 func _stall_goods(p: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
@@ -318,9 +414,10 @@ func _stall_goods(p: Vector3) -> void:
 	# a cloth thrown over the kraters on the counter and the jars below when it
 	# rains (clear of the coin at the counter's other end)
 	var cover := MeshKit.new()
-	cover.box("cloth", p + Vector3(-0.75, 1.07, 0.05), Vector3(1.25, 0.36, 0.75), ["bottom"])
-	cover.box("cloth", p + Vector3(-1.45, 0.45, -0.75), Vector3(1.5, 0.9, 0.7), ["bottom"])
+	_drape(cover, p + Vector3(-0.75, 0.85, 0.05), Vector3(1.4, 0.53, 0.84))
+	_drape(cover, p + Vector3(-1.45, 0, -0.8), Vector3(1.5, 0.91, 0.72))
 	_stall_cover = cover.build("StallCover")
+	_stall_cover.get_node("Mesh").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_stall_cover.set_meta(&"focus", p)
 	_stall_cover.visible = false
 	add_child(_stall_cover)

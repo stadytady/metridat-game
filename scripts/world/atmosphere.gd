@@ -93,10 +93,31 @@ func _ready() -> void:
 		apply(t))
 
 
+## xyz is the direction of the head, w is the remaining brightness.
+static func meteor(clock: float, hour: float, wet: Vector2) -> Vector4:
+	if hour < 0.84 or hour > 1.0 or wet.x > 0.01:
+		return Vector4.ZERO
+	var index := floori(clock / 21.0)
+	var age := fposmod(clock, 21.0) - 2.0 - fposmod(index * 3.17, 7.0)
+	if age < 0.0 or age > 0.92:
+		return Vector4.ZERO
+	var yaw := index * 2.4 + (age - 0.45) * 0.62
+	var height := 0.96 - age * 0.46 + 0.13 * sin(index * 1.7)
+	var head := Vector3(cos(yaw), height, sin(yaw)).normalized()
+	return Vector4(head.x, head.y, head.z, smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(0.54, 0.92, age)))
+
+
+var _meteor := Vector4.ZERO
+
+
 func _process(delta: float) -> void:
 	var target := Game.time_target()
 	# the weather can change under a still hour (a bolt, the developer menu)
 	var w := Weather.now(t)
+	var streak := meteor(floorf(Weather.clock * 30.0) / 30.0, t, w)
+	if _meteor != streak:
+		_meteor = streak
+		sky_mat.set_shader_parameter("meteor", streak)
 	var f := Weather.flash(Weather.clock, w.y)
 	if is_equal_approx(t, target) and w == _weather and f == _flash:
 		return
@@ -137,6 +158,7 @@ func apply(hour: float) -> void:
 	var tint: Color = k.light_tint
 	RenderingServer.global_shader_parameter_set(&"psx_light_tint", Vector3(tint.r, tint.g, tint.b))
 	RenderingServer.global_shader_parameter_set(&"psx_fog_color", k.fog_color)
+	RenderingServer.global_shader_parameter_set(&"psx_visibility", k.fog_end)
 	var key := sun if sun.visible else moon
 	RenderingServer.global_shader_parameter_set(&"psx_key_dir", key.global_transform.basis.z)
 
@@ -144,4 +166,6 @@ func apply(hour: float) -> void:
 func _set_sky_haze(color: Color) -> void:
 	# Both renderers mix sky colours in linear space before presentation.
 	var linear := color.srgb_to_linear()
-	sky_mat.set_shader_parameter("haze", Vector3(linear.r, linear.g, linear.b))
+	var haze := Vector3(linear.r, linear.g, linear.b)
+	sky_mat.set_shader_parameter("haze", haze)
+	RenderingServer.global_shader_parameter_set(&"psx_haze_linear", haze)

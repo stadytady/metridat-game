@@ -41,6 +41,7 @@ static var clock := 0.0
 ## (Weather), and the shader's amplitude and height_at() follow it together.
 static var swell := 1.0
 var _mat: ShaderMaterial
+@onready var _sky := get_node_or_null("../Atmosphere")
 
 
 ## Height of the water surface above sea level at (x, z) and time t, exactly as
@@ -100,6 +101,8 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("sea_time", clock)
 	_mat.set_shader_parameter("amplitude", AMPLITUDE * swell)
 	_mat.set_shader_parameter("roughness_at_sea", sea_state(swell))
+	if _sky:
+		_mat.set_shader_parameter("rainfall", Weather.now(_sky.t).x)
 
 
 ## Shared by the shader and the shore mix, from still (-1) to storm (+1).

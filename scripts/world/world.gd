@@ -26,6 +26,9 @@ func _ready() -> void:
 	_zone("LOC_SHORE", Vector2(64, 0), Vector2(6, 75), 1.0, 12.0)
 	_zone("LOC_KURGAN", Topo.KURGAN_CENTER, Topo.KURGAN_PAD, Topo.KURGAN_H, 14.0)
 	_tune()
+	var life := preload("res://scripts/world/ambient_life.gd").new()
+	life.name = "AmbientLife"
+	add_child(life)
 	Game.settings_changed.connect(_apply_graphics)
 	_apply_graphics()
 
@@ -144,8 +147,13 @@ static func viewpoints() -> Dictionary:
 		"street_cobbler": [Vector3(-31.0, Topo.street_height(-31.0) + 1.7, Topo.street_z(-31.0) - 0.6), Vector3(-24.5, Topo.street_height(-24.5) + 0.8, Topo.street_z(-24.5) + 0.6)],
 		"street_up": [Vector3(-12, Topo.street_height(-12) + 1.6, Topo.street_z(-12)), Vector3(-60, 22, 0)],
 		"agora": [Vector3(11, Topo.AGORA_H + 1.6, 6), Vector3(30, 6, -8)],
+		"agora_front": [Vector3(28, Topo.AGORA_H + 1.7, 8.7), Vector3(22, Topo.AGORA_H + 2.5, -6)],
+		"agora_east": [Vector3(34, Topo.AGORA_H + 1.6, -2), Vector3(26, Topo.AGORA_H + 3, -7)],
+		"agora_market": [Vector3(14, Topo.AGORA_H + 1.6, -3), Vector3(23, Topo.AGORA_H + 1, 7)],
+		"market_stall": [Vector3(16.9, Topo.AGORA_H + 1.55, 2.45), Vector3(20, Topo.AGORA_H + 1.65, 6.5)],
 		"knucklebones": [Vector3(27.6, Topo.AGORA_H + 1.7, 1.6), Vector3(26.0, Topo.AGORA_H + 0.35, -0.8)],
 		"workshop": [Vector3(14.6, Topo.AGORA_H + 1.6, 5.6), Vector3(13.0, Topo.AGORA_H + 0.7, 9.4)],
+		"potter_close": [Vector3(14.55, Topo.AGORA_H + 1.12, 7.15), Vector3(13.35, Topo.AGORA_H + 0.72, 9.05)],
 		"fishing": [Vector3(61.5, Topo.terrain(61.5, 13.2) + 1.6, 13.2), Vector3(67.5, 1.2, 15.2)],
 		"theatre": [Vector3(-85.0, Topo.HILL_PLATFORM_TOP + 1.6, 3.0), Vector3(-93.0, Topo.HILL_PLATFORM_TOP + 0.4, -0.5)],
 		"masks": [Vector3(-86.9, Topo.HILL_PLATFORM_TOP + 1.3, 2.2), Vector3(-88.6, Topo.HILL_PLATFORM_TOP + 1.05, 3.9)],
@@ -159,6 +167,11 @@ static func viewpoints() -> Dictionary:
 		"house_yard": [Vector3(25.6, Topo.HOUSE_H + 1.6, 16.0), Vector3(29.4, Topo.HOUSE_H + 0.5, 19.0)],
 		"house_room": [Vector3(25.6, Topo.HOUSE_H + 1.6, 22.9), Vector3(20.6, Topo.HOUSE_H + 0.4, 25.4)],
 		"house_loom": [Vector3(27.0, Topo.HOUSE_H + 1.6, 22.8), Vector3(29.2, Topo.HOUSE_H + 1.1, 26.2)],
+		"pier_side": [Vector3(71.4, 2.65, 1.2), Vector3(77.0, 1.9, Topo.PIER_Z)],
+		"ship_bow": [Vector3(98, 3, -20), Vector3(84, 3, -11)],
+		"ship_deck": [Vector3(77, 4, -11.8), Vector3(84, 1.5, -10.9)],
+		"ship_sail": [Vector3(274, 4, -68), Vector3(260, 4.8, -70)],
+		"pier_cargo": [Vector3(73.6, Topo.PIER_H + 1.48, -6.4), Vector3(76.4, Topo.PIER_H + 0.1, -5.0)],
 		"pier": [Vector3(Topo.pier_x0() - 2.0, Topo.terrain(Topo.pier_x0() - 2.0, Topo.PIER_Z + 3.0) + 1.6, Topo.PIER_Z + 3.0),
 			Vector3(Topo.pier_x1() - 5.0, 1.6, Topo.PIER_Z - 2.0)],
 		"skipper": [Vector3(Topo.pier_x1() - 8.5, Topo.PIER_H + 1.6, Topo.PIER_Z + 0.6), Vector3(Topo.pier_x1() - 5.4, Topo.PIER_H + 1.1, Topo.PIER_Z - 0.5)],

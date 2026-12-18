@@ -235,6 +235,7 @@ func _boat() -> void:
 func _fire() -> void:
 	var c := Vector3(FIRE.x, ground(FIRE), FIRE.y)
 	var flame := Lamp._make_flame(0.22)
+	flame.add_to_group(&"embers")
 	flame.position = c + Vector3(0, 0.12, 0)
 	flame.emitting = true
 	flame.visible = true

@@ -34,6 +34,7 @@ func _ready() -> void:
 	add_child(_light)
 	_flame = Lamp._make_flame(0.16 if kind == "torch_post" else 0.08)
 	_flame.position.y = y
+	_flame.add_to_group(&"embers" if kind == "torch_post" else &"oil_flame")
 	add_child(_flame)
 	if quiet:
 		return
@@ -57,6 +58,8 @@ func set_lit(on: bool) -> void:
 	if on == lit:
 		return
 	lit = on
+	if on:
+		_flame.set_meta(&"ignited", Weather.clock)
 	_light.visible = on
 	_flame.emitting = on
 	_flame.visible = on

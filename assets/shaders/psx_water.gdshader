@@ -15,6 +15,7 @@ uniform vec2 uv_scale = vec2(1.0);
 uniform float texel_meters = 6.0;
 uniform float amplitude = 1.0;
 uniform float roughness_at_sea = 0.0;
+uniform float rainfall = 0.0;
 uniform float speed = 0.75;
 // The sea's clock, advanced by sea.gd, so scripts can sample the same waves
 // (Sea.height_at) and float ships on them.
@@ -88,6 +89,19 @@ void vertex() {
 	POSITION = clip;
 }
 
+// One expanding ring per cell. Change the impact point on every cycle.
+float rain_ring(vec2 p, float t) {
+	vec2 cell = floor(p);
+	float clock = t + fract(dot(cell, vec2(0.618, 0.373)));
+	vec3 h = fract(vec3(cell, floor(clock)) * vec3(0.1031, 0.1030, 0.0973));
+	h += dot(h, h.yxz + 33.33);
+	vec2 center = 0.26 + 0.48 * fract((h.xx + h.yz) * h.zy);
+	float age = fract(clock);
+	float radius = length(fract(p) - center);
+	float ring = 1.0 - smoothstep(0.009, 0.028, abs(radius - age * 0.23));
+	return ring * (1.0 - age) * step(fract(h.z), rainfall);
+}
+
 void fragment() {
 	vec2 uv = wpos.xz / texel_meters * uv_scale;
 	vec4 a = texture(albedo_tex, uv + vec2(sea_time * 0.010, sea_time * 0.004));
@@ -131,6 +145,13 @@ void fragment() {
 	float th = (BAYER[(p.y % 4) * 4 + (p.x % 4)] + 0.5) / 16.0;
 	if (foam > th) {
 		col = foam_color.rgb * mix(0.85, 1.05, lit) * mix(vec3(1.0), vec3(0.31, 0.38, 0.46), storm);
+	}
+	float near_water = 1.0 - smoothstep(6.0, 17.0, distance(CAMERA_POSITION_WORLD, wpos));
+	if (rainfall > 0.02 && near_water > 0.0) {
+		float t = floor(sea_time * 15.0) / 15.0;
+		float rings = rain_ring(wpos.xz * 1.35, t * 1.9);
+		rings += rain_ring(wpos.zx * 1.62 + 0.37, t * 2.3);
+		col = mix(col, foam_color.rgb, min(1.0, rings) * near_water * 0.25);
 	}
 	ALBEDO = col * psx_light_tint;
 }

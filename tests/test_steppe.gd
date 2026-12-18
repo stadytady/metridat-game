@@ -6,6 +6,21 @@ const S := preload("res://scripts/world/steppe.gd")
 const SH := preload("res://scripts/npc/sheep.gd")
 
 
+func test_mound_feet_follow_the_slope() -> void:
+	var steppe := S.new()
+	steppe._kurgans()
+	var mesh: Mesh = steppe.get_node("Kurgans/Mesh").mesh
+	var feet := 0
+	var worst := -INF
+	for p: Vector3 in MeshKit.vertices_of(mesh, "steppe_field"):
+		var offset := Vector2(p.x + 114.0, p.z + 18.0)
+		if absf(offset.length() - 11.0) < 0.01:
+			feet += 1
+			worst = maxf(worst, p.y - Topo.terrain(p.x, p.z))
+	check(feet >= 24 and worst <= 0.18, "foot misses the straw sheet: %d vertices, %.2f" % [feet, worst])
+	steppe.free()
+
+
 func test_mounds_stand_on_the_ground() -> void:
 	var spots := S.kurgan_spots()
 	check(spots.size() >= 5, "only %d mounds out there" % spots.size())

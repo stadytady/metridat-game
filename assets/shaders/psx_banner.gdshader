@@ -9,6 +9,8 @@ render_mode diffuse_lambert, specular_disabled, cull_back;
 
 global uniform vec2 psx_resolution;
 global uniform float psx_affine;
+global uniform float psx_wind;
+uniform bool canopy = false;
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
@@ -31,7 +33,25 @@ float offset(vec2 uv, float t) {
 void vertex() {
 	vec2 cloth = UV;
 	UV *= uv_scale;
-	vec3 v = VERTEX + vec3(0.0, 0.0, offset(cloth, TIME));
+	// Each length of cloth catches the gust a little later along the row.
+	float phase = MODEL_MATRIX[3].x * 0.31 + MODEL_MATRIX[3].z * 0.17;
+	vec3 v = VERTEX + vec3(0.0, 0.0, offset(cloth, TIME + phase));
+	if (canopy) {
+		float t = floor(TIME * 15.0) / 15.0;
+		float wave = sin(t * 2.4 - cloth.x * 6.0 + cloth.y * 1.8);
+		float flutter = sin(t * 4.1 + cloth.x * 14.0);
+		float wind = clamp(psx_wind, 1.0, 3.0);
+		float free_edge = max(-cloth.y, cloth.y - 1.0);
+		v = VERTEX;
+		if (free_edge > 0.0) {
+			float flap = free_edge * wind * (0.12 + 0.09 * wave + 0.045 * flutter);
+			v.z += sign(cloth.y) * flap;
+			v.y += flap * 0.55;
+		} else {
+			float loose = 4.0 * cloth.y * (1.0 - cloth.y);
+			v.y += loose * wind * (0.038 * wave + 0.012 * flutter);
+		}
+	}
 	VERTEX = v;
 	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(v, 1.0);
 	vec2 grid = psx_resolution * 0.5;
@@ -43,6 +63,25 @@ void vertex() {
 void fragment() {
 	vec2 uv = mix(UV, affine_uv.xy / affine_uv.z, psx_affine * affine_amount);
 	vec4 c = texture(albedo_tex, uv) * tint;
+	// A woven stepped border follows the cloth on both faces.
+	vec2 p = abs(uv - 0.5) * vec2(2.4, 1.0);
+	float hem = min(1.2 - p.x, 0.5 - p.y);
+	float key = abs(fract(uv.x * 10.0) - 0.5);
+	float band = abs(uv.y - 0.83 - (key > 0.25 ? 0.045 : -0.045));
+	bool turn = abs(key - 0.25) < 0.065 && abs(uv.y - 0.83) < 0.06;
+	if (canopy) {
+		float panel = fract(uv.x * 7.0);
+		if (uv.y < 1.16 && mod(floor(uv.x * 7.0), 2.0) > 0.5) {
+			c.rgb = vec3(0.87, 0.72, 0.48);
+		}
+		if (abs(uv.y - 1.34) < 0.013 || abs(uv.y - 1.2) < 0.009) {
+			c.rgb = vec3(0.94, 0.59, 0.19);
+		}
+		c.rgb *= 0.82 + 0.18 * sin(panel * 3.14159);
+	} else if (abs(hem - 0.045) < 0.016 || ((band < 0.017 || turn) && p.x < 1.12)) {
+		c.rgb = vec3(0.94, 0.59, 0.19);
+	}
+	c.rgb *= 0.91 + 0.09 * cos(uv.x * 37.7 + uv.y * 1.5);
 	ALBEDO = c.rgb * COLOR.rgb;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

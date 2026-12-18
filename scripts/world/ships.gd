@@ -58,8 +58,10 @@ static func heading_at(start: Vector3, start_yaw: float, anchor: Vector3, hour: 
 	return rad_to_deg(lerp_angle(deg_to_rad(start_yaw), deg_to_rad(course), turn))
 func _ready() -> void:
 	_atm = get_parent().get_node_or_null("Atmosphere")
+	var sails := [Sail.SUN, Sail.TWIN, Sail.LOZENGE, Sail.HEM, Sail.CHEVRON]
 	for s: Array in SHIPS:
 		var n := place("ship", s[0], s[1], Vector3.ONE * float(s[2]))
+		set_sail(n, sails[_ships.size() % sails.size()])
 		laid_ship_deck(n)
 		for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

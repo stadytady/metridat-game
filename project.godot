@@ -90,6 +90,14 @@ psx_fog_color={
 "type": "color",
 "value": Color(0.851, 0.655, 0.455, 1)
 }
+psx_haze_linear={
+"type": "vec3",
+"value": Vector3(0.694, 0.387, 0.175)
+}
+psx_visibility={
+"type": "float",
+"value": 560.0
+}
 psx_wind={
 "type": "float",
 "value": 1.0

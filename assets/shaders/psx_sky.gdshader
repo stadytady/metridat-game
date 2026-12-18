@@ -6,6 +6,7 @@ uniform vec3 moon_dir;
 uniform vec2 weather;
 uniform vec3 haze;
 uniform bool morning;
+uniform vec4 meteor = vec4(0.0);
 
 float grain(vec2 p) {
 	vec3 a = fract(p.xyx * vec3(0.1031, 0.1137, 0.1379));
@@ -44,13 +45,25 @@ void sky() {
 			+ vec3(0.022, 0.034, 0.075) * night;
 	vec3 c = mix(high, low, exp(-4.3 * h));
 	c = mix(c, haze, exp(-16.0 * h));
-	c += vec3(1.0, 0.48, 0.16) * warm * (1.0 - night) * (0.44 * pow(max(sun, 0.0), 16.0) + 0.46 * pow(max(sun, 0.0), 180.0));
+	c += vec3(1.0, 0.48, 0.16) * warm * (1.0 - night) * smoothstep(0.0, 0.105, h)
+		* (0.44 * pow(max(sun, 0.0), 16.0) + 0.46 * pow(max(sun, 0.0), 180.0));
 	if (h > 0.0 && sun > 0.99946) {
 		c = mix(c, vec3(1.0, 0.94, 0.69), (1.0 - weather.x) * (1.0 - night));
 	}
 	if (night > 0.0 && h > 0.0) {
 		float clear = night * night * smoothstep(0.025, 0.26, h) * (1.0 - weather.x);
 		c += vec3(0.58, 0.72, 1.0) * clear * (stars(EYEDIR) + 0.08 * pow(max(moon, 0.0), 72.0));
+		if (meteor.w > 0.0 && dot(EYEDIR, meteor.xyz) > 0.94) {
+			vec3 delta = EYEDIR - meteor.xyz;
+			vec3 heading = vec3(-meteor.z, -0.53, meteor.x);
+			vec3 tangent = normalize(heading - meteor.xyz * dot(heading, meteor.xyz));
+			float behind = clamp(-dot(delta, tangent), 0.0, 0.18);
+			float width = abs(dot(delta, cross(tangent, meteor.xyz)));
+			float trail = (1.0 - smoothstep(0.0007, 0.0036, width))
+				* (1.0 - smoothstep(0.0, 0.18, behind)) * step(dot(delta, tangent), 0.0);
+			float head = 1.0 - smoothstep(0.002, 0.008, length(delta));
+			c += vec3(0.83, 0.9, 1.0) * (trail * 0.76 + head) * meteor.w * clear;
+		}
 		if (moon > 0.9992) {
 			c = mix(c, vec3(0.94, 0.90, 0.72), clear);
 		}
@@ -86,6 +99,7 @@ void sky() {
 			c = mix(c, mix(haze, ceiling, 1.0 - exp(-10.0 * h)), storm);
 		}
 	}
+	c = mix(haze, c, smoothstep(0.018, 0.115, h));
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	COLOR = pow(c, vec3(0.4545));
 #else

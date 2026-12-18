@@ -38,6 +38,35 @@ func test_houses_front_streets_and_keep_apart() -> void:
 		check(not Topo.in_house(hs.pos.x, hs.pos.y, 2.0), "house on the walk-in house's plot at %s" % hs.pos)
 
 
+func test_lane_bends_share_both_edges() -> void:
+	var houses := B.plan()
+	var layer := B.new()
+	layer._lanes(houses)
+	var mesh: Mesh = layer.get_node("Lanes/Mesh").mesh
+	var verts := MeshKit.vertices_of(mesh, "path")
+	var uses := {}
+	for v: Vector3 in verts:
+		uses[v] = int(uses.get(v, 0)) + 1
+	var pieces := B.lanes(houses)
+	var checked := 0
+	for i in range(1, pieces.size()):
+		var a: Vector2 = pieces[i-1][0]
+		var b: Vector2 = pieces[i-1][1]
+		var c: Vector2 = pieces[i][1]
+		if not b.is_equal_approx(pieces[i][0]) or absf(b.y) < 14:
+			continue
+		var side := (c - a).normalized().orthogonal() * B.LANE_HALF
+		for p: Vector2 in [b - side, b + side]:
+			var v := Vector3(p.x, Topo.mesh_height(p) + 0.045, p.y)
+			if uses.get(v, 0) < 3:
+				check(false, "split lane edge at %s" % p)
+				layer.free()
+				return
+			checked += 1
+	check(checked > 100, "too few lane joins")
+	layer.free()
+
+
 func test_lanes_run_clear_of_the_houses() -> void:
 	var houses: Array = B.plan()
 	var segs: Array = B.lanes(houses)

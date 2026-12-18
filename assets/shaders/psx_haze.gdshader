@@ -6,8 +6,9 @@ render_mode unshaded, fog_disabled, cull_back;
 global uniform vec2 psx_resolution;
 
 uniform vec4 land_color : source_color = vec4(0.45, 0.42, 0.36, 1.0);
-global uniform vec4 psx_fog_color : source_color;
+global uniform vec3 psx_haze_linear;
 global uniform vec3 psx_light_tint;
+global uniform float psx_visibility;
 uniform float haze : hint_range(0.0, 1.0) = 0.65;
 
 varying float height;
@@ -21,7 +22,13 @@ void vertex() {
 }
 
 void fragment() {
-	// Ridges a bit darker than the foot, like aerial perspective in reverse sunlight.
-	float k = haze - clamp(height / 120.0, 0.0, 0.15);
-	ALBEDO = mix(land_color.rgb * psx_light_tint, psx_fog_color.rgb, k);
+	// Bury the base in the same haze as the foreground, even on high ground.
+	float bank = smoothstep(7.0, 49.0, height);
+	float clear = smoothstep(110.0, 530.0, psx_visibility);
+	float contrast = (1.0 - haze) * bank * clear * 0.69;
+	vec3 air = psx_haze_linear;
+	if (OUTPUT_IS_SRGB) {
+		air = pow(air, vec3(0.4545));
+	}
+	ALBEDO = mix(air, land_color.rgb * psx_light_tint, contrast);
 }

@@ -140,6 +140,7 @@ func _brazier(p: Dictionary) -> Node3D:
 	mi.mesh = kit.commit()
 	root.add_child(mi)
 	var flame := Lamp._make_flame(BRAZIER_FLAME)
+	flame.add_to_group(&"embers")
 	flame.name = "Flame"
 	flame.position.y = 1.05
 	root.add_child(flame)

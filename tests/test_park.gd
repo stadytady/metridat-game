@@ -58,8 +58,30 @@ func test_walks_follow_the_ground() -> void:
 						"a walk climbs %.2f m over %.2f m" % [rise, run])
 
 
-## The walk leaves the terrace through its gate: the park starts where the
-## terrace ends, not ten metres away.
+## Sample the edges too, allowing half a riser below the ramp on stairs.
+func test_ground_stays_below_every_walk() -> void:
+	for side: float in [-1, 1]:
+		for walk: Array in PARK.walks(side):
+			var pts: Array[Vector3] = walk[0]
+			var worst := -INF
+			var at := Vector2.ZERO
+			for i in pts.size() - 1:
+				var a := pts[i]
+				var b := pts[i + 1]
+				var axis := Vector2(b.x - a.x, b.z - a.z)
+				var across := axis.normalized().orthogonal()
+				for j in 17:
+					var p := a.lerp(b, j / 16.0)
+					var tread := 0.085 if absf(a.y - b.y) > axis.length() * Topo.STAIR_SLOPE else 0.0
+					for k in range(-2, 3):
+						var pos: Vector2 = Vector2(p.x, p.z) + across * (k * 0.5 * walk[1])
+						var excess := Topo.mesh_height(pos) - p.y + tread
+						if excess > worst:
+							worst = excess
+							at = pos
+			check(worst < -0.005, "ground cuts through walk at %s by %.3f" % [at, worst])
+
+
 func test_gate_paving_clears_the_slope() -> void:
 	for side: float in [-1, 1]:
 		var pts := PARK.connector_points(side)

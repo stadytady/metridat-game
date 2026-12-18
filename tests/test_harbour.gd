@@ -7,6 +7,21 @@ const N := preload("res://scripts/world/nature.gd")
 const HB := preload("res://scripts/world/harbour.gd")
 
 
+func test_deck_boards_follow_the_walkable_surface() -> void:
+	var kit := MeshKit.new()
+	HB._deck(kit)
+	var edges := {}
+	for v: Vector3 in MeshKit.vertices_of(kit.commit(), "wood"):
+		check(v.y <= Topo.PIER_H + 0.001, "board above the collision surface")
+		if is_equal_approx(v.y, Topo.PIER_H):
+			edges[roundi(v.x * 1000)] = true
+	var xs := edges.keys()
+	xs.sort()
+	check(xs.size() > 100 and xs.size() % 2 == 0, "missing boards")
+	for i in range(2, xs.size(), 2):
+		check(xs[i] - xs[i - 1] <= 14, "joint wider than a finger")
+
+
 func test_deck_clears_the_sand_and_reaches_the_water() -> void:
 	var x := Topo.pier_x0()
 	while x <= Topo.pier_x1():

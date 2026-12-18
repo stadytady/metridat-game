@@ -6,6 +6,27 @@ extends "res://tests/test_case.gd"
 const AGORA := preload("res://scripts/world/agora.gd")
 
 
+func test_market_cloth_sags_between_supports() -> void:
+	var canopy := Arch.market_canopy()
+	var mesh := canopy.mesh
+	var middle := false
+	var anchors := {}
+	var hem := false
+	for v: Vector3 in MeshKit.vertices_of(mesh, "banner_red"):
+		if absf(v.x) < 0.01 and absf(v.z + 0.1) < 0.01:
+			middle = v.y < 2.43 and v.y > 2.25
+		if is_equal_approx(absf(v.x), 1.5) and (is_equal_approx(v.z, 0.75) or is_equal_approx(v.z, -0.95)):
+			anchors[Vector2(v.x, v.z)] = v.y
+		hem = hem or (v.z > 0.95 and v.y < 2.1)
+	check(anchors.size() == 4, "cloth must meet all four posts")
+	for p: Vector2 in anchors:
+		var rail := 2.3 + (1.05 - p.y) * 0.5 / 2.2
+		check(is_equal_approx(anchors[p], rail), "canopy separated from rail")
+	check(canopy.material_override.get_shader_parameter("canopy") == true, "missing wind animation")
+	check(middle and hem, "missing sag or free hem")
+	canopy.free()
+
+
 func test_the_top_edge_stays_tied_and_the_hem_moves() -> void:
 	# calm and in the full storm (Agora.banner_wind): never into the columns, never torn off
 	for storm: float in [0.0, 1.0]:

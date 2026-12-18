@@ -2,6 +2,98 @@ extends "res://tests/test_case.gd"
 ## Winding: with cull_back, an inward-facing triangle is an invisible hole.
 
 
+func test_mound_faces_up_and_shares_the_field_uv() -> void:
+	var kit := MeshKit.new()
+	preload("res://scripts/world/steppe.gd")._bank(kit, Vector3(-114, 28, -18), 11, 4.6)
+	var mesh := kit.commit()
+	var data := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+	check(points.size() == 24 * 13 * 3, "missing mound faces")
+	for i in range(0, points.size(), 3):
+		var normal := (points[i+2] - points[i]).cross(points[i+1] - points[i])
+		if normal.y <= 0.0:
+			check(false, "back-facing mound")
+			return
+	for i in points.size():
+		if not uv[i].is_equal_approx(Vector2(points[i].x, points[i].z)):
+			check(false, "stretched straw on mound")
+			return
+
+
+func test_bend_fills_only_the_outer_wedge() -> void:
+	var kit := MeshKit.new()
+	var bend := Vector3(3, 3, 0)
+	Arch.path(kit, [Vector3(0, 3, 0), bend, Vector3(7, 1, 2)], 1.0)
+	var outer := false
+	var mesh := kit.commit()
+	for p: Vector3 in MeshKit.vertices_of(mesh, "paving"):
+		if absf(p.y - bend.y) < 0.001:
+			check(p.x <= bend.x + 0.46, "level landing overhangs descending stairs")
+			if p.is_equal_approx(bend + Vector3(2, 0, -4).normalized()):
+				outer = true
+	check(outer, "outside of turn is open")
+	var found := false
+	var stone := MeshKit.vertices_of(mesh, "limestone")
+	for i in range(0, stone.size(), 3):
+		var a := stone[i]
+		var b := stone[i+1]
+		var c := stone[i+2]
+		var mid := (a + b + c) / 3.0
+		if mid.z < -0.9 and mid.x > 3.0 and mid.x < 3.4:
+			# MeshKit reverses winding when writing the surface.
+			var normal := (c - a).cross(b - a).normalized()
+			if absf(normal.z) > 0.9:
+				check(normal.z < 0, "back-facing kerb at bend")
+				found = true
+	check(found, "missing kerb at bend")
+
+
+func test_paving_uses_one_projection_across_bends_and_steps() -> void:
+	var kit := MeshKit.new()
+	Arch.path(kit, [Vector3(10, 4, 1), Vector3(12, 4.1, 2), Vector3(15, 5, 2)], 1.0)
+	var mesh := kit.commit()
+	for i in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name != "paving":
+			continue
+		var data := mesh.surface_get_arrays(i)
+		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+		for j in vertices.size():
+			var p := vertices[j]
+			if uv[j].distance_to(Vector2(p.x, p.z)) > 0.001:
+				check(false, "paving texture jumps at %s" % p)
+				return
+		return
+	check(false, "no paving")
+
+
+func test_stoa_walls_reach_the_roof() -> void:
+	var kit := MeshKit.new()
+	var cols := Arch.stoa(kit, Transform3D.IDENTITY, 20.0, 5.5, 6, 3.6)
+	var mesh := kit.commit()
+	var ridge := -INF
+	for p: Vector3 in MeshKit.vertices_of(mesh, "wood"):
+		if is_equal_approx(p.z, -5.5):
+			ridge = maxf(ridge, p.y)
+	check(ridge > 5.8, "missing roof bed")
+	var back := -INF
+	var sides := [false, false]
+	for p: Vector3 in MeshKit.vertices_of(mesh, "plaster"):
+		if absf(p.x) < 9.0 and is_equal_approx(p.z, -4.9):
+			back = maxf(back, p.y)
+		if is_equal_approx(absf(p.x), 9.4) and p.z < -4.8 and p.y > ridge - 0.15:
+			sides[0 if p.x < 0 else 1] = true
+	check(back >= ridge - 0.15, "daylight above the rear wall")
+	check(sides[0] and sides[1], "the inner gables do not meet the roof")
+	var cap := Props.build("column_doric").commit().get_aabb().end.y
+	var beam := INF
+	for p: Vector3 in MeshKit.vertices_of(mesh, "limestone"):
+		if p.z > 0.3 and p.y > 3.0:
+			beam = minf(beam, p.y)
+	check(is_equal_approx(cols[0].y + cap, beam), "architrave must sit on the capitals")
+
+
 func _faces_outward(mesh: ArrayMesh, center: Vector3, label: String) -> void:
 	var bad := 0
 	var count := 0

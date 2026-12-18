@@ -14,6 +14,11 @@ const BD := preload("res://scripts/world/backdrop.gd")
 const STREET := preload("res://scripts/world/street.gd")
 
 
+var bee_sites := PackedVector3Array()
+var butterfly_sites := PackedVector3Array()
+var surf_sites := PackedVector3Array()
+
+
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
@@ -50,13 +55,14 @@ func _shrubs(rng: RandomNumberGenerator) -> void:
 		# Not on the camp, the beach sand or the house; a scratch kit keeps the rng sequence.
 		var k := MeshKit.new() if t < 3.4 or Topo.in_rect(x, z, Topo.CAMP_CENTER, Topo.CAMP_HALF, r) \
 				or Topo.in_house(x, z, r + 1.0) else kit
-		k.blob("foliage", Vector3(x, t + r * 0.4, z), Vector3(r * 1.2, r * 0.75, r), 0.25, rng)
+		k.blob("leaves_static", Vector3(x, t + r * 0.4, z), Vector3(r * 1.2, r * 0.75, r), 0.25, rng)
 		if k == kit:
+			bee_sites.append(Vector3(x, t + r * 1.15, z))
 			for j in 3:
 				var angle := sprigs.randf_range(-0.4, 0.4) + j * TAU / 3
 				var at := Vector3(x, t, z) + Vector3(cos(angle), 0.43 + j * 0.17, sin(angle)) * r * 0.83
 				tips.color = Color(0.74 + j * 0.12, 0.86 + j * 0.07, 0.68 + j * 0.13)
-				tips.blob("foliage", at, Vector3(0.62, 0.49, 0.54) * r, 0.31, sprigs)
+				tips.blob("leaves_static", at, Vector3(0.62, 0.49, 0.54) * r, 0.31, sprigs)
 		n += 1
 	var node := kit.build("Shrubs")
 	add_child(node)
@@ -152,12 +158,14 @@ func _verges() -> void:
 			Props.tuft(kit, root, rng.randf_range(0.17, 0.44), rng.randf() * TAU, rng.randf_range(0.8, 1.0), "steppe_sway")
 		if lush:
 			var height := rng.randf_range(0.23, 0.53)
+			bee_sites.append(base + Vector3.UP * height)
 			for j in 3:
 				var q := p + tangent * span * (j - 1) * 0.6
 				var h := height if j == 1 else height * rng.randf_range(0.32, 0.78)
 				kit.color = Color(0.86, 0.96, 0.72) if j == 1 else Color(0.74, 0.88, 0.78)
-				kit.blob("foliage", Vector3(q.x, Topo.mesh_height(q) + h * 0.35, q.y), Vector3(0.26, h * 0.68, 0.25), 0.34, rng)
+				kit.blob("leaves_static", Vector3(q.x, Topo.mesh_height(q) + h * 0.35, q.y), Vector3(0.26, h * 0.68, 0.25), 0.34, rng)
 		if rng.randf() < 0.63:
+			butterfly_sites.append(base + Vector3.UP * 0.36)
 			var kind: String = blooms[rng.randi() % blooms.size()]
 			for j in 3:
 				var q := p + tangent * rng.randf_range(-span, span)
@@ -204,6 +212,8 @@ func _shore(rng: RandomNumberGenerator) -> void:
 		else:
 			# In the surf: tall enough that its foot stays below the deepest trough.
 			k.blob("rock", Vector3(x, -0.8 - r * 0.1, z), Vector3(r * 1.3, r + 1.0, r), 0.3, rng)
+			if k == kit:
+				surf_sites.append(Vector3(x + r * 1.15, Topo.SEA_LEVEL, z))
 		z += rng.randf_range(2.0, 5.0)
 	for i in 6:
 		var sx := rng.randf_range(75, 110)
@@ -211,6 +221,19 @@ func _shore(rng: RandomNumberGenerator) -> void:
 		var r := rng.randf_range(1.5, 4.0)
 		var rock := sea_rock(sx, sz, r)
 		(MeshKit.new() if Topo.on_pier(sx, sz, r + 4.0) else kit).blob("rock", rock[0], rock[1], SEA_ROCK_JITTER, rng)
+		if not Topo.on_pier(sx, sz, r + 4.0):
+			surf_sites.append(Vector3(sx + r * 0.94, Topo.SEA_LEVEL, sz))
+	# Submerged faces need no shadow pass.
+	var skerries := MeshKit.new()
+	for coast_z: float in [12.0, 13.8, 39.0, -22.5, -24.0, -55.0]:
+		var radius := rng.randf_range(0.65, 1.2)
+		var x := Topo.waterline_x(coast_z) + radius + 0.65
+		var rock := sea_rock(x, coast_z, radius)
+		skerries.blob("rock", rock[0], rock[1], 0.18, rng)
+		surf_sites.append(Vector3(x + radius * 0.9, Topo.SEA_LEVEL, coast_z))
+	var rocks := skerries.build("Skerries")
+	rocks.get_node("Mesh").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rocks)
 	add_child(kit.build("Shore"))
 
 

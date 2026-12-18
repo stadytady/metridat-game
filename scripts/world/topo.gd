@@ -184,14 +184,44 @@ static func terrain(x: float, z: float) -> float:
 
 const GATE_X := -86.0
 const PARK_WALK_Z := 19.0
+const PARK_WEST := -96.0
+const PARK_EAST := -71.0
+const PARK_CROSS := [-92.0, -78.0]
+const PARK_INNER := 12.4
+const PARK_OUTER := 30.4
 
 
-## Cut a bed beneath the two gate walks. Keep the uncut centreline for the paving.
+## Cut the mesh under paving, keeping the uncut centreline for the walks.
 static func grid_height(x: float, z: float) -> float:
 	var y := terrain(x, z)
-	if absf(x - GATE_X) <= 2.0 and absf(z) >= HILL_HALF.y and absf(z) <= PARK_WALK_Z + 2.0:
-		return minf(y, terrain(GATE_X, z) - 0.22)
+	if x < PARK_WEST - 2 or x > PARK_EAST + 2 or absf(z) < HILL_HALF.y or absf(z) > PARK_OUTER + 3:
+		return y
+	if absf(x - GATE_X) <= 2.0 and absf(z) <= PARK_WALK_Z + 2.0:
+		y = minf(y, terrain(GATE_X, z) - 0.22)
+	if absf(absf(z) - PARK_WALK_Z) <= 2.5:
+		y = minf(y, terrain(x, signf(z) * PARK_WALK_Z) - 0.18)
+	if absf(absf(z) - PARK_OUTER) <= 2.7 and x >= PARK_CROSS[0] - 2 and x <= PARK_CROSS[1] + 2:
+		y = minf(y, terrain(x, signf(z) * PARK_OUTER) - 0.18)
+	if absf(z) >= PARK_INNER - 1.5 and absf(z) <= PARK_OUTER + 1.5:
+		for cx: float in PARK_CROSS:
+			if absf(x - cx) <= 2.0:
+				# The eastern path sits on a grid line. A third of its uphill
+				# edge height comes from the next vertex three metres away.
+				var depth := 0.22
+				if x == cx:
+					depth += maxf(0.0, terrain(x - 3.0, z) - terrain(cx, z) - 0.18) * 0.5
+				y = minf(y, terrain(cx, z) - depth)
 	return y
+
+
+## Reuse the fixed grid corners across adjacent lane strips and plant roots.
+static var _grid_corners := {}
+
+
+static func _corner(p: Vector2) -> float:
+	if not _grid_corners.has(p):
+		_grid_corners[p] = grid_height(p.x, p.y)
+	return _grid_corners[p]
 
 
 ## Interpolate the same two triangles as Terrain in the city's three-metre grid.
@@ -203,7 +233,7 @@ static func mesh_height(p: Vector2) -> float:
 		origin += Vector2.ONE * step
 		uv = Vector2.ONE - uv
 		step = -step
-	return grid_height(origin.x, origin.y) * (1.0 - uv.x - uv.y) + grid_height(origin.x + step, origin.y) * uv.x + grid_height(origin.x, origin.y + step) * uv.y
+	return _corner(origin) * (1.0 - uv.x - uv.y) + _corner(origin + Vector2(step, 0)) * uv.x + _corner(origin + Vector2(0, step)) * uv.y
 
 
 ## Project onto the same sloping plane as Arch.path, including its lateral offset.

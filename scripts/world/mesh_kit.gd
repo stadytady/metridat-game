@@ -150,6 +150,11 @@ var max_edge := 3.0
 ## Planar UVs from the quad's own edges: u along a->b, v along a->d, in meters
 ## of local space, so adjacent quads on one wall line up.
 func quad(mat: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, uvs: PackedVector2Array = PackedVector2Array()) -> void:
+	# A turn, a tread and a plaza may each have their own local frame.
+	if uvs.is_empty() and mat in ["paving", "path", "earth"] and (b - a).cross(d - a).normalized().y > 0.7:
+		for p: Vector3 in [a, b, c, d]:
+			var world := xform * p
+			uvs.append(Vector2(world.x, world.z))
 	if uvs.is_empty():
 		var t := (b - a).normalized()
 		var s := (d - a).normalized()

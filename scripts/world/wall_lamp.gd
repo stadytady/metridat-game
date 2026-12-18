@@ -26,6 +26,7 @@ func _ready() -> void:
 	add_child(mi)
 	_flame = Lamp._make_flame(0.07)
 	_flame.position = Vector3(0, 0.37, 0.2)
+	_flame.add_to_group(&"oil_flame")
 	add_child(_flame)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0, 0.42, 0.2)
@@ -58,6 +59,8 @@ func set_lit(on: bool) -> void:
 	if on == lit:
 		return
 	lit = on
+	if on:
+		_flame.set_meta(&"ignited", Weather.clock)
 	_flame.emitting = on
 	_flame.visible = on
 	_light.visible = on

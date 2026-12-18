@@ -40,6 +40,12 @@ const POSES := {
 	"potter": {"pelvis": Vector3(0, 0, 0), "chest": Vector3(-22, 0, 0), "head": Vector3(-12, 0, 0),
 		"l_shoulder": Vector3(55, 0, 8), "r_shoulder": Vector3(55, 0, -8), "l_elbow": Vector3(35, 0, 0), "r_elbow": Vector3(35, 0, 0),
 		"l_hip": Vector3(90, 0, 4), "r_hip": Vector3(90, 0, -4), "l_knee": Vector3(-95, 0, 0), "r_knee": Vector3(-95, 0, 0)},
+	# Hands cup the vessel from both sides. Knees clear the spinning disc.
+	"wheel": {"chest": Vector3(-23, 0, 0), "head": Vector3(-10, 0, 0),
+		"l_shoulder": Vector3(61, 0, 10), "r_shoulder": Vector3(61, 0, -10),
+		"l_elbow": Vector3(24, 0, 0), "r_elbow": Vector3(24, 0, 0),
+		"l_hip": Vector3(89, 29, 0), "r_hip": Vector3(89, -29, 0),
+		"l_knee": Vector3(-96, 0, 0), "r_knee": Vector3(-96, 0, 0)},
 	# squatting by the wheel, one arm on its rim
 	"turner": {"chest": Vector3(-30, 0, 0), "head": Vector3(15, 0, 0),
 		"r_shoulder": Vector3(70, 0, -10), "r_elbow": Vector3(20, 0, 0), "l_shoulder": Vector3(25, 0, 10), "l_elbow": Vector3(60, 0, 0),
@@ -139,7 +145,7 @@ const POSES := {
 const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "hoop": 0.92, "adore": 0.92, "declaim": 0.92, "draw": 0.92,
 	"walk": 0.92, "think": 0.92, "spin": 0.92, "pick": 0.86, "stoke": 0.5, "sit_think": 0.34,
 	"head_carry": 0.92, "pour": 0.92, "sit": 0.3, "weave": 0.54, "gut": 0.4, "strike": 0.46, "ride": 0.92,
-	"shave": 0.92, "shaved": 0.46, "brush": 0.51, "record": 0.92}
+	"shave": 0.92, "shaved": 0.46, "brush": 0.51, "record": 0.92, "wheel": 0.46}
 
 
 ## How a person looks: "woman", "beard" (0 none, 1 short, 2 full), "hair"
@@ -152,7 +158,7 @@ const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sl
 ## long sleeves to the wrist, belted over a short skirt) and "hood" (a pointed
 ## cap, its cloth). Long hair falls from under the hood.
 const LOOKS := {
-	"potter": {"beard": 2, "hair": 1, "cloth": "chiton_ochre", "smile": 0},
+	"potter": {"beard": 2, "hair": 1, "cloth": "chiton_ochre", "smile": 0, "mantle": "", "hat": "", "build": 1.0},
 	"turner": {"beard": 0, "hair": 0},
 	"fisher": {"beard": 1, "hair": 2},
 	"sailor": {"beard": 2, "hair": 0},
@@ -473,6 +479,9 @@ static func _eyes(kit: MeshKit, look: Dictionary) -> void:
 	var u := style * 0.25
 	var gap: float = [0.026, 0.029, 0.024, 0.028][style]
 	for s: float in [-1, 1]:
+		# Whole UV turns mark mirrored eye patches without changing atlas sampling.
+		if kit.atlas:
+			u = style * 0.25 + (64.0 if s > 0 else 128.0)
 		var x := s * gap
 		var a := u if s > 0 else u + 0.25
 		var b := u + 0.25 if s > 0 else u
@@ -701,6 +710,27 @@ static func apply_pose(joints: Dictionary, pose: String, extra: Dictionary = {})
 	(joints["pelvis"] as Node3D).position.y = SEAT.get(pose, 0.92)
 
 
+static func blink(t: float, seed_value: int) -> bool:
+	var period := 15.0 + posmod(seed_value, 61) * 0.1
+	var phase := fposmod(t, period)
+	for fraction: float in [0.0, 0.23, 0.39, 0.72]:
+		var age := phase - period * fraction
+		if age >= 0.0 and age < 0.135:
+			return true
+	return false
+
+
+## Only free hands can smooth the folds at the waist.
+static func idle(extra: Dictionary, t: float, seed_value: int, attention: float) -> void:
+	var phase := fposmod(t, 19.0 + posmod(seed_value, 9))
+	var tug := smoothstep(0.0, 0.65, phase) * (1.0 - smoothstep(1.1, 1.85, phase))
+	var glance := smoothstep(8.0, 8.6, phase) * (1.0 - smoothstep(9.4, 10.1, phase))
+	var side := 1.0 if posmod(seed_value, 4) < 2 else -1.0
+	extra["r_shoulder"] = Vector3(24, 21, -9) * tug
+	extra["r_elbow"] = Vector3(73 + sin(phase * 9.0) * 9, 0, 0) * tug
+	extra["head"] = Vector3(-12 * tug, side * 32 * glance, 3 * tug) * (1.0 - attention)
+
+
 ## Small working motions on top of a pose. Time is quantised to 15 fps:
 ## PS1-era animation stepped visibly.
 static func motion(pose: String, t: float) -> Dictionary:
@@ -722,6 +752,11 @@ static func motion(pose: String, t: float) -> Dictionary:
 				return {"r_shoulder": Vector3(s * 4, 0, 0), "r_elbow": Vector3(-s * 9, 0, 0), "head": Vector3(0, sin(q * 0.5) * 4, 0)}
 			var lift := sin((k - 0.8) / 0.2 * PI)
 			return {"r_shoulder": Vector3(-lift * 18, 0, lift * 12), "r_elbow": Vector3(lift * 20, 0, 0)}
+		"wheel":
+			var lift := sin(q * 1.8)
+			return {"l_shoulder": Vector3(2 * lift, 0, 0), "r_shoulder": Vector3(2 * lift, 0, 0),
+				"l_elbow": Vector3(2 * lift, 0, 0), "r_elbow": Vector3(1.5 * lift, 0, 0),
+				"head": Vector3(3 * lift, sin(q * 0.8) * 4, 0)}
 		"potter":
 			var s := sin(q * 2.4)
 			return {"l_shoulder": Vector3(s * 7, 0, 0), "r_shoulder": Vector3(-s * 7, 0, 0),

@@ -671,39 +671,63 @@ func _wall_props(kit: MeshKit, houses: Array) -> void:
 func _lanes(houses: Array) -> void:
 	var kit := MeshKit.new()
 	var pieces := lanes(houses)
+	var row := PackedVector3Array()
+	var detailed := false
 	for i in pieces.size():
 		var seg: Array = pieces[i]
 		var a: Vector2 = seg[0]
 		var b: Vector2 = seg[1]
 		var side := (b - a).normalized().orthogonal() * LANE_HALF
-		if absf(a.x - JARS.CROSSING.x) < 5.0 and absf(a.y) <= 12.0:
-			var left := side
-			var right := side
-			if i > 0 and a.is_equal_approx(pieces[i-1][1]):
-				left = (b - Vector2(pieces[i-1][0])).normalized().orthogonal() * LANE_HALF
-			if i + 1 < pieces.size() and b.is_equal_approx(pieces[i+1][0]):
-				right = (Vector2(pieces[i+1][1]) - a).normalized().orthogonal() * LANE_HALF
-			for j in 8:
-				var f := j * 0.25 - 1.0
-				var mat := "earth" if j == 0 or j == 7 else "path"
-				kit.color = Color("#d3c3a9") if j == 1 or j == 6 else Color.WHITE
-				var v0 := _lane_vertex(a, left, f)
-				var v1 := _lane_vertex(b, right, f)
-				var v2 := _lane_vertex(b, right, f + 0.25)
-				var v3 := _lane_vertex(a, left, f + 0.25)
-				kit.quad(mat, v0, v1, v2, v3, PackedVector2Array([
-						Vector2(v0.x,v0.z), Vector2(v1.x,v1.z), Vector2(v2.x,v2.z), Vector2(v3.x,v3.z)]))
-			kit.color = Color.WHITE
-			continue
-		var pts := [a - side, b - side, b + side, a + side]  # counter-clockwise seen from above
-		var v := []
-		for p: Vector2 in pts:
-			v.append(Vector3(p.x, Topo.terrain(p.x, p.y) + 0.08, p.y))
-		kit.quad("path", v[0], v[1], v[2], v[3])
+		# Both strips use the very same edge, including the last bend into the kerb.
+		if i == 0 or not a.is_equal_approx(pieces[i-1][1]):
+			# Keep one subdivision count along the whole run to avoid T-junctions.
+			detailed = _near_kerb(a)
+			var last := i
+			while not detailed and last < pieces.size():
+				detailed = _near_kerb(pieces[last][1])
+				last += 1
+				if last < pieces.size() and not pieces[last-1][1].is_equal_approx(pieces[last][0]):
+					break
+			row = _lane_row(a, side, detailed)
+		var end := side
+		if i + 1 < pieces.size() and b.is_equal_approx(pieces[i+1][0]):
+			end = (Vector2(pieces[i+1][1]) - a).normalized().orthogonal() * LANE_HALF
+		var n := ceili(a.distance_to(b) / 0.65)
+		for k in range(1, n + 1):
+			var next := _lane_row(b, end, detailed) if k == n else _lane_row(a.lerp(b, float(k) / n), side, detailed)
+			var strips := row.size() - 1
+			for j in strips:
+				var border := mini(j, strips - 1 - j)
+				var mat := "earth" if border == 0 else "path"
+				kit.color = Color("#d3c3a9") if border == 1 else Color.WHITE
+				kit.quad(mat, row[j], next[j], next[j+1], row[j+1])
+			row = next
+	kit.color = Color.WHITE
 	_kerb_stones(kit)
 	var node := kit.build("Lanes")
 	add_child(node)
 	(node.get_node("Mesh") as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _near_kerb(center: Vector2) -> bool:
+	return absf(center.x - JARS.CROSSING.x) < 5.0 and absf(center.y) <= 12.0
+
+
+static func _lane_row(center: Vector2, side: Vector2, detailed: bool) -> PackedVector3Array:
+	var row := PackedVector3Array()
+	var crossing := _near_kerb(center)
+	for j in 9:
+		if not detailed and (j == 3 or j == 5):
+			continue
+		var f := j * 0.25 - 1.0
+		if crossing:
+			row.append(_lane_vertex(center, side, f))
+		else:
+			# Keep the full dirt width, then bury the shoulder in the terrain.
+			var p := center + side * (f / 0.75)
+			var rise := -0.018 if absf(f) == 1.0 else 0.045
+			row.append(Vector3(p.x, Topo.mesh_height(p) + rise, p.y))
+	return row
 
 
 static func _lane_vertex(center: Vector2, side: Vector2, f: float) -> Vector3:
