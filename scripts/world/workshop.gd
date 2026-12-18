@@ -65,6 +65,10 @@ func _ready() -> void:
 	var d := Vector3(9.9, y + 2.95, 10.9)
 	kit.quad("roof", d, c, b, a)
 	kit.quad("wood", c, d, a, b)
+	kit.box("wood", Vector3(13.4, y + 2.77, 10.6), Vector3(6.8, 0.35, 0.36), [])
+	kit.xform = Transform3D(Basis(Vector3.RIGHT, -atan(0.4 / 4.1)), Vector3(10.15, y + 2.55, 8.9))
+	kit.box("wood", Vector3.ZERO, Vector3(0.36, 0.4, 3.38), [])
+	kit.xform = Transform3D.IDENTITY
 	# shelves with drying pots along the side wall
 	for h: float in [0.55, 1.15]:
 		kit.solid_box("wood", Vector3(10.6, y + h, 8.9), Vector3(0.5, 0.06, 3.0), [])
@@ -74,14 +78,15 @@ func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	kit.blob("mud", Vector3(15.8, y + 0.2, 9.9), Vector3(0.6, 0.3, 0.5), 0.25, rng)
-	kit.solid_box("wood", Vector3(13.4, y + 0.2, 9.55), Vector3(0.4, 0.4, 0.35), ["bottom"])
+	kit.add_collider(Vector3(13.4, y + 0.2, 9.55), Vector3(0.4, 0.4, 0.35))
+	_bench_details(y)
 	# kiln: domed updraft kiln of mud brick with a stoking channel to the north
 	var k := Vector3(17.7, y, 9.5)
 	kit.lathe("mud", PackedVector2Array([Vector2(1.0, 0), Vector2(1.05, 0.7), Vector2(0.85, 1.3), Vector2(0.45, 1.65),
 		Vector2(0.25, 1.75)]), 9, k, 2.0, false, "dark", true)
 	kit.solid_box("mud", k + Vector3(0, 0.3, -1.15), Vector3(0.7, 0.6, 0.6), ["bottom"])
-	kit.quad("dark", k + Vector3(-0.22, 0.05, -1.46), k + Vector3(0.22, 0.05, -1.46), k + Vector3(0.22, 0.45, -1.46),
-		k + Vector3(-0.22, 0.45, -1.46))
+	kit.quad("dark", k + Vector3(-0.22, 0.05, -1.46), k + Vector3(-0.22, 0.45, -1.46),
+		k + Vector3(0.22, 0.45, -1.46), k + Vector3(0.22, 0.05, -1.46))
 	kit.xform = Transform3D.IDENTITY
 	add_child(kit.build("Workshop"))
 	var kc := CollisionShape3D.new()
@@ -101,6 +106,59 @@ func _ready() -> void:
 	spawn_inspectable("mould_figurine", Vector3(10.6, y + 0.58, 8.0), 90.0)
 
 
+func _bench_details(y: float) -> void:
+	var kit := MeshKit.new()
+	var stool := Vector3(13.4, y, 9.5)
+	kit.box("wood", stool + Vector3.UP * 0.36, Vector3(0.48, 0.08, 0.42), [])
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-0.15, 0.15]:
+			kit.box("wood", stool + Vector3(0.18 * s, 0.16, z), Vector3(0.07, 0.32, 0.07))
+		kit.box("wood", stool + Vector3(0.18 * s, 0.13, 0), Vector3(0.04, 0.04, 0.3), [])
+	# Drying boards with unfinished vessels, clear of the boy's route.
+	for h: float in [1.04, 1.65]:
+		kit.box("wood", Vector3(13.5, y + h, 10.19), Vector3(4.9, 0.065, 0.45), [])
+		for x: float in [11.3, 13.5, 15.7]:
+			Props.beam_chain(kit, "wood", [Vector3(x, y + h - 0.35, 10.42), Vector3(x, y + h - 0.03, 10.03)], 0.075)
+		for i in 10:
+			if (i == 3 or i == 6) and h > 1.5:
+				continue
+			var at := Vector3(11.38 + i * 0.46, y + h + 0.033, 10.17)
+			var form := (i * 3 + roundi(h * 4)) % 5
+			var width: float = [1.12, 0.72, 0.91, 1.0, 0.82][form]
+			var height: float = [0.42, 1.2, 0.86, 1.0, 0.55][form]
+			kit.xform = Transform3D(Basis().scaled(Vector3(width, height, width)), at)
+			kit.color = Color(1.0, 0.8 + 0.09 * (i % 3), 0.78, 1.0)
+			var profile := PackedVector2Array([Vector2(0.075, 0), Vector2(0.155, 0.17),
+					Vector2(0.11, 0.29), Vector2(0.13, 0.32)])
+			if form == 0 or form == 4:
+				profile = PackedVector2Array([Vector2(0.08, 0), Vector2(0.08, 0.06),
+						Vector2(0.175, 0.26), Vector2(0.18, 0.30)])
+			elif form == 1:
+				profile = PackedVector2Array([Vector2(0.08, 0), Vector2(0.16, 0.14),
+						Vector2(0.06, 0.26), Vector2(0.06, 0.33), Vector2(0.09, 0.35)])
+				Props.beam_chain(kit, "clay", [Vector3(0.05, 0.3, 0), Vector3(0.19, 0.29, 0),
+						Vector3(0.14, 0.15, 0)], 0.034)
+			kit.lathe("clay", profile, 9, Vector3.ZERO, 1.0, true, "dark", true)
+		kit.color = Color.WHITE
+		kit.xform = Transform3D.IDENTITY
+	var bench := Vector3(14.36, y, 9.08)
+	kit.box("wood", bench + Vector3.UP * 0.42, Vector3(0.85, 0.07, 0.55), [])
+	for s: float in [-1.0, 1.0]:
+		kit.box("wood", bench + Vector3(s * 0.32, 0.2, 0), Vector3(0.08, 0.4, 0.45))
+	kit.lathe("clay", PackedVector2Array([Vector2(0.09, 0), Vector2(0.17, 0.13),
+			Vector2(0.15, 0.13), Vector2(0.14, 0.1)]), 12, bench + Vector3(-0.2, 0.455, 0), 1.0, true, "chiton_blue", true)
+	kit.box("awning_red", bench + Vector3(0.2, 0.46, 0), Vector3(0.32, 0.012, 0.57))
+	kit.box("awning_red", bench + Vector3(0.2, 0.34, -0.282), Vector3(0.32, 0.25, 0.012), [])
+	for i in 3:
+		Props.beam_chain(kit, "wood", [bench + Vector3(0.1 + i * 0.06, 0.48, -0.17),
+				bench + Vector3(0.12 + i * 0.09, 0.48, 0.12 + i * 0.03)], 0.025)
+	var detail := MeshInstance3D.new()
+	detail.name = "Pottery"
+	detail.mesh = kit.commit()
+	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(detail)
+
+
 func _build_wheel(p: Vector3) -> void:
 	var kit := MeshKit.new()
 	kit.solid_box("wood", p + Vector3(0, 0.12, 0), Vector3(0.3, 0.24, 0.3), ["bottom"])
@@ -110,11 +168,15 @@ func _build_wheel(p: Vector3) -> void:
 	_wheel.position = p + Vector3(0, 0.24, 0)
 	add_child(_wheel)
 	var wk := MeshKit.new()
-	wk.lathe("wood", PackedVector2Array([Vector2(0.34, 0.0), Vector2(0.34, 0.07)]), 10, Vector3.ZERO, 3.0, false, "wood", true)
-	wk.lathe("clay", PackedVector2Array([Vector2(0.09, 0.07), Vector2(0.13, 0.17), Vector2(0.1, 0.28), Vector2(0.11, 0.31)]), 8,
+	wk.lathe("wood", PackedVector2Array([Vector2(0.31, 0.0), Vector2(0.34, 0.02), Vector2(0.34, 0.055),
+			Vector2(0.32, 0.07)]), 16, Vector3.ZERO, 3.0, false, "wood", true)
+	wk.lathe("clay", PackedVector2Array([Vector2(0.085, 0.07), Vector2(0.09, 0.09), Vector2(0.075, 0.11),
+			Vector2(0.145, 0.215), Vector2(0.14, 0.265), Vector2(0.105, 0.31), Vector2(0.10, 0.355),
+			Vector2(0.12, 0.368), Vector2(0.12, 0.385), Vector2(0.095, 0.385), Vector2(0.08, 0.34)]), 14,
 			Vector3.ZERO, 1.0, true, "dark", true)
 	var mi := MeshInstance3D.new()
 	mi.mesh = wk.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wheel.add_child(mi)
 	# the wheel itself: a soft thump each half turn, wet clay slapped on
 	var sound := AudioStreamPlayer3D.new()
@@ -161,7 +223,7 @@ func _people(y: float) -> void:
 	potter.npc_id = "potter"
 	potter.name_key = "NPC_POTTER_NAME"
 	potter.dialogue = load("res://data/dialogues/potter.dialogue") as DialogueResource
-	potter.pose = "potter"
+	potter.pose = "wheel"
 	potter.position = Vector3(13.4, y, 9.4)
 	add_child(potter)
 	var boy: Npc = NPC.new()

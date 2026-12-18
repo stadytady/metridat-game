@@ -67,7 +67,7 @@ func test_poses_name_known_joints() -> void:
 
 
 func test_motion_is_stepped() -> void:
-	for pose: String in ["potter", "turner", "mender", "stand"]:
+	for pose: String in ["potter", "wheel", "turner", "mender", "stand"]:
 		var moved := false
 		for i in 45:
 			var t := 1.0 + (i + 0.25) / 15.0  # mid-step: no float edge at the step boundary
@@ -206,6 +206,18 @@ func test_women_are_dressed_by_their_look() -> void:
 			lowest = minf(lowest, mi.mesh.get_aabb().position.y)
 		check(lowest < -0.8, "%s's chiton stops at %.2f m below the hips" % [key, lowest])
 		root.free()
+
+
+func test_blinks_and_idle_gestures() -> void:
+	check(Figure.blink(0.07, 0) and not Figure.blink(0.25, 0), "blink duration")
+	check(Figure.blink(3.5, 0) and not Figure.blink(3.5, 50), "synchronised eyes")
+	var extra := {}
+	Figure.idle(extra, 0.85, 3, 0.0)
+	check(extra.r_elbow.x > 60 and extra.head.x < 0, "missing tunic adjustment")
+	Figure.idle(extra, 9.0, 3, 0.0)
+	check(absf(extra.head.y) > 25 and is_zero_approx(extra.r_elbow.x), "missing glance")
+	Figure.idle(extra, 9.0, 3, 1.0)
+	check(extra.head.is_zero_approx(), "glance overrides player")
 
 
 func test_eye_and_nose_shapes_vary_independently() -> void:

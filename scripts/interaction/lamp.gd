@@ -44,6 +44,7 @@ func _ready() -> void:
 	add_child(_light)
 	_flame = _make_flame(0.12 if kind == "torch_post" else 0.07)
 	_flame.position.y = y
+	_flame.add_to_group(&"embers" if kind == "torch_post" else &"oil_flame")
 	add_child(_flame)
 	_sound = AudioStreamPlayer3D.new()
 	_sound.stream = preload("res://assets/audio/fire.wav")
@@ -83,6 +84,7 @@ func interact() -> void:
 	_flame.emitting = true
 	_flame.visible = true
 	_ignite.play()
+	_flame.set_meta(&"ignited", Weather.clock)
 	_sound.pitch_scale = randf_range(0.95, 1.06)
 	_sound.play(randf() * 4.0)
 	Game.lamp_lit.emit(Game.lamps_lit(), Game.lamps.size())

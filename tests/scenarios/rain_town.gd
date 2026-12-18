@@ -52,6 +52,10 @@ func run() -> void:
 	check(market.volume_db < WeatherTown.MARKET_DB - 6.0, "the market is as loud in the rain: %.1f dB" % market.volume_db)
 	var rainy_db := market.volume_db
 	await shot("under_the_stoa")
+	await view("market_stall")
+	await shot("market_canopy")
+	await seconds(0.65)
+	await shot("market_gust")
 	step("dry again")
 	Game.weather_override = Weather.DRY
 	await _away()

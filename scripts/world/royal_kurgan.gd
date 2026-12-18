@@ -167,7 +167,8 @@ static func ambient_at(x: float) -> float:
 static func mound_at(d: float) -> float:
 	if d >= MOUND_R:
 		return 0.0
-	return MOUND_H * pow(1.0 - (d / MOUND_R) * (d / MOUND_R), MOUND_SHAPE)
+	var apron := smoothstep(0.76, 1.0, d / MOUND_R)
+	return MOUND_H * pow(1.0 - (d / MOUND_R) * (d / MOUND_R), MOUND_SHAPE) * (1.0 - 0.72 * apron)
 
 
 ## How high the earth stands over the terrace at (x, z): the mound, except in
@@ -449,8 +450,8 @@ func _mound() -> void:
 			if hi <= 0.0 or hi - lo > 2.5:
 				continue
 			var y := c.y - 0.02
-			kit.quad("steppe", Vector3(x0, y + hs[0], z0), Vector3(x0, y + hs[1], z1), Vector3(x1, y + hs[2], z1), Vector3(x1, y + hs[3], z0),
-					PackedVector2Array([Vector2(x0, z0) * 0.3, Vector2(x0, z1) * 0.3, Vector2(x1, z1) * 0.3, Vector2(x1, z0) * 0.3]))
+			kit.quad("steppe_field", Vector3(x0, y + hs[0], z0), Vector3(x0, y + hs[1], z1), Vector3(x1, y + hs[2], z1), Vector3(x1, y + hs[3], z0),
+					PackedVector2Array([Vector2(x0, z0), Vector2(x0, z1), Vector2(x1, z1), Vector2(x1, z0)]))
 	var root := kit.build("Mound", &"dirt")
 	add_child(root)
 	var mi: MeshInstance3D = root.get_node_or_null("Mesh")

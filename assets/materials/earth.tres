@@ -8,5 +8,5 @@ resource_name = "earth"
 shader = ExtResource("1_s")
 shader_parameter/albedo_tex = ExtResource("2_t")
 shader_parameter/tint = Color(1.0000, 1.0000, 1.0000, 1)
-shader_parameter/uv_scale = Vector2(0.12, 0.12)
+shader_parameter/uv_scale = Vector2(0.22, 0.22)
 shader_parameter/affine_amount = 0.25

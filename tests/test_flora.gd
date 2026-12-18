@@ -11,6 +11,30 @@ const PARK := preload("res://scripts/world/park.gd")
 const BUDGET := 60000
 
 
+func test_night_effects_follow_light_and_weather() -> void:
+	var life := preload("res://scripts/world/ambient_life.gd")
+	check(life.insects(0.25, 0.0) and not life.insects(0.25, 0.8), "butterflies in rain")
+	check(life.glow(0.95, 0.0) and not life.glow(0.2, 0.0), "fireflies before dusk")
+	check(not life.glow(DayCycle.DREAM, 0.0), "fireflies in the dream")
+	var sky := preload("res://scripts/world/atmosphere.gd")
+	check(sky.meteor(2.4, 1.0, Vector2.ZERO).w > 0.9, "no falling stars in clear sky")
+	check(sky.meteor(2.4, 1.0, Vector2.ONE) == Vector4.ZERO, "meteor in rain")
+	check(sky.meteor(2.4, 0.2, Vector2.ZERO) == Vector4.ZERO, "meteor in sunlight")
+	check(sky.meteor(3.0, 1.0, Vector2.ZERO) == Vector4.ZERO, "meteor did not fade")
+
+
+func test_only_tree_crowns_take_the_branch_wind() -> void:
+	for key: String in ["foliage", "cypress", "leaves_static", "bark", "wood"]:
+		var mat := Mats.get_mat(key) as ShaderMaterial
+		var bend: Variant = mat.get_shader_parameter("branch_sway")
+		check((bend != null and float(bend) > 0.0) == (key in ["foliage", "cypress"]), "wrong sway for " + key)
+
+
+func test_rain_has_its_own_water_parameter() -> void:
+	var mat := Mats.get_mat("water") as ShaderMaterial
+	check(mat.shader.code.contains("uniform float rainfall"), "rain rings must not depend on wave height")
+
+
 func test_every_kind_grows() -> void:
 	var s := F.spots()
 	for k: Array in F.STEPPE_KINDS:
@@ -35,7 +59,8 @@ func test_only_on_open_steppe_and_off_the_park_walks() -> void:
 			else:
 				check(STEPPE._open(v.x, v.z), "%s off the open steppe at %s" % [kind, Vector2(v.x, v.z)])
 				check(not SageCave.covers(v.x, v.z) and not RoyalKurgan.covers(v.x, v.z), "%s on stone at %s" % [kind, Vector2(v.x, v.z)])
-			check(is_equal_approx(v.y, Topo.terrain(v.x, v.z)), "%s off the ground at %s" % [kind, Vector2(v.x, v.z)])
+			var ground := Topo.mesh_height(Vector2(v.x, v.z)) if kind.begins_with("park_") else Topo.terrain(v.x, v.z)
+			check(is_equal_approx(v.y, ground), "%s off the ground at %s" % [kind, Vector2(v.x, v.z)])
 	for h: Array in F.HAWTHORNS:
 		check(STEPPE._open(h[0], h[1]), "a hawthorn off the open steppe at %s, %s" % [h[0], h[1]])
 

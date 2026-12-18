@@ -33,10 +33,12 @@ func run() -> void:
 	Game.weather_override = Weather.STORM
 	await seconds(1.0)
 	var storm: float = weather.wind_now
+	await shot("storm_horizon")
 	check(storm > fair * 1.6, "the storm does not blow harder: %.2f against %.2f" % [storm, fair])
 	Game.weather_override = -1
 	check(leaves.volume_db > rustle + 3.0, "the storm does not stir the leaves")
 	Game.time_override = 1.0
 	await seconds(2.4)
+	await shot("night_horizon")
 	check(night.volume_db > -50.0 and market.volume_db < chatter - 15.0, "no change after dusk")
 	Game.time_override = -1.0

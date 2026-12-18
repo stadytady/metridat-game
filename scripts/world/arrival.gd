@@ -184,9 +184,7 @@ static func line_ends() -> Array:
 	var out := []
 	var z := Topo.PIER_Z + Topo.PIER_HALF - 0.25
 	for bx: float in BOLLARDS_X:
-		var lx := -(bx - BERTH_X)
-		lx += -0.8 if lx > 0.0 else 0.8
-		out.append([Vector3(bx, Topo.PIER_H + 0.3, z), Vector3(lx, 2.25, ship_hull_half_beam(lx) - 0.05)])
+		out.append([Vector3(bx, Topo.PIER_H + 0.3, z), Props.ship_bitt(BERTH_X - bx)])
 	return out
 
 
@@ -221,6 +219,7 @@ func _ready() -> void:
 	add_to_group(&"arrival")
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	_ship = place("ship", FAR, BERTH_YAW, Vector3.ONE)
+	set_sail(_ship, Sail.GRAIN)
 	_ship.name = "Arriving"
 	for g: GeometryInstance3D in _ship.find_children("*", "GeometryInstance3D", true, false):
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

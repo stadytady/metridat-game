@@ -45,6 +45,7 @@ func _ready() -> void:
 	add_child(kit.build("Altar"))
 	var hearth := c + Vector3(0, 0.16 + SIZE.y + 0.12, 0)
 	_fire = Lamp._make_flame(0.35)
+	_fire.add_to_group(&"embers")
 	_fire.position = hearth
 	add_child(_fire)
 	_smoke = BACKDROP._smoke_plume(BACKDROP.SMOKE_KINDS["wisp"])

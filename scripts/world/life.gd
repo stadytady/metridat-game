@@ -379,7 +379,7 @@ func _yard() -> void:
 		p.y = Topo.surface(p.x, p.z)
 		for k in 4:
 			var a := k * TAU / 4.0 + g.x
-			kit.box("foliage", p + Vector3(cos(a) * 0.12, 0.06, sin(a) * 0.12), Vector3(0.14, 0.12 + 0.04 * (k % 2), 0.14), ["bottom"], {})
+			kit.box("leaves_static", p + Vector3(cos(a) * 0.12, 0.06, sin(a) * 0.12), Vector3(0.14, 0.12 + 0.04 * (k % 2), 0.14), ["bottom"], {})
 	add_child(kit.build("Yard"))
 	# an olive in the back corner gives the mule shade
 	var o := c + Vector3(YARD_HALF - 0.7, 0, YARD_DEPTH * 0.5 - 0.7)

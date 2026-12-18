@@ -63,6 +63,10 @@ var carrying := false
 var marker: TalkMarker
 var _t := 0.0
 var _head_yaw := 0.0
+var _head_pitch := 0.0
+var _face_seed: int
+var _eyes: ShaderMaterial
+var _expression := Vector2.ZERO
 var _last_tick := -1
 var _last_pose := ""
 var _marker_y := 0.0
@@ -87,7 +91,11 @@ func _ready() -> void:
 	# a look of their own: named people from Figure.LOOKS, passers-by by place
 	var key := npc_id if not npc_id.is_empty() else "%d,%d" % [roundi(position.x * 10.0), roundi(position.z * 10.0)]
 	# and traits of their own from the same key: skin, hair, build, a hat or mantle
-	joints = Figure.build(body, body_mat, look if not look.is_empty() else Figure.look_for(key), hash(key) | 1)
+	_face_seed = hash(key)
+	joints = Figure.build(body, body_mat, look if not look.is_empty() else Figure.look_for(key), _face_seed | 1)
+	var head := joints.head.get_child(0) as MeshInstance3D
+	_eyes = head.get_active_material(0).duplicate() as ShaderMaterial
+	head.set_surface_override_material(0, _eyes)
 	# A long tunic limits leg swing, so take shorter steps at the same patrol speed.
 	if joints.pelvis.get_meta(&"skirt") == "long":
 		_stride_length = 0.48
@@ -102,7 +110,7 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position.y = shape.size.y / 2.0
 	add_child(cs)
-	_t = randf() * 10.0
+	_t = randf() * 28.0
 	_pose_now = pose
 	_home = position
 	_face = rotation.y
@@ -146,12 +154,13 @@ func _process(delta: float) -> void:
 	if distance_sq > (Figure.DRAW_RANGE + 8.0) ** 2:
 		_last_tick = -1
 		_head_yaw = 0.0
+		_head_pitch = 0.0
 		if marker:
 			marker.visible = false
 		return
 	var tick := floori(_t * 15.0)
-	var looking := cam != null and talkable and distance_sq < 25.0
-	if not walking and not looking and _head_yaw == 0.0 and tick == _last_tick and _last_pose == _pose_now:
+	var looking := cam != null and _pose_now != "sleep" and distance_sq < 25.0
+	if not walking and not looking and _head_yaw == 0.0 and _head_pitch == 0.0 and tick == _last_tick and _last_pose == _pose_now:
 		if marker:
 			_update_marker()
 		return
@@ -161,16 +170,39 @@ func _process(delta: float) -> void:
 	if walking and carrying:
 		extra.erase("l_shoulder")
 		extra.erase("r_shoulder")
-	# Turn the head to a nearby player, within what a neck allows.
+	# Let go before the player crosses behind the neck.
 	var want := 0.0
+	var pitch := 0.0
+	var attention := 0.0
+	var gaze := 0.0
 	if looking:
-		var to := global_transform.affine_inverse() * cam.global_position
-		if to.length() < 5.0:
-			want = clampf(rad_to_deg(atan2(-to.x, -to.z)), -60.0, 60.0)
-	_head_yaw = lerpf(_head_yaw, want, 1.0 - exp(-4.0 * delta))
-	if not looking and absf(_head_yaw) < 0.01:
+		var to := global_basis.inverse() * (cam.global_position - (joints.head as Node3D).global_position)
+		var angle := rad_to_deg(atan2(-to.x, -to.z))
+		attention = (1.0 - smoothstep(75.0, 116.0, absf(angle))) * (1.0 - smoothstep(12.0, 25.0, distance_sq))
+		var limit := 52.0 if _pose_now in ["stand", "walk", "sit"] else 24.0
+		want = clampf(angle, -limit, limit) * attention
+		pitch = clampf(rad_to_deg(atan2(to.y - figure_scale * 0.15, Vector2(to.x, to.z).length())), -14.0, 14.0) * attention
+		gaze = roundf(clampf((angle - _head_yaw * 0.75) * attention / 17.0, -1.0, 1.0))
+	var ease := 1.0 - exp(-5.0 * delta)
+	_head_yaw = lerpf(_head_yaw, want, ease)
+	_head_pitch = lerpf(_head_pitch, pitch, ease)
+	if absf(_head_yaw) < 0.01:
 		_head_yaw = 0.0
-	extra["head"] = extra.get("head", Vector3.ZERO) + Vector3(0, _head_yaw, 0)
+	if absf(_head_pitch) < 0.01:
+		_head_pitch = 0.0
+	var q := tick / 15.0
+	var closed := _pose_now == "sleep" or Figure.blink(q, _face_seed)
+	var expression := Vector2(1.0 if closed else 0.0, gaze)
+	if expression != _expression:
+		_expression = expression
+		_eyes.set_shader_parameter("expression", expression)
+	var breath := 0.0
+	if not walking and not carrying:
+		breath = sin(q * (1.28 + posmod(_face_seed, 7) * 0.06))
+		if _pose_now == "stand":
+			Figure.idle(extra, q, _face_seed, attention)
+	(joints.chest as Node3D).scale = Vector3(1, 1 + breath * 0.009, 1 + breath * 0.018)
+	extra["head"] = extra.get("head", Vector3.ZERO) + Vector3(_head_pitch, _head_yaw, 0)
 	Figure.apply_pose(joints, _pose_now, extra)
 	_update_marker()
 
@@ -225,6 +257,9 @@ func _pace(delta: float) -> bool:
 	if _step != null and ((before < 0.5 and _stride >= 0.5) or before > _stride):
 		_step.pitch_scale = randf_range(0.9, 1.1)
 		_step.play()
+		if patrol_speed >= 1.45:
+			var foot := global_basis.x * (0.09 if _stride < 0.5 else -0.09)
+			get_tree().call_group(&"foot_dust", &"kick_dust", global_position + foot, 0.62)
 	_face_towards(to / dist, delta)
 	_pose_now = "walk"
 	return true

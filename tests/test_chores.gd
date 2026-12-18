@@ -8,6 +8,22 @@ const WORKSHOP := preload("res://scripts/world/workshop.gd")
 const THEATRE := preload("res://scripts/world/theatre.gd")
 const BOY_HALF := 0.15  # half the boy's width at 0.72 scale
 
+
+func test_potter_keeps_both_hands_on_the_vessel() -> void:
+	var root := Node3D.new()
+	var joints := Figure.build(root, "chiton", Figure.look_for("potter"), hash("potter") | 1)
+	var worst := 0.0
+	for tick in 90:
+		Figure.apply_pose(joints, "wheel", Figure.motion("wheel", tick / 15.0))
+		for side: String in ["l", "r"]:
+			var hand := Vector3(0, -0.331, -0.006)
+			for joint: String in [side + "_elbow", side + "_shoulder", "chest", "pelvis"]:
+				hand = (joints[joint] as Node3D).transform * hand
+			var target := Vector3(-0.126 if side == "l" else 0.126, 0.57, -0.65)
+			worst = maxf(worst, hand.distance_to(target))
+	root.free()
+	check(worst < 0.065, "potter's hand left the clay by %.3f m" % worst)
+
 ## Things in the workshop he must walk round: [centre, radius] circles...
 const ROUND_THINGS := [
 	[Vector2(17.7, 9.5), 1.05],  # the kiln

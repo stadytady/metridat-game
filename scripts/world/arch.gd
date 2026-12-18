@@ -563,17 +563,34 @@ static func path(kit: MeshKit, pts: Array[Vector3], half: float, mat: String = "
 			kit.quad(mat, a + side * half, b + side * half, b - side * half, a - side * half)
 			kit.quad("limestone", a + side * half + l, b + side * half + l, b + side * half, a + side * half)
 			kit.quad("limestone", b - side * half + l, a - side * half + l, a - side * half, b - side * half)
+			# Close the riser where the adjacent tread ends below this ramp.
+			if i > 0 and a.y - pts[i-1].y > Topo.STAIR_SLOPE * Vector2(a.x - pts[i-1].x, a.z - pts[i-1].z).length():
+				kit.quad("limestone", a - side * half + l, a + side * half + l, a + side * half, a - side * half)
+			if i + 2 < pts.size() and b.y - pts[i+2].y > Topo.STAIR_SLOPE * Vector2(b.x - pts[i+2].x, b.z - pts[i+2].z).length():
+				kit.quad("limestone", b + side * half + l, b - side * half + l, b - side * half, b + side * half)
 		# ramp collider whose top surface runs through a..b
 		var x := (b - a).normalized()
 		var y := side.cross(x)
 		kit.xform = Transform3D(Basis(x, y, side), (a + b) / 2.0)
 		kit.add_collider(Vector3(0, -0.2, 0), Vector3(a.distance_to(b) + 0.4, 0.4, (half + margin) * 2.0))
 		kit.xform = Transform3D.IDENTITY
-		# A square joint on a straight ramp sticks out over the next treads.
-		if i > 0 and not dir.is_equal_approx(Vector3(a.x - pts[i-1].x, 0, a.z - pts[i-1].z).normalized()):
+		# The inside overlaps already. Only the outside corner needs a stone.
+		if i == 0:
+			continue
+		var prev := Vector3(a.x - pts[i-1].x, 0, a.z - pts[i-1].z).normalized()
+		if not dir.is_equal_approx(prev):
+			var turn := signf(prev.cross(dir).y)
+			var old_edge := a + prev.cross(Vector3.UP) * half * turn
+			var new_edge := a + side * half * turn
+			var u := old_edge if turn > 0.0 else new_edge
+			var v := new_edge if turn > 0.0 else old_edge
+			kit.tri(mat, a, u, v, Vector2(a.x, a.z), Vector2(u.x, u.z), Vector2(v.x, v.z))
+			var down := Vector3.DOWN * skirt
+			kit.quad("limestone", u + down, v + down, v, u)
+			if minf(pts[i-1].y, b.y) < a.y:
+				kit.quad("limestone", a + down, u + down, u, a)
+				kit.quad("limestone", v + down, a + down, a, v)
 			kit.xform = frame(a, dir)
-			kit.box(mat, Vector3(0, -skirt / 2.0, 0), Vector3(half * 2.0, skirt, half * 2.0), ["bottom"],
-					{"px": "limestone", "nx": "limestone", "pz": "limestone", "nz": "limestone"})
 			# Only plugs the seam between two ramps: short along the path, or its
 			# flat top stands proud of a shallower ramp and blocks walking uphill.
 			kit.add_collider(Vector3(0, -0.2, 0), Vector3(0.6, 0.4, (half + margin) * 2.0))
@@ -595,34 +612,44 @@ static func stoa(kit: MeshKit, xf: Transform3D, length: float, depth: float, col
 	kit.solid_box("limestone", Vector3(0, step_h / 2.0 - 0.4, -depth / 2.0), Vector3(length + 0.6, step_h + 0.8, depth + 0.6), ["bottom"])
 	var floor_y := step_h
 	var top := floor_y + col_h
-	kit.solid_box("limestone", Vector3(0, (floor_y + top + 1.0) / 2.0, -depth + 0.3), Vector3(length, top + 1.0 - floor_y, 0.6), ["bottom"],
+	var eave := top + 0.94
+	var ridge := eave + 1.05
+	var rear := ridge - 1.05 * 0.6 / (depth + 0.6)
+	kit.solid_box("limestone", Vector3(0, (floor_y + rear) / 2.0, -depth + 0.3), Vector3(length, rear - floor_y, 0.6), ["bottom"],
 			{"pz": "plaster"})
+	kit.box("wood", Vector3(0, rear + (ridge - rear) * 0.5, -depth + 0.3), Vector3(length, ridge - rear, 0.6), ["bottom"])
 	for sx: float in [1.0, -1.0]:
-		kit.solid_box("limestone", Vector3(sx * (length / 2.0 - 0.3), (floor_y + top) / 2.0, -depth / 2.0 - 0.6),
-				Vector3(0.6, col_h, depth - 1.2), ["bottom"], {"px": "plaster", "nx": "plaster"})
+		kit.solid_box("limestone", Vector3(sx * (length / 2.0 - 0.3), (floor_y + top) / 2.0, -depth / 2.0 - 0.3),
+				Vector3(0.6, col_h, depth - 1.8), ["bottom"], {"px": "plaster", "nx": "plaster"})
+		# Close the sloping space above the side wall on both faces.
+		for face: float in [1.0, -1.0]:
+			var x := sx * (length / 2.0 - 0.3) + face * 0.3
+			var z0 := -0.5 if face > 0 else -depth + 0.6
+			var z1 := -depth + 0.6 if face > 0 else -0.5
+			var h0 := lerpf(eave, ridge, (0.6 - z0) / (depth + 0.6))
+			var h1 := lerpf(eave, ridge, (0.6 - z1) / (depth + 0.6))
+			kit.quad("plaster", Vector3(x, top, z0), Vector3(x, top, z1),
+					Vector3(x, h1, z1), Vector3(x, h0, z0))
+		kit.box("limestone", Vector3(sx * (length / 2.0 - 0.3), top - 0.12, -0.87),
+				Vector3(0.62, 0.24, 0.76), [])
 	# architrave + frieze band
 	kit.box("limestone", Vector3(0, top + 0.25, -0.1), Vector3(length + 0.2, 0.5, 0.9), [])
 	kit.box("plaster", Vector3(0, top + 0.72, -0.1), Vector3(length + 0.2, 0.44, 0.85), ["bottom"])
-	# triglyphs: dark vertical slots on the frieze
-	var n := columns * 2 - 1
-	for i in n:
-		var x := -length / 2.0 + 0.6 + i * (length - 1.2) / (n - 1)
-		kit.quad("dark", Vector3(x - 0.12, top + 0.55, 0.335), Vector3(x + 0.12, top + 0.55, 0.335),
-				Vector3(x + 0.12, top + 0.9, 0.335), Vector3(x - 0.12, top + 0.9, 0.335))
-	# lean-to roof sloping down to the front
-	var r0 := Vector3(0, top + 0.95, 0.6)
-	var r1 := Vector3(0, top + 2.0, -depth)
+	# The tile layer has a continuous timber bed and a projecting lip.
 	var hl := length / 2.0 + 0.4
-	var a := Vector3(-hl, r0.y, r0.z)
-	var b := Vector3(hl, r0.y, r0.z)
-	var c := Vector3(hl, r1.y, r1.z)
-	var d := Vector3(-hl, r1.y, r1.z)
-	kit.quad("roof", a, b, c, d)
+	var a := Vector3(-hl, eave, 0.6)
+	var b := Vector3(hl, eave, 0.6)
+	var c := Vector3(hl, ridge, -depth)
+	var d := Vector3(-hl, ridge, -depth)
+	var lift := Vector3.UP * 0.12
+	kit.quad("roof", a + lift, b + lift, c + lift, d + lift)
 	kit.quad("wood", b, a, d, c)
-	kit.tri("plaster", Vector3(hl, top + 0.95, 0.6), Vector3(hl, top + 0.95, -depth), Vector3(hl, top + 2.0, -depth),
-			Vector2(0.6, 0), Vector2(-depth, 0), Vector2(-depth, -1.05))
-	kit.tri("plaster", Vector3(-hl, top + 0.95, -depth), Vector3(-hl, top + 0.95, 0.6), Vector3(-hl, top + 2.0, -depth),
-			Vector2(-depth, 0), Vector2(0.6, 0), Vector2(-depth, -1.05))
+	for pair: Array in [[a, b], [b, c], [c, d], [d, a]]:
+		kit.quad("roof", pair[0], pair[1], pair[1] + lift, pair[0] + lift)
+	kit.box("limestone", Vector3(0, eave - 0.015, -0.05), Vector3(length + 0.54, 0.17, 1.12), [])
+	for i in columns * 2 - 1:
+		var x := -length / 2.0 + 0.7 + i * (length - 1.4) / (columns * 2 - 2)
+		Props.beam_chain(kit, "wood", [Vector3(x, eave + 0.085, -0.45), Vector3(x, ridge - 0.17, -depth + 0.5)], 0.2)
 	kit.xform = Transform3D.IDENTITY
 	var cols: Array[Vector3] = []
 	for i in columns:
@@ -714,10 +741,8 @@ static func altar(kit: MeshKit, xf: Transform3D) -> void:
 	kit.xform = Transform3D.IDENTITY
 
 
-## Merchant stall: table on trestles, four posts, sloping cloth canopy. With a
-## `stripes` palette the canopy is built stripe by stripe, the way dyed cloth
-## reads on the vases; an empty palette keeps the plain cloth.
-static func stall(kit: MeshKit, xf: Transform3D, stripes: Array = []) -> void:
+## Merchant stall: table on trestles and four posts. Cloth has its own local frame.
+static func stall(kit: MeshKit, xf: Transform3D) -> void:
 	kit.xform = xf
 	kit.solid_box("wood", Vector3(0, 0.85, 0), Vector3(2.6, 0.08, 1.0), [])
 	for sx: float in [1.0, -1.0]:
@@ -725,25 +750,45 @@ static func stall(kit: MeshKit, xf: Transform3D, stripes: Array = []) -> void:
 	for p: Vector3 in [Vector3(-1.5, 0, 0.75), Vector3(1.5, 0, 0.75), Vector3(-1.5, 0, -0.95), Vector3(1.5, 0, -0.95)]:
 		var h := 2.35 if p.z > 0 else 2.75
 		kit.solid_box("wood", p + Vector3(0, h / 2.0, 0), Vector3(0.12, h, 0.12), [])
-	var palette: Array = stripes if not stripes.is_empty() else ["cloth"]
-	var n := 7
-	for i in n:
-		var mat: String = palette[i % palette.size()]
-		var x0 := -1.75 + 3.5 * i / n
-		var x1 := -1.75 + 3.5 * (i + 1) / n
-		var a := Vector3(x0, 2.3, 1.05)
-		var b := Vector3(x1, 2.3, 1.05)
-		var c := Vector3(x1, 2.8, -1.15)
-		var d := Vector3(x0, 2.8, -1.15)
-		kit.quad(mat, a, b, c, d)
-		kit.quad(mat, b, a, d, c)
-	# scalloped front edge of the awning, in the same colours
-	for i in n:
-		var mat: String = palette[i % palette.size()]
-		var x := -1.75 + 0.25 + i * 0.5
-		kit.quad(mat, Vector3(x - 0.25, 2.1, 1.05), Vector3(x + 0.25, 2.1, 1.05), Vector3(x + 0.25, 2.3, 1.05), Vector3(x - 0.25, 2.3, 1.05))
-		kit.quad(mat, Vector3(x + 0.25, 2.1, 1.05), Vector3(x - 0.25, 2.1, 1.05), Vector3(x - 0.25, 2.3, 1.05), Vector3(x + 0.25, 2.3, 1.05))
 	kit.xform = Transform3D.IDENTITY
+
+
+## v=0 and 1 sit on the two rails. The same sheet continues over the front rail.
+static func market_canopy() -> MeshInstance3D:
+	var kit := MeshKit.new()
+	var rows := [-0.12, 0.0, 0.25, 0.5, 0.75, 1.0, 1.16, 1.4]
+	for i in 14:
+		for j in rows.size() - 1:
+			var pts := PackedVector3Array()
+			var uv := PackedVector2Array()
+			for corner: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
+				var u := (i + corner.x) / 14.0
+				var v: float = rows[j + corner.y]
+				var fold := sin(PI * u * 7.0)
+				var sag := sin(PI * clampf(v, 0.0, 1.0))
+				var z := -0.95 + 1.7 * v
+				var y := 2.3 + (1.05 - z) * 0.5 / 2.2
+				y -= sag * (0.18 + 0.035 * fold + 0.05 * sin(PI * u))
+				if v < 0.0:
+					y -= 0.11
+				elif v > 1.0:
+					y -= 0.06
+					if v > 1.2:
+						z = 1.06 + 0.028 * fold
+						y = 2.01 - 0.055 * absf(fold) + 0.025 * sin(3.0 * PI * u)
+				pts.append(Vector3(3.5 * u - 1.75, y, z))
+				uv.append(Vector2(u, v))
+			kit.quad("banner_red", pts[0], pts[1], pts[2], pts[3], uv)
+			uv.reverse()
+			kit.quad("banner_red", pts[3], pts[2], pts[1], pts[0], uv)
+	var cloth := MeshInstance3D.new()
+	cloth.name = "MarketCanopy"
+	cloth.mesh = kit.commit()
+	cloth.extra_cull_margin = 0.3
+	var mat := cloth.mesh.surface_get_material(0).duplicate() as ShaderMaterial
+	mat.set_shader_parameter("canopy", true)
+	cloth.material_override = mat
+	return cloth
 
 
 ## A warp-weighted loom standing against a wall: two uprights, the top beam, the

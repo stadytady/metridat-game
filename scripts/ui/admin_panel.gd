@@ -48,6 +48,11 @@ const PLACE_KEYS := {
 	"theatre": "LOC_HILL", "masks": "LOC_HILL", "house_lane": "LOC_STREET", "house_yard": "LOC_STREET",
 	"house_room": "LOC_STREET", "sanctuary": "LOC_SANCTUARY", "sacred_way": "LOC_SANCTUARY",
 	"pier": "LOC_SHORE", "harbour": "LOC_SHORE", "dream": "LOC_DREAM",
+	"pier_side": "LOC_SHORE", "pier_cargo": "LOC_SHORE",
+	"ship_bow": "LOC_SHORE", "ship_deck": "LOC_SHORE", "ship_sail": "LOC_SHORE",
+	"agora_front": "LOC_AGORA", "agora_east": "LOC_AGORA", "agora_market": "LOC_AGORA",
+	"potter_close": "LOC_AGORA",
+	"market_stall": "LOC_AGORA",
 }
 
 

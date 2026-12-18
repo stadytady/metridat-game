@@ -14,19 +14,19 @@ extends District
 ## The long walk: |z| of its centreline, half width, west and east ends.
 const WALK_Z := Topo.PARK_WALK_Z
 const WALK_HALF := 1.4
-const WALK_FROM := -96.0
-const WALK_TO := -71.0
+const WALK_FROM := Topo.PARK_WEST
+const WALK_TO := Topo.PARK_EAST
 ## Where the walk comes out of the terrace parapet (a gate is cut for it there).
 const GATE_X := Topo.GATE_X
 const TERRACE_EDGE := 7.7
 ## Cross walks: x, half width, and the |z| they span - from the inner rows out
 ## to the outer walk, so the walks close into a loop.
-const CROSS_X := [-92.0, -78.0]
+const CROSS_X := Topo.PARK_CROSS
 const CROSS_HALF := 1.0
-const CROSS_FROM := 12.4
-const CROSS_TO := 30.4
+const CROSS_FROM := Topo.PARK_INNER
+const CROSS_TO := Topo.PARK_OUTER
 ## The outer walk: |z|, joining the far ends of the cross walks.
-const OUTER_Z := 30.4
+const OUTER_Z := CROSS_TO
 ## Olive rows, |z| offsets from the street axis: three inside the long walk,
 ## three between it and the outer walk, three beyond. The flat top of the hill
 ## runs out to |z| 48, so the grove has room.
@@ -206,7 +206,7 @@ func _ready() -> void:
 	# a terracotta left at the foot of the goddess at the walk's west end
 	# the terracotta's moulded front (its local +z) turned to the goddess on her plinth
 	var to_goddess := Vector2(FIGURES[0][0], FIGURES[0][1]) - VOTIVE_FIND
-	spawn_inspectable("goddess_votive", Vector3(VOTIVE_FIND.x, Topo.terrain(VOTIVE_FIND.x, VOTIVE_FIND.y) + 0.02, VOTIVE_FIND.y), rad_to_deg(atan2(to_goddess.x, to_goddess.y)))
+	spawn_inspectable("goddess_votive", Vector3(VOTIVE_FIND.x, Topo.mesh_height(VOTIVE_FIND) + 0.02, VOTIVE_FIND.y), rad_to_deg(atan2(to_goddess.x, to_goddess.y)))
 
 
 func _grove(kit: MeshKit) -> void:
@@ -216,11 +216,11 @@ func _grove(kit: MeshKit) -> void:
 		var s := 0.75 + 0.1 * float(i % 4)
 		var spin := float(i % 7) * 0.9
 		var xf := Transform3D(Basis(Vector3.UP, spin).scaled(Vector3(s * 1.15, s * 0.8, s * 1.15)),
-				Vector3(p.x, Topo.terrain(p.x, p.y) - 0.05, p.y))
+				Vector3(p.x, Topo.mesh_height(p) - 0.05, p.y))
 		Props.olive_tree(kit, 5000 + i, xf)
 		i += 1
 	for p: Vector2 in cypress_spots():
-		kit.xform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.9, 0.85, 0.9)), Vector3(p.x, Topo.terrain(p.x, p.y) - 0.05, p.y))
+		kit.xform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.9, 0.85, 0.9)), Vector3(p.x, Topo.mesh_height(p) - 0.05, p.y))
 		Props.cypress(kit)
 	kit.xform = Transform3D.IDENTITY
 
@@ -230,7 +230,9 @@ func _figures(kit: MeshKit) -> void:
 	var looks := figure_facing()
 	for i in spots.size():
 		var f: Array = FIGURES[i / 2]
-		var xf := Transform3D(Basis(Vector3.UP, atan2(looks[i].x, looks[i].y)), spots[i])
+		var at := spots[i]
+		at.y = Topo.mesh_height(Vector2(at.x, at.z))
+		var xf := Transform3D(Basis(Vector3.UP, atan2(looks[i].x, looks[i].y)), at)
 		match String(f[2]):
 			"goddess":
 				Arch.statue(kit, xf, {"h": 2.2, "mat": "column", "helmet": true, "plinth": 0.45})
@@ -242,5 +244,5 @@ func _figures(kit: MeshKit) -> void:
 
 func _benches(kit: MeshKit) -> void:
 	for p: Vector2 in _mirrored(BENCHES):
-		var at := Vector3(p.x, Topo.terrain(p.x, p.y) + 0.05, p.y)
+		var at := Vector3(p.x, Topo.mesh_height(p), p.y)
 		Arch.bench(kit, Arch.frame(at, Vector3.RIGHT), 1.6)

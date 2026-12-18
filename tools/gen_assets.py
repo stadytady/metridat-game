@@ -100,11 +100,11 @@ def save(name: str, rgb: np.ndarray, alpha: np.ndarray | None = None) -> None:
 
 
 LIME = ["#5e5039", "#7d6a4c", "#9a8461", "#b39d76", "#c8b48a", "#dacaa0"]
-PLASTER = ["#6f5f48", "#8f7b5e", "#ab9675", "#c2ae89", "#d4c29c", "#e0d2ae"]
+PLASTER = ["#80694f", "#998264", "#ab9473", "#b6a07d", "#c0ad89", "#cbb993", "#d5c49e", "#e0d2ae"]
 TERRA = ["#3e1a0e", "#5e2814", "#7c361c", "#a4522e", "#c06a3c", "#d98b55"]
 WOOD = ["#2b1d12", "#3f2a19", "#57391f", "#6e4a2a", "#8a6038", "#a07446"]
-PAVE = ["#4a4236", "#665b4a", "#81745e", "#9b8c72", "#b3a387", "#c7b89a"]
-EARTH = ["#4e3d29", "#6a5236", "#836844", "#9c7f55", "#b39769"]
+PAVE = ["#524837", "#665a47", "#766953", "#84765f", "#94866e", "#a1957f", "#b2a488", "#c7b89a"]
+EARTH = ["#503b27", "#644b31", "#735738", "#806441", "#8e7048", "#9e8057", "#ad9369", "#c2ac82"]
 OLIVE = ["#1c220d", "#2a3214", "#3a4219", "#4b5320", "#5f6a2a", "#7d8036", "#9a9346"]
 ROCK = ["#3b362e", "#554d40", "#6f6553", "#8a7e68", "#a3967c", "#bcae90"]
 CLAY = ["#6e3b1f", "#8f5130", "#ad6a40", "#c4825a", "#d49b70", "#e2b48a"]
@@ -113,29 +113,37 @@ GOLD = ["#4a3510", "#7a5a1a", "#a87b2a", "#c9953f", "#e0b860", "#f2d68a"]
 SEA = ["#1f3442", "#2a4556", "#2f4a5e", "#3b5a6e", "#4f7480", "#5d8a85", "#86a9a6"]
 
 
+def weathered_stone(rng, blocks, tones, palette):
+    """Keep joints one pixel wide. Chips eat into both sides of a worn edge."""
+    s = len(blocks)
+    grain = rng.random(blocks.shape)
+    pits = vnoise(s, 36, rng)
+    seam = (blocks != np.roll(blocks, 1, 0)) | (blocks != np.roll(blocks, 1, 1))
+    near = np.roll(seam, 1, 0) | np.roll(seam, 1, 1)
+    far = np.roll(seam, -1, 0) | np.roll(seam, -1, 1)
+    chips = (near & far) | ((near | far) & (pits + grain * 0.3 > 0.92))
+    seam |= chips & (grain > 0.58)
+    light = np.roll(seam, 1, 0) | np.roll(seam, 1, 1)
+    shade = np.roll(seam, -1, 0) | np.roll(seam, -1, 1)
+    field = tones[blocks] + (fbm(s, rng, (7, 17, 35)) - 0.5) * 0.38
+    field += (pits - 0.5) * 0.12 + (grain - 0.5) * 0.085
+    field += light * 0.17 - shade * 0.11
+    field[(grain < 0.035) & (pits < 0.38)] -= 0.21
+    field[seam] = (0.035 + 0.19 * pits + 0.08 * grain)[seam]
+    return ramp(field, palette, dither=0.16)
+
+
 def limestone(rng):
-    s = 64
-    field = np.zeros((s, s))
-    mortar = np.zeros((s, s), bool)
-    for row in range(4):
-        y0 = row * 16
-        tone_off = rng.integers(0, s)
-        cuts = []
-        x = 0
-        while x < s - 10:
-            cuts.append(x)
-            x += int(rng.integers(14, 27))
-        for i, cx in enumerate(cuts):
-            nx = cuts[i + 1] if i + 1 < len(cuts) else s
-            xs = (np.arange(cx, nx) + tone_off) % s
-            field[y0:y0 + 16, xs] = rng.uniform(0.35, 0.7)
-            mortar[y0:y0 + 16, (cx + tone_off) % s] = True
-        mortar[y0 + 15, :] = True
-        field[y0, :] += 0.12
-        field[y0 + 14, :] -= 0.1
-    field += (fbm(s, rng, (8, 16, 32)) - 0.5) * 0.35
-    field[mortar] = 0.08
-    save("limestone", ramp(field, LIME))
+    s = 128
+    y, x = np.indices((s, s))
+    blocks = np.zeros_like(x)
+    # Stagger the courses across the wrap as well as within a wall.
+    for row in range(5):
+        bounds = np.array([0, 42, 85]) + rng.integers(-6, 7, 3) + row * 17
+        mask = y * 5 // s == row
+        blocks[mask] = 3 * row + np.searchsorted(np.sort(bounds % s), x[mask]) % 3
+    stone = ["#615039", "#796548", "#8c7555", "#9a8461", "#aa946e", "#b8a27a", "#c8b48a", "#dacaa0"]
+    save("limestone", weathered_stone(rng, blocks, rng.uniform(0.41, 0.69, 15), stone))
 
 
 def column(rng):
@@ -147,11 +155,16 @@ def column(rng):
 
 
 def plaster(rng):
-    s = 64
-    field = 0.62 + (fbm(s, rng, (4, 8)) - 0.5) * 0.3 + (vnoise(s, 32, rng) - 0.5) * 0.12
-    stains = vnoise(s, 4, rng)
-    field -= np.where(stains > 0.68, (stains - 0.68) * 1.2, 0)
-    save("plaster", ramp(field, PLASTER))
+    s = 128
+    wash = fbm(s, rng, (4, 9, 21, 43))
+    grain = rng.random((s, s))
+    field = 0.61 + (wash - 0.5) * 0.39 + (grain - 0.5) * 0.09
+    # Flaking lime exposes the warmer undercoat. Broken rims catch the light.
+    bare = wash * 0.52 + vnoise(s, 19, rng) * 0.36 + grain * 0.12 < 0.264
+    field[np.roll(bare, 1, 0) & ~bare] += 0.15
+    field[bare] -= 0.21
+    field[grain < 0.012] -= 0.16
+    save("plaster", ramp(field, PLASTER, dither=0.14))
 
 
 def roof(rng):
@@ -215,12 +228,20 @@ def voronoi(s, n, rng):
 
 
 def paving(rng):
-    s = 64
-    cell, edge = voronoi(s, 14, rng)
-    tones = rng.uniform(0.35, 0.75, 14)
-    field = tones[cell] + (fbm(s, rng, (8, 16)) - 0.5) * 0.3
-    field[edge < 1.4] = 0.06
-    save("paving", ramp(field, PAVE))
+    s = 128
+    y, x = np.indices((s, s))
+    # Jittered courses prevent sliver stones and long uninterrupted joints.
+    u = x + 3.2 * vnoise(s, 15, rng)
+    v = y + 3.2 * vnoise(s, 15, rng)
+    distances = []
+    for j, i in np.ndindex(6, 5):
+        cx = (i + 0.45 * (j % 2) + rng.uniform(-0.3, 0.3)) * s / 5
+        cy = (j + rng.uniform(-0.32, 0.32)) * s / 6
+        dx = (u - cx + s/2) % s - s/2
+        dy = (v - cy + s/2) % s - s/2
+        distances.append(dx**2 + (dy * 1.23)**2)
+    blocks = np.argmin(distances, axis=0)
+    save("paving", weathered_stone(rng, blocks, rng.uniform(0.41, 0.70, len(distances)), PAVE))
 
 
 def dig_soil(rng, name, palette, grit):
@@ -260,29 +281,93 @@ def dig_soil(rng, name, palette, grit):
     save(name, rgb)
 
 
+def soil_chips(rng, rgb, palette, count):
+    s = len(rgb)
+    for _ in range(count):
+        y, x = rng.integers(s, size=2)
+        width = rng.choice([1, 1, 2, 2, 3])
+        cols = (x + np.arange(width)) % s
+        rgb[(y + 1) % s, cols] = hexc(palette[1])
+        rgb[y, cols] = hexc(palette[rng.choice([3, 5, 6])])
+        if width == 3:
+            rgb[y - 1, cols[1]] = hexc(palette[7])
+
+
 def earth(rng):
-    s = 64
-    field = 0.5 + (fbm(s, rng, (4, 8, 16)) - 0.5) * 0.7
-    rgb = ramp(field, EARTH)
-    for _ in range(40):
-        px, py = rng.integers(0, s, 2)
-        rgb[py, px] = hexc(EARTH[-1])
-    tuft = vnoise(s, 6, rng) > 0.66
-    grass = ramp(0.4 + vnoise(s, 32, rng) * 0.5, OLIVE[2:6])
-    mask = tuft & (rng.random((s, s)) > 0.35)
-    rgb[mask] = grass[mask]
+    s = 128
+    humus = fbm(s, rng, (4, 9, 18, 38))
+    grit = rng.random((s, s))
+    clods = vnoise(s, 32, rng)
+    field = 0.48 + 0.60 * (humus - 0.5) + 0.13 * (grit - 0.5)
+    field += 0.21 * (clods - np.roll(clods, (1, 1), (0, 1)))
+    # Fine fissures only break through the driest crusts.
+    y, x = np.indices((s, s))
+    _, edge = voronoi(s, 68, rng)
+    u = (x + 6 * clods).astype(int) % s
+    cracks = (edge[y, u] < 1.4) & (humus > 0.59) & (grit > 0.14)
+    field[np.roll(cracks, 1, 0)] += 0.12
+    field[cracks] -= 0.28
+    rgb = ramp(field, EARTH, dither=0.12)
+    soil_chips(rng, rgb, EARTH, 105)
+    blades(rgb, rng, humus, 90, ["#534529", "#756332", "#928045", "#af9659"], 0.51)
     save("earth", rgb)
 
 
+def packed_path(rng):
+    s = 128
+    clay = ["#624832", "#755636", "#886942", "#99784f", "#a8865c", "#b59468", "#c5a778", "#d5bc8e"]
+    dust = fbm(s, rng, (4, 9, 21, 43))
+    field = 0.55 + 0.55 * (dust - 0.5) + 0.13 * (rng.random((s, s)) - 0.5)
+    _, edge = voronoi(s, 45, rng)
+    cracks = (edge < 1.15) & (vnoise(s, 9, rng) > 0.69)
+    field[cracks] -= 0.23
+    field[np.roll(cracks, 1, 0)] += 0.08
+    rgb = ramp(field, clay, dither=0.14)
+    soil_chips(rng, rgb, clay, 123)
+    save("packed_path", rgb)
+
+
+def blades(rgb, rng, cover, count, palette, threshold):
+    """Tiny fans with a shared dark root, wrapping across both tile edges."""
+    s = len(rgb)
+    colors = np.stack([hexc(c) for c in palette])
+    for _ in range(count):
+        x, y = rng.integers(s, size=2)
+        if cover[y, x] < threshold:
+            continue
+        lean = rng.uniform(-0.9, 0.65)
+        tone = rng.integers(1, len(colors) - 1)
+        for slope in (lean - 0.65, lean + 0.58, lean):
+            length = rng.integers(2, 5)
+            for k in range(1, length):
+                j = (x + round(k * slope)) % s
+                rgb[y - k, j] = colors[tone + int(k == length - 1)]
+        rgb[y, x] = colors[tone - 1]
+
+
 def grass(rng):
-    s = 64
-    field = 0.35 + (fbm(s, rng, (4, 8)) - 0.5) * 0.5
-    for _ in range(90):
-        x, y = rng.integers(0, s, 2)
-        ln = int(rng.integers(2, 6))
-        for k in range(ln):
-            field[(y - k) % s, x] += 0.25
-    save("grass", ramp(field, OLIVE))
+    s = 128
+    meadow = ["#34341b", "#434323", "#505126", "#5a5d2b", "#686b32", "#787838", "#8d8846", "#a49b56"]
+    cover = fbm(s, rng, (5, 11, 24, 45))
+    tufts = vnoise(s, 33, rng)
+    field = 0.39 + 0.65 * (cover - 0.5) + 0.26 * (tufts - 0.5)
+    field += 0.16 * (tufts - np.roll(tufts, 2, 0)) + 0.1 * (rng.random((s, s)) - 0.5)
+    rgb = ramp(field, meadow, dither=0.12)
+    bare = cover + 0.18 * tufts < 0.38
+    rgb[bare] = ramp(field, EARTH[1:6], dither=0.1)[bare]
+    blades(rgb, rng, cover, 410, meadow[:7], 0.32)
+    blades(rgb, rng, cover, 72, ["#63592b", "#82743a", "#9b8b46", "#b4a05f"], 0.53)
+    save("grass", rgb)
+
+
+def straw(rng):
+    s = 128
+    hay = ["#49361f", "#594325", "#684f28", "#765e30", "#856c38", "#967d43", "#a99151", "#c2a867"]
+    cover = fbm(s, rng, (4, 9, 21, 43))
+    field = 0.43 + 0.69 * (cover - 0.5) + 0.17 * (rng.random((s, s)) - 0.5)
+    rgb = ramp(field, hay, dither=0.12)
+    blades(rgb, rng, cover, 290, hay[:7], 0.37)
+    save("straw", rgb)
 
 
 def rock(rng):
@@ -633,7 +718,7 @@ TEXTURES = [limestone, column, plaster, roof, wood, door, paving, earth, grass, 
             clay, redfigure, bronze, gold, water, cloth, basket, figurine, inscription, sky, dark, white]
 
 # Screen-filling surfaces swim too much with full affine mapping.
-AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "paving": 0.5, "distant_land": 0.0}
+AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
 AFFINE.update(dig_dust=0.12, dig_floor=0.08, dig_cut=0.15, dig_loose=0.2)
 
 # name: (shader, texture, tint, uv_scale)
@@ -649,12 +734,14 @@ MATERIALS = {
     "wood": ("psx_lit", "wood", "#ffffff", (0.6, 0.6)),
     "door": ("psx_lit", "door", "#ffffff", (1.0, 1.0)),
     "paving": ("psx_lit", "paving", "#ffffff", (0.35, 0.35)),
-    "earth": ("psx_lit", "earth", "#ffffff", (0.12, 0.12)),
-    "grass": ("psx_lit", "grass", "#ffffff", (0.15, 0.15)),
+    "earth": ("psx_lit", "earth", "#ffffff", (0.22, 0.22)),
+    "grass": ("psx_lit", "grass", "#ffffff", (0.24, 0.24)),
+    "ground": ("psx_ground", "earth", "#ffffff", (0.22, 0.22)),
     # Dry steppe grass: the golden straw west of town.
-    "steppe": ("psx_lit", "grass", "#cfa96a", (0.15, 0.15)),
+    "steppe": ("psx_lit", "straw", "#ffffff", (0.18, 0.18)),
     "rock": ("psx_lit", "rock", "#ffffff", (0.3, 0.3)),
     "foliage": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
+    "leaves_static": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
     # dark and green: a lighter grey-green went chalk-white in the low sun
     "cypress": ("psx_lit", "foliage", "#5f6e4c", (0.8, 0.8)),
     "bark": ("psx_lit", "bark", "#ffffff", (1.0, 0.5)),
@@ -716,7 +803,7 @@ MATERIALS = {
     "mask_ochre": ("psx_lit", "white", "#c08a46", (1.0, 1.0)),
     "bread": ("psx_lit", "clay", "#e0b070", (1.0, 1.0)),
     "dough": ("psx_lit", "white", "#e6dcc0", (1.0, 1.0)),
-    "path": ("psx_lit", "sand", "#e2cfa6", (0.25, 0.25)),
+    "path": ("psx_lit", "packed_path", "#ffffff", (0.25, 0.25)),
     "robe": ("psx_ghost", "cloth", "#3a3640", (0.5, 0.5)),
     "void": ("psx_ghost", "white", "#000000", (1.0, 1.0)),  # lit black stays black
     "window_glow": ("psx_lamp", "white", "#ffc46a", (1.0, 1.0)),
@@ -740,8 +827,8 @@ MATERIALS = {
     "marble_face": ("psx_lit", "marble_face", "#ffffff", (1.0, 1.0)),
     # The steppe in the wind (psx_sway): its blades lean with the gusts, and the
     # straw sheet over the plain only lightens as a gust runs over it.
-    "steppe_sway": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
-    "steppe_field": ("psx_sway", "grass", "#cfa96a", (0.15, 0.15)),
+    "steppe_sway": ("psx_sway", "straw", "#ffffff", (0.15, 0.15)),
+    "steppe_field": ("psx_sway", "straw", "#ffffff", (0.18, 0.18)),
     # The priest's dark vestment: the robe's cloth and colour on the ordinary lit
     # shader. "robe" is psx_ghost (the dream's shrouded figure, which dissolves);
     # on a living man it left his body to the instance-uniform fade.
@@ -756,22 +843,28 @@ MATERIALS = {
 }
 # psx_sway materials: (lean of a tip in a full gust in m, lightening, rooted)
 SWAY = {"steppe_sway": (0.32, 0.3, True), "steppe_field": (0.0, 0.26, False)}
+BRANCH_SWAY = {"foliage": 0.033, "cypress": 0.022}
 
 
 def materials():
     for name, (shader, tex, tint, uv) in MATERIALS.items():
         c = hexc(tint) / 255
+        ground = name == "ground"
+        steps = 4 if ground else 3
         (MAT / f"{name}.tres").write_text(
-            "[gd_resource type=\"ShaderMaterial\" load_steps=3 format=3]\n\n"
+            f"[gd_resource type=\"ShaderMaterial\" load_steps={steps} format=3]\n\n"
             f"[ext_resource type=\"Shader\" path=\"res://assets/shaders/{shader}.gdshader\" id=\"1_s\"]\n"
-            f"[ext_resource type=\"Texture2D\" path=\"res://assets/textures/{tex}.png\" id=\"2_t\"]\n\n"
-            "[resource]\n"
+            f"[ext_resource type=\"Texture2D\" path=\"res://assets/textures/{tex}.png\" id=\"2_t\"]\n"
+            + ('[ext_resource type="Texture2D" path="res://assets/textures/grass.png" id="3_g"]\n' if ground else "")
+            + "\n[resource]\n"
             f"resource_name = \"{name}\"\n"
             "shader = ExtResource(\"1_s\")\n"
             "shader_parameter/albedo_tex = ExtResource(\"2_t\")\n"
             f"shader_parameter/tint = Color({c[0]:.4f}, {c[1]:.4f}, {c[2]:.4f}, 1)\n"
             f"shader_parameter/uv_scale = Vector2({uv[0]}, {uv[1]})\n"
+            + ('shader_parameter/grass_tex = ExtResource("3_g")\n' if ground else "")
             + (f"shader_parameter/affine_amount = {AFFINE[name]}\n" if name in AFFINE else "")
+            + (f"shader_parameter/branch_sway = {BRANCH_SWAY[name]}\n" if name in BRANCH_SWAY else "")
             + (f"shader_parameter/sway = {SWAY[name][0]}\nshader_parameter/shimmer = {SWAY[name][1]}\n"
                f"shader_parameter/rooted = {'true' if SWAY[name][2] else 'false'}\n" if name in SWAY else "")
         )
@@ -1729,6 +1822,8 @@ def main() -> None:
     shore_beds(np.random.default_rng(572))
     grove_beds(np.random.default_rng(573))
     dig_sounds(np.random.default_rng(574))
+    packed_path(np.random.default_rng(575))
+    straw(np.random.default_rng(576))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")

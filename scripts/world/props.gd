@@ -266,40 +266,112 @@ static func ship(kit: MeshKit) -> void:
 				kit.quad("clay", pa, pb, qb, qa)
 			else:
 				kit.quad("clay", pb, pa, qa, qb)
+			var trim := Vector3(0, -0.085, 0)
+			beam_chain(kit, "fleece", [pa + trim, pb + trim], 0.065)
+			beam_chain(kit, "chiton_blue", [pa + trim * 2.4, pb + trim * 2.4], 0.15)
+			if i > 0:
+				beam_chain(kit, "hull", [Vector3(a[0], 0.86, a[1] * s * 0.8),
+						Vector3(a[0], a[3] - 0.06, (a[1] - 0.07) * s)], 0.12)
 	var bow: Array = sec[-1]
 	var stern: Array = sec[0]
-	beam_chain(kit, "hull", [Vector3(bow[0] - 0.4, 0.0, 0), Vector3(bow[0] + 0.3, 1.6, 0), Vector3(bow[0] + 0.5, bow[3] + 0.5, 0)], 0.3)
+	beam_chain(kit, "hull", [Vector3(bow[0] - 0.4, 0.0, 0), Vector3(bow[0], 1.6, 0), Vector3(bow[0] + 0.09, bow[3] + 0.5, 0)], 0.3)
+	kit.box("basket", Vector3(8.09, 3.84, 0), Vector3(0.35, 0.23, 0.35), [])
+	for end: float in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
+			var post := ship_bitt(end)
+			post.z *= side
+			kit.box("hull", post - Vector3.UP * 0.42, Vector3(0.17, 1.16, 0.17), [])
+			kit.box("basket", post, Vector3(0.22, 0.13, 0.22), [])
 	beam_chain(kit, "hull", [Vector3(stern[0] + 0.4, 0.0, 0), Vector3(stern[0] - 0.3, 1.8, 0), Vector3(stern[0] - 0.4, stern[3] + 0.6, 0),
 		Vector3(stern[0] - 0.1, stern[3] + 1.5, 0), Vector3(stern[0] + 0.5, stern[3] + 1.9, 0), Vector3(stern[0] + 0.9, stern[3] + 1.6, 0)], 0.28)
 	for s: float in [1.0, -1.0]:
+		_bow_eye(kit, sec, s)
+		beam_chain(kit, "hull", [Vector3(-5.8, 2.25, 1.24 * s), Vector3(-5.8, 2.45, 2.12 * s)], 0.2)
+		kit.box("basket", Vector3(-5.8, 2.45, 2.09 * s), Vector3(0.27, 0.28, 0.26), [])
 		beam_chain(kit, "wood", [Vector3(-5.6, 3.0, 2.0 * s), Vector3(-6.9, -0.6, 2.6 * s)], 0.14)
 		kit.xform = align_y(Vector3(-6.9, -0.6, 2.6 * s), Vector3(-5.6, 3.0, 2.0 * s))
 		kit.box("wood", Vector3(0, 0.6, 0), Vector3(0.06, 1.2, 0.4), [])
 		kit.xform = Transform3D.IDENTITY
-	# hold: rows of amphorae lying in the open waist
-	for ix in 5:
+	# Keep the mast step clear between the two cargo racks.
+	for x: float in [-3.35, -1.92, 1.32, 2.75]:
+		kit.xform = Transform3D.IDENTITY
+		for offset: float in [0.27, 0.73]:
+			kit.box("hull", Vector3(x + offset, 0.94, 0), Vector3(0.12, 0.16, 2.05), [])
 		for iz in 3:
-			var x := -3.0 + ix * 1.4
-			kit.xform = Transform3D(Basis(Vector3.FORWARD, PI / 2.0) * Basis().scaled(Vector3.ONE * 1.3), Vector3(x + 0.5, 1.05, (iz - 1) * 0.7))
+			kit.xform = Transform3D(Basis(Vector3.FORWARD, PI / 2.0) * Basis().scaled(Vector3.ONE * 1.3), Vector3(x, 1.16, (iz - 1) * 0.68))
 			amphora(kit)
 	kit.xform = Transform3D.IDENTITY
+	kit.box("hull", Vector3(0.6, 1.0, 0), Vector3(0.73, 0.28, 0.8), [])
+	kit.box("wood", Vector3(0.6, 1.24, 0), Vector3(0.42, 0.22, 0.45), [])
+	for h: float in [1.42, 1.54, 9.94, 10.36, 10.75]:
+		kit.lathe("basket", PackedVector2Array([Vector2(0.16, h), Vector2(0.16, h + 0.1)]), 8, Vector3(0.6, 0, 0))
+	for edge: float in [-4.2, 4.6]:
+		kit.box("hull", Vector3(edge, 2.16, 0), Vector3(0.15, 0.18, 3.5), [])
+		for z: float in [-1.25, 1.25]:
+			kit.box("wood", Vector3(edge, 1.52, z), Vector3(0.16, 1.32, 0.16), [])
+		for j in 5:
+			kit.box("wood", Vector3(edge - signf(edge) * (5 - j) * 0.14, 1.04 + j * 0.24, 0),
+					Vector3(0.22, 0.1, 0.8), [])
+		for z: float in [-0.36, 0.36]:
+			beam_chain(kit, "hull", [Vector3(edge, 2.18, z), Vector3(edge - signf(edge) * 0.75, 0.86, z)], 0.1)
 	# mast, yard, sail (both faces), stays
 	kit.lathe("hull", PackedVector2Array([Vector2(0.13, 0.4), Vector2(0.09, 11.0)]), 5, Vector3(0.6, 0, 0))
 	var yard := 10.2
 	kit.box("hull", Vector3(0.75, yard, 0), Vector3(0.16, 0.16, 9.4), [])
-	var top_l := Vector3(0.82, yard - 0.05, 4.4)
-	var top_r := Vector3(0.82, yard - 0.05, -4.4)
-	var mid_l := Vector3(1.5, yard - 3.0, 4.3)
-	var mid_r := Vector3(1.5, yard - 3.0, -4.3)
-	var bot_l := Vector3(1.4, yard - 6.0, 4.0)
-	var bot_r := Vector3(1.4, yard - 6.0, -4.0)
-	for q: Array in [[top_l, top_r, mid_r, mid_l], [mid_l, mid_r, bot_r, bot_l]]:
-		kit.quad("sail", q[0], q[1], q[2], q[3])
-		kit.quad("sail", q[1], q[0], q[3], q[2])
-	beam_chain(kit, "dark", [Vector3(0.6, 10.9, 0), Vector3(bow[0] + 0.5, bow[3] + 0.4, 0)], 0.05)
-	beam_chain(kit, "dark", [Vector3(0.6, 10.9, 0), Vector3(stern[0] + 0.6, stern[3] + 0.2, 0)], 0.05)
+	_square_sail(kit)
+	var peak := Vector3(0.6, 10.84, 0)
+	beam_chain(kit, "dark", [Vector3(-8.38, 4.04, 0), peak, Vector3(8.09, 3.84, 0)], 0.055)
 	for s: float in [1.0, -1.0]:
-		beam_chain(kit, "dark", [Vector3(0.6, 10.6, 0), Vector3(0.0, 2.4, 2.3 * s)], 0.04)
+		var tip := Vector3(0.75, yard, 4.55 * s)
+		beam_chain(kit, "basket", [peak, tip], 0.046)
+		var head := Vector3(0.6, 10.4, 0)
+		var left := Vector3(-1.33, 2.22, 2.35 * s)
+		var right := Vector3(0, 2.2, 2.4 * s)
+		for foot: Vector3 in [left, right]:
+			kit.box("basket", foot, Vector3(0.2, 0.23, 0.22), [])
+			beam_chain(kit, "dark", [foot, head], 0.055)
+		for j in range(1, 13):
+			var t := j * 0.052
+			beam_chain(kit, "basket", [left.lerp(head, t), right.lerp(head, t)], 0.037)
+
+
+## Local attachment on the pier-facing side of either merchantman.
+static func ship_bitt(end: float) -> Vector3:
+	return Vector3(signf(end) * 6.9, 3.24, 0.92)
+
+
+static func _bow_eye(kit: MeshKit, sec: Array, side: float) -> void:
+	# Keep all three painted layers on the same pair of frames.
+	for layer in 3:
+		var rx: float = [0.64, 0.54, 0.16][layer]
+		var ry: float = [0.34, 0.26, 0.18][layer]
+		var rim := PackedVector3Array()
+		for j in 8:
+			var angle := side * j * TAU / 8.0
+			var x := 6.0 + rx * cos(angle)
+			var frame := hull_width(sec, x)
+			var y := 1.94 + ry * sin(angle) + 0.2 * (x - 6.0)
+			var z := frame.x - 0.13 * (frame.y - y) + 0.06 + layer * 0.025
+			rim.append(Vector3(x, y, side * z))
+		for j in range(1, 7):
+			kit.tri("fleece" if layer == 1 else "dark", rim[0], rim[j], rim[j + 1],
+					Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+
+
+static func _square_sail(kit: MeshKit) -> void:
+	for i in 16:
+		for j in 6:
+			var uv := PackedVector2Array()
+			var p := PackedVector3Array()
+			for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+				var u := (i + corner.x) / 16.0
+				var v := (j + corner.y) / 6.0
+				uv.append(Vector2(u, v))
+				p.append(Vector3(0.82 + 0.58 * v + 0.5 * sin(PI * v), 10.15 - 5.95 * v,
+						(u - 0.5) * lerpf(8.8, 8.0, v)))
+			kit.quad("sail", p[0], p[1], p[2], p[3], uv)
+			uv.reverse()
+			kit.quad("sail", p[3], p[2], p[1], p[0], uv)
 
 
 ## Bronze tripod with a cauldron: a classic dedication in Greek sanctuaries.

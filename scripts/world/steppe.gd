@@ -106,7 +106,8 @@ func _field() -> void:
 			var c := Vector3(x - FIELD_CELL, Topo.terrain(x - FIELD_CELL, z + FIELD_CELL) + 0.18, z + FIELD_CELL)
 			var d := Vector3(x, Topo.terrain(x, z + FIELD_CELL) + 0.18, z + FIELD_CELL)
 			# the straw sheet: it lightens as a gust runs over it (psx_sway, no roots)
-			kit.quad("steppe_field", a, b, c, d, PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(2, 2), Vector2(0, 2)]))
+			kit.quad("steppe_field", a, b, c, d, PackedVector2Array([
+					Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z), Vector2(d.x, d.z)]))
 			z += FIELD_CELL
 		x -= FIELD_CELL
 	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Field")))
@@ -126,7 +127,40 @@ func _ridges() -> void:
 		add_child(n)
 
 
-## A mound is a lathe with a low, wide profile; the biggest wears a stone woman.
+## Keep the crown level and let the apron follow the local slope.
+static func mound_point(at: Vector3, r: float, h: float, d: float, angle: float) -> Vector3:
+	var p := at + Vector3(cos(angle) * d, 0, sin(angle) * d)
+	var f := d / r
+	if f > 0.34:
+		var bed := Topo.terrain(p.x, p.z)
+		var under := 0.08 if p.x >= FIELD_TO and absf(p.z) < FIELD_Z else -0.35
+		p.y = lerpf(at.y, bed + under, smoothstep(0.34, 0.91, f))
+	p.y += mound_height(r, h, d)
+	return p
+
+
+static func _bank(kit: MeshKit, at: Vector3, r: float, h: float) -> void:
+	var outer := PackedVector3Array()
+	for f: float in [1.0, 0.96, 0.88, 0.76, 0.6, 0.42, 0.22, 0.0]:
+		var ring := PackedVector3Array()
+		for i in 24:
+			ring.append(mound_point(at, r, h, r * f, TAU * i / 24.0))
+		if not outer.is_empty():
+			for i in 24:
+				var j := (i + 1) % 24
+				var a := outer[i]
+				var b := outer[j]
+				var c := ring[j]
+				var d := ring[i]
+				var ua := Vector2(a.x, a.z)
+				var ub := Vector2(b.x, b.z)
+				var uc := Vector2(c.x, c.z)
+				kit.tri("steppe_field", a, c, b, ua, uc, ub)
+				if f > 0.0:
+					kit.tri("steppe_field", a, d, c, ua, Vector2(d.x, d.z), uc)
+		outer = ring
+
+
 func _kurgans() -> void:
 	var kit := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
@@ -136,20 +170,20 @@ func _kurgans() -> void:
 		var r: float = k[2]
 		var h: float = k[3]
 		var at := Vector3(k[0], Topo.terrain(k[0], k[1]), k[1])
-		kit.lathe("steppe", mound_profile(r, h), 24, at, r * 0.5, false, "steppe", true)
+		_bank(kit, at, r, h)
 		# tufts and a few bushes over the near ones; out in the haze they'd be lost
 		if at.distance_to(Vector3(Topo.HILL_CENTER.x, at.y, Topo.HILL_CENTER.y)) < 90.0:
 			for t in int(r * r * 0.9):
 				var a := rng.randf() * TAU
 				var d := sqrt(rng.randf()) * r * 0.95
-				var p := at + Vector3(cos(a) * d, mound_height(r, h, d) - 0.05, sin(a) * d)
+				var p := mound_point(at, r, h, d, a) - Vector3.UP * 0.05
 				_tuft(kit, p, rng.randf_range(0.3, 0.55), rng.randf() * PI, rng.randf_range(0.78, 1.0))
 			for b in int(r * 0.6):
 				var a := rng.randf() * TAU
 				var d := rng.randf_range(0.2, 0.85) * r
 				var rad := rng.randf_range(0.4, 0.8)
 				kit.color = Color(0.72, 0.64, 0.52)
-				kit.blob("bark", at + Vector3(cos(a) * d, mound_height(r, h, d) + rad * 0.25, sin(a) * d), Vector3(rad, rad * 0.6, rad), 0.3, rng)
+				kit.blob("bark", mound_point(at, r, h, d, a) + Vector3.UP * rad * 0.25, Vector3(rad, rad * 0.6, rad), 0.3, rng)
 				kit.color = Color.WHITE
 		if i < STONE_WOMEN:
 			var top := at + Vector3(0, h - 0.1, 0)
@@ -166,15 +200,7 @@ func _kurgans() -> void:
 static func mound_height(r: float, h: float, d: float) -> float:
 	if d >= r:
 		return 0.0
-	return h * pow(1.0 - (d / r) * (d / r), 1.3)
-
-
-## Its outline for the lathe, foot (a little under the ground) to crown.
-static func mound_profile(r: float, h: float) -> PackedVector2Array:
-	var out := PackedVector2Array([Vector2(r, -0.4)])
-	for f: float in [0.96, 0.88, 0.76, 0.6, 0.42, 0.22, 0.0]:
-		out.append(Vector2(r * f, mound_height(r, h, r * f)))
-	return out
+	return h * pow(1.0 - (d / r) * (d / r), 1.3) * (1.0 - 0.75 * smoothstep(0.68, 1.0, d / r))
 
 
 static func _tuft(kit: MeshKit, p: Vector3, s: float, yaw: float, shade: float) -> void:

@@ -98,7 +98,7 @@ static func spots() -> Dictionary:
 			var z := rng.randf_range(PARK_Z.x, PARK_Z.y) * (1.0 if i % 2 == 0 else -1.0)
 			var s := rng.randf_range(0.7, 1.1)
 			if park_ok(Vector2(x, z), park):
-				list.append(Vector4(x, Topo.terrain(x, z), z, s))
+				list.append(Vector4(x, _park_ground(x, z), z, s))
 		out["park_" + String(k[0])] = list
 	_spots = out
 	return out
@@ -140,6 +140,10 @@ func _ready() -> void:
 	Baked.into(self, "flora", _build)
 
 
+static func _park_ground(x: float, z: float) -> float:
+	return Topo.mesh_height(Vector2(x, z))
+
+
 func _build() -> Node3D:
 	var root := Node3D.new()
 	var kit := MeshKit.new()
@@ -158,7 +162,7 @@ func _build() -> Node3D:
 				"rose":
 					dog_rose(kit, p, v.w, rng)
 				_:
-					flowers(kit, p, base, v.w, rng)
+					flowers(kit, p, base, v.w, rng, _park_ground if kind.begins_with("park_") else Topo.terrain)
 	var trng := RandomNumberGenerator.new()
 	trng.seed = 5499
 	for h: Array in HAWTHORNS:
@@ -226,7 +230,7 @@ static func stipa(kit: MeshKit, p: Vector3, s: float, yaw: float) -> void:
 static func wormwood(kit: MeshKit, p: Vector3, s: float, rng: RandomNumberGenerator) -> void:
 	var r := 0.22 * s
 	kit.color = Color(0.78, 0.82, 0.74)
-	kit.blob("foliage", p + Vector3(0, r * 0.25, 0), Vector3(r, r * 0.45, r), 0.3, rng)
+	kit.blob("leaves_static", p + Vector3(0, r * 0.25, 0), Vector3(r, r * 0.45, r), 0.3, rng)
 	kit.color = Color.WHITE
 
 
@@ -269,7 +273,7 @@ static func dog_rose(kit: MeshKit, p: Vector3, s: float, rng: RandomNumberGenera
 	var r := 0.55 * s
 	var c := p + Vector3(0, r * 0.7, 0)
 	kit.color = Color(0.5, 0.6, 0.42)
-	kit.blob("foliage", c, Vector3(r, r * 0.75, r), 0.25, rng)
+	kit.blob("leaves_static", c, Vector3(r, r * 0.75, r), 0.25, rng)
 	kit.color = COLOURS["rose"]
 	for i in 14:
 		var a := rng.randf() * TAU

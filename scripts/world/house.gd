@@ -260,9 +260,9 @@ func _workroom(kit: MeshKit, y: float) -> void:
 ## under the roof are dark without them, day or night.
 func _oven_fire(y: float) -> void:
 	var lights := [
-		[Vector3(OVEN.x, y + 0.5, OVEN.y), Color(1, 0.55, 0.25), 3.0, 0.9],
-		[Vector3(HEARTH.x, y + 0.5, HEARTH.y), Color(1, 0.6, 0.3), 5.5, 1.6],
-		[Vector3(29.2, y + 1.6, 24.2), Color(1, 0.7, 0.4), 4.5, 1.2],
+		[Vector3(OVEN.x, y + 0.5, OVEN.y), Color(1, 0.55, 0.25), 3.0, 0.9, &"embers"],
+		[Vector3(HEARTH.x, y + 0.5, HEARTH.y), Color(1, 0.6, 0.3), 5.5, 1.6, &"embers"],
+		[Vector3(29.2, y + 1.6, 24.2), Color(1, 0.7, 0.4), 4.5, 1.2, &"oil_flame"],
 	]
 	for l: Array in lights:
 		var o := OmniLight3D.new()
@@ -272,6 +272,7 @@ func _oven_fire(y: float) -> void:
 		o.set_script(preload("res://scripts/world/flicker.gd"))
 		o.base_energy = l[3]
 		o.amount = 0.25
+		o.add_to_group(l[4])
 		add_child(o)
 	var fk := MeshKit.new()
 	fk.box("flame", Vector3(HEARTH.x, y + 0.2, HEARTH.y), Vector3(0.22, 0.3, 0.22), [])

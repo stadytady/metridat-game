@@ -9,3 +9,4 @@ shader = ExtResource("1_s")
 shader_parameter/albedo_tex = ExtResource("2_t")
 shader_parameter/tint = Color(1.0000, 1.0000, 1.0000, 1)
 shader_parameter/uv_scale = Vector2(0.8, 0.8)
+shader_parameter/branch_sway = 0.033

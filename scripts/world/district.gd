@@ -57,6 +57,15 @@ static func ship_deck_half_beam(x: float) -> float:
 ## A deck that follows the hull instead of a slab laid over it: strips between the
 ## measured beams, and a transom closing each end so the boat is not a scoop.
 ## Built in the model's own units, so a scaled ship node scales the deck with it.
+enum Sail { SWALLOW, GRAIN, SUN, TWIN, LOZENGE, HEM, CHEVRON }
+
+
+static func set_sail(ship: Node3D, pattern: Sail) -> void:
+	Mats.set_param(ship, "psx_sail.gdshader", &"pattern", pattern)
+	var cloth := preload("res://assets/textures/cloth.png") if pattern == Sail.SWALLOW else preload("res://assets/textures/fleece.png")
+	Mats.set_param(ship, "psx_sail.gdshader", &"albedo_tex", cloth)
+
+
 ## Furls (1) or sets (0) a ship's sail: psx_sail's furl, on this ship's own
 ## copy of the sail material (Mats.set_param).
 static func set_furl(ship: Node3D, amount: float) -> void:

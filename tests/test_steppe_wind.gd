@@ -10,6 +10,22 @@ const H := preload("res://scripts/world/horizon.gd")
 const W := preload("res://scripts/world/weather.gd")
 
 
+func test_field_keeps_its_pattern_across_cells() -> void:
+	var steppe := preload("res://scripts/world/steppe.gd").new()
+	steppe._field()
+	var mesh: Mesh = steppe.get_node("Field/Mesh").mesh
+	var data := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+	check(vertices.size() > 12, "empty field")
+	for i in vertices.size():
+		var p := vertices[i]
+		if uv[i].distance_to(Vector2(p.x, p.z)) > 0.001:
+			check(false, "straw pattern restarts at %s" % p)
+			break
+	steppe.free()
+
+
 func test_the_grass_blows_the_town_wind() -> void:
 	var text := FileAccess.get_file_as_string("res://assets/shaders/psx_sway.gdshader")
 	var re := RegEx.create_from_string("const vec2 WIND = vec2\\(([-0-9.]+), ([-0-9.]+)\\)")

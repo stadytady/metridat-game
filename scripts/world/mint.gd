@@ -227,6 +227,7 @@ func _lamps(info: Dictionary) -> void:
 	# the household lamp in the cottage's shelf niche
 	var shelf := _xf * Vector3(-W * 0.5 + Arch.COTTAGE_WALL + 0.3, _floor + 0.25 - 0.06 + 0.95, -D * 0.35)
 	_shelf_flame = Lamp._make_flame(0.05)
+	_shelf_flame.add_to_group(&"oil_flame")
 	_shelf_flame.position = shelf + Vector3(0, 0.06, 0)
 	add_child(_shelf_flame)
 	_shelf_light = OmniLight3D.new()
@@ -267,6 +268,8 @@ func _step(delta: float) -> void:
 		_door_lamp.set_lit(night)
 		_shelf_light.visible = night
 		_shelf_flame.visible = night
+		if night:
+			_shelf_flame.set_meta(&"ignited", Weather.clock)
 		_shelf_flame.emitting = night
 	# he puts the hammer down to talk, and for the night
 	# (and while the player strikes: then he holds the punch, the player the hammer)

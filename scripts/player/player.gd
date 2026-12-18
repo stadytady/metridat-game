@@ -202,6 +202,9 @@ func _bob_and_steps(delta: float, sprint: bool) -> void:
 		if _step_dist >= s:
 			_step_dist = 0.0
 			var kind: StringName = _surface if STEPS.has(_surface) else &"dirt"
+			if sprint and hspeed > walk_speed and not Topo.on_pier(global_position.x, global_position.z, 0.0):
+				var foot := global_basis.x * (0.13 if steps_played % 2 == 0 else -0.13)
+				get_tree().call_group(&"foot_dust", &"kick_dust", global_position + foot, 1.0 if kind == &"dirt" else 0.45)
 			var set_: Array = STEPS[kind]
 			var pick := randi() % set_.size()
 			footsteps.stream = set_[pick]

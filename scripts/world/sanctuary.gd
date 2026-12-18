@@ -87,7 +87,7 @@ func _sacred_way(kit: MeshKit) -> void:
 		var t := i / 6.0
 		var p := Vector3(-0.3, top - 0.05 - sin(t * PI) * 0.55, lerpf(-1.75, 1.75, t))
 		kit.xform = xf * Props.align_y(prev, p)
-		kit.box("foliage", Vector3(0, prev.distance_to(p) / 2.0, 0), Vector3(0.12, prev.distance_to(p) + 0.04, 0.12), [])
+		kit.box("leaves_static", Vector3(0, prev.distance_to(p) / 2.0, 0), Vector3(0.12, prev.distance_to(p) + 0.04, 0.12), [])
 		prev = p
 	kit.xform = Transform3D.IDENTITY
 	# cypresses along both sides of the climb
@@ -173,7 +173,7 @@ func _offerings(kit: MeshKit, altar_pos: Vector3) -> void:
 		var c := altar_pos + Vector3(sx, 1.17, 0.35)
 		for i in 8:
 			var ang := TAU * i / 8.0
-			kit.box("foliage", c + Vector3(cos(ang) * 0.16, 0.0, sin(ang) * 0.16), Vector3(0.09, 0.06, 0.09), [])
+			kit.box("leaves_static", c + Vector3(cos(ang) * 0.16, 0.0, sin(ang) * 0.16), Vector3(0.09, 0.06, 0.09), [])
 	var s0 := Topo.SANCT_STAIR[0]
 	var s1 := Topo.SANCT_STAIR[1]
 	var dir := Vector3(s1.x - s0.x, 0, s1.z - s0.z).normalized()
