@@ -72,9 +72,14 @@ func run() -> void:
 	await _watch(fire, Vector3(-1.6, 0.6, 1.2), "embers")
 	check(life.spark_count > 0, "missing embers over the campfire")
 	var sky := world.get_node("Atmosphere")
+	# At 15 fps the camera and screenshot waits outlast the entire streak.
+	var weather: Weather = world.get_node("Weather")
+	var was_running := weather.is_processing()
 	var saved := Weather.clock
-	Weather.clock = 2.25
+	weather.set_process(false)
+	Weather.clock = 2.4
 	await _watch(Vector3(105, 30, 17), Vector3(-40, -28, 0), "meteor")
-	check(sky.sky_mat.get_shader_parameter("meteor").w > 0.0, "no meteor over the beach")
+	check(sky.sky_mat.get_shader_parameter("meteor").w > 0.9, "no bright meteor over the beach")
 	Weather.clock = saved
+	weather.set_process(was_running)
 	player().set_physics_process(true)
