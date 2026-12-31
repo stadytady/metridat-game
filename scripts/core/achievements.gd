@@ -1,5 +1,5 @@
 extends Node
-## Achievements. Five for the vertical slice, and every id is also the Steamworks
+## Achievements. Every id is also the Steamworks
 ## API name, so shipping to Steam needs nothing but a backend object:
 ##
 ##     Achievements.backend = SteamBackend.new()   # has unlock_achievement(id)
@@ -31,13 +31,19 @@ const NIGHT_FROM := 0.9
 var backend: Object
 var unlocked := {}
 var _cfg := ConfigFile.new()
+var _persistent := false
 var _night_seconds := 0.0
 
 signal unlocked_signal(id: String)
 
 
 func _ready() -> void:
-	_load()
+	var args := OS.get_cmdline_args()
+	_persistent = not preload("res://scripts/core/boot.gd").automated(OS.get_cmdline_user_args()) \
+			and not args.has("-s") and not args.has("--script") and not Engine.is_editor_hint()
+	if _persistent:
+		_load()
+	Game.conversation_finished.connect(_check)
 	Game.discovered.connect(func(_d: Discovery, is_new: bool) -> void:
 		if is_new:
 			_check())
@@ -99,9 +105,10 @@ func unlock(id: String) -> bool:
 	if not LIST.has(id) or unlocked.has(id):
 		return false
 	unlocked[id] = true
-	_save()
+	if _persistent:
+		_save()
 	unlocked_signal.emit(id)
-	if backend != null and backend.has_method("unlock_achievement"):
+	if _persistent and backend != null and backend.has_method("unlock_achievement"):
 		backend.unlock_achievement(id)
 	return true
 
@@ -135,7 +142,7 @@ func _check() -> void:
 
 ## The night watch counts real time spent in the city after dark, not in a panel.
 func _process(delta: float) -> void:
-	if Game.ui_blocking or Game.time_target() < NIGHT_FROM:
+	if Game.ui_blocking or Game.expedition or Game.prologue or Game.dreaming or Game.time_target() < NIGHT_FROM:
 		return
 	if is_unlocked("ACH_NIGHT"):
 		set_process(false)

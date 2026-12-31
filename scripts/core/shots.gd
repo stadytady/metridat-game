@@ -97,7 +97,7 @@ func _shots() -> void:
 	# World.viewpoints() first: --at=x,z --yaw=deg [--name=look].
 	if _at != "":
 		await _shot_at(player)
-		get_tree().quit()  # otherwise shots.sh waits on a window nobody closes
+		await DIRECTOR.finish_run(get_tree(), 0)
 		return
 	var vps: Dictionary = _main().world.viewpoints()
 	if _only.is_empty() and _shard != "":
@@ -151,7 +151,7 @@ func _shots() -> void:
 	if "folk" in _only:
 		await _folk_shots(player)
 	_report_perf()
-	get_tree().quit()
+	await DIRECTOR.finish_run(get_tree(), 0)
 
 
 const BACKDROP := preload("res://scripts/world/backdrop.gd")

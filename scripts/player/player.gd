@@ -81,8 +81,12 @@ func add_look(relative: Vector2) -> void:
 ## Points the camera at a world position immediately (tests, cutscene hooks).
 func look_at_point(p: Vector3) -> void:
 	var d := p - camera.global_position
-	_yaw_target = atan2(-d.x, -d.z)
-	_pitch_target = atan2(d.y, Vector2(d.x, d.z).length())
+	set_view(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+
+
+func set_view(yaw: float, pitch: float) -> void:
+	_yaw_target = yaw
+	_pitch_target = pitch
 	_yaw = _yaw_target
 	_pitch = _pitch_target
 	rotation.y = _yaw

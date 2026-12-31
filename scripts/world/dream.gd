@@ -76,6 +76,8 @@ var _morning: Expedition
 const MORNING_FADE := 3.0
 var _mirror_found := false
 var _wake_at := Vector3.ZERO
+var _wake_view := Vector2.ZERO
+var _waking := false
 
 
 ## The mirror model lies face up with its handle along +z. Stood up: tipped
@@ -702,6 +704,7 @@ func enter() -> void:
 	var main := _main()
 	var player: CharacterBody3D = main.player()
 	_wake_at = player.global_position
+	_wake_view = Vector2(player.rotation.y, player.head.rotation.x)
 	Game.dreamed = true
 	Game.save_requested.emit()
 	Game.ui_blocking = true
@@ -723,8 +726,15 @@ func enter() -> void:
 	await _fade_to(0.0, 2.0)
 
 
+func city_snapshot() -> Dictionary:
+	return SaveGame.snapshot(_wake_at, _wake_view.x, _wake_view.y)
+
+
 func the_end() -> void:
+	if ended or _waking:
+		return
 	ended = true
+	Game.save_requested.emit()
 	Game.ui_blocking = true
 	await _fade_to(1.0, 2.0)
 	# the morning after, back in our own day: lying in the tent at the dig,
@@ -738,6 +748,7 @@ func the_end() -> void:
 	_end.over_view = true
 	_main().add_child(_end)
 	_end.woke.connect(wake)
+	_end.quit_requested.connect(_main()._request_quit)
 	_end.play()
 	await _fade_to(0.0, MORNING_FADE)
 
@@ -745,6 +756,9 @@ func the_end() -> void:
 ## Back to the city: behind a fade the morning closes, and the dreamer is on
 ## the fleece in the abaton, at night, the lamps still lit.
 func wake() -> void:
+	if _waking or not Game.dreaming:
+		return
+	_waking = true
 	if is_instance_valid(_morning):
 		await _fade_to(1.0, 1.2)
 		_morning.close()
@@ -754,8 +768,10 @@ func wake() -> void:
 	Game.dreaming = false
 	Game.dream_changed.emit(false)
 	player.global_position = _wake_at + Vector3(0, 0.1, 0)
+	player.set_view(_wake_view.x, _wake_view.y)
 	Game.save_requested.emit()
 	player.velocity = Vector3.ZERO
+	_waking = false
 	if _end:
 		_end.queue_free()
 		_end = null

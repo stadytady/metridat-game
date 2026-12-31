@@ -13,6 +13,8 @@ func run() -> void:
 	main.add_child(ex)
 	var done := [false]
 	ex.finished.connect(func() -> void: done[0] = true)
+	var steps: Array[String] = []
+	ex.checkpoint.connect(func(s: String) -> void: steps.append(s))
 	ex.begin()
 	await seconds(Expedition.FADE + 0.3)
 	step("the dig is the world")
@@ -27,6 +29,12 @@ func run() -> void:
 		check(not book.is_open(), path + " opened at the dig")
 		if book.is_open():
 			book.close()
+	var original_mode := Game.low_graphics
+	for reduced: bool in [true, false, original_mode]:
+		Game.low_graphics = reduced
+		Game.settings_changed.emit()
+		await frames(2)
+		check(ex.viewport.size == main.viewport.size, "dig resolution differs from city")
 	await shot("dig")
 	var roofs := []
 	for roof: MeshInstance3D in ex.site.roofs:
@@ -168,6 +176,8 @@ func run() -> void:
 		await frames(5)
 	check(done[0], "sleep does not end the dig")
 	await frames(3)
+	check(steps == ["chipped", "fetch", "brush", "brush_1", "brush_2", "found", "evening", "voyage"],
+			"unexpected checkpoints %s" % [steps])
 	step("the city again")
 	check(main.player() == city, "Main still answers with the digger")
 	check(main.world.process_mode == Node.PROCESS_MODE_INHERIT and main.viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS,
@@ -176,6 +186,15 @@ func run() -> void:
 	check(not Game.expedition and not Game.ui_blocking, "the dig leaves its marks")
 	check(main.get_node("HUD").purse.visible, "the city purse is still hidden")
 	check(main.screen.get_node_or_null("DigView") == null, "the dig's view is left over the city")
+	step("resume a partly brushed mirror")
+	var resumed := Expedition.new()
+	main.add_child(resumed)
+	resumed.begin("brush_2")
+	await seconds(Expedition.FADE + 0.1)
+	check(resumed.site.blocks.is_empty() and resumed.strokes == 2 and resumed.stage == "dig", "lost work")
+	check(resumed.tool == resumed.site.brush_tool and resumed.dig_spot.on, "brush unavailable")
+	resumed.close()
+	resumed.queue_free()
 
 
 func get_tree_players() -> Array:

@@ -84,3 +84,26 @@ func test_popup_cup_is_drawn() -> void:
 			if img.get_pixel(x, y).a > 0.5:
 				opaque += 1
 	check(opaque > 40, "the cup is only %d pixels" % opaque)
+
+
+func test_night_requires_a_city_walk() -> void:
+	var was := [Game.dreaming, Game.expedition, Game.prologue, Game.ui_blocking, Game.time_override]
+	check(not Achievements._persistent, "tests share the player profile")
+	var tracker := A.new()
+	Game.ui_blocking = false
+	Game.time_override = 1.0
+	for mode in ["dreaming", "expedition", "prologue"]:
+		Game.set(mode, true)
+		tracker._process(10.0)
+		Game.set(mode, false)
+	check(is_zero_approx(tracker._night_seconds), "night counted outside city")
+	tracker._process(59.0)
+	check(not tracker.is_unlocked("ACH_NIGHT"), "early night")
+	tracker._process(1.0)
+	check(tracker.is_unlocked("ACH_NIGHT"), "no night after 60 seconds")
+	tracker.free()
+	Game.dreaming = was[0]
+	Game.expedition = was[1]
+	Game.prologue = was[2]
+	Game.ui_blocking = was[3]
+	Game.time_override = was[4]

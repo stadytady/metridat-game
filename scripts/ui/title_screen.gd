@@ -17,6 +17,7 @@ signal started
 signal continued
 ## CREDITS: Main shows the pause menu's credits page over the title.
 signal credits_requested
+signal quit_requested
 
 const GOLD := Color("#d9a75a")
 const SHADOW := Color(0.05, 0.03, 0.02, 0.9)
@@ -118,7 +119,7 @@ func _ready() -> void:
 	_credits = _item("UI_TITLE_CREDITS", 26)
 	_credits.pressed.connect(show_credits)
 	_quit = _item("UI_QUIT", 26)
-	_quit.pressed.connect(func() -> void: get_tree().quit())
+	_quit.pressed.connect(quit_requested.emit)
 	# a browser tab is not quit from inside the page
 	_quit.visible = not OS.has_feature("web")
 	_mark = Control.new()

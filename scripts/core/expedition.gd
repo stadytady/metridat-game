@@ -13,11 +13,11 @@ extends Node
 ## (the city's view stops drawing and its world stops processing meanwhile),
 ## with its own player; Main.player() answers with that one while it lasts and
 ## the city's player leaves the "player" group, so NPC and HUD code that look
-## for "the player" find the one walking about. Nothing here is saved: a walk
-## saved later resumes in the city. Only the live game starts here (Main, on a
-## new walk); automation never does.
+## for "the player" find the one walking about. Resume at stable work stages,
+## never in the middle of a swing or a camera transition.
 
 signal finished
+signal checkpoint(step: String)
 
 const DIG_LIGHT := preload("res://scripts/world/dig/dig_light.gd")
 const PLAYER := preload("res://scenes/player/player.tscn")
@@ -69,7 +69,7 @@ var _fade: ColorRect
 
 ## Opens the dig and runs it to sleep; `finished` when the screen is black and
 ## the city is the world again.
-func begin() -> void:
+func begin(step := "pick") -> void:
 	_main = get_parent()
 	_build_overlay()
 	_fade.modulate.a = 1.0
@@ -80,8 +80,43 @@ func begin() -> void:
 	stage = "pick"
 	# teleported, not walked in: no zone fires, so name the place here
 	Game.location_entered.emit("LOC_DIG")
+	_resume_work(step)
 	await _tween(0.0, FADE)
-	_main.get_node("HUD").show_toast("UI_DIG_TASK")
+	var hints := {"pick": "UI_DIG_TASK", "fetch": "UI_DIG_FETCH", "dig": "UI_DIG_RETURN", "evening": "UI_DIG_EVENING"}
+	if hints.has(stage):
+		_main.get_node("HUD").show_toast(hints[stage])
+
+
+func _resume_work(step: String) -> void:
+	if step == "pick":
+		return
+	_hits = 1 if step == "chipped" else site.blocks.size()
+	for i in _hits:
+		site.blocks.pop_back().queue_free()
+	if not site.blocks.is_empty():
+		return
+	tool.queue_free()
+	site.mirror.show()
+	site.loose.show()
+	dig_spot.on = false
+	if step == "fetch":
+		stage = "fetch"
+		brush_spot.on = true
+		return
+	site.remove_child(site.brush_tool)
+	if step in ["found", "evening"]:
+		site.brush_tool.free()
+		strokes = STROKES
+		_clear_soil()
+		if step == "found":
+			_report()
+		else:
+			_set_evening()
+		return
+	stage = "dig"
+	strokes = ["brush", "brush_1", "brush_2"].find(step)
+	_clear_soil()
+	_equip_brush()
 
 
 ## The finale: the morning after, lying in the tent with the canvas moving in
@@ -132,7 +167,7 @@ func _open_world(walker := true, hour := DAY_HOUR) -> void:
 	viewport.size = city_view.size
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_main.screen.add_child(viewport)
-	_main.get_viewport().size_changed.connect(_sync_size)
+	city_view.size_changed.connect(_sync_size)
 	city_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	city_view.audio_listener_enable_3d = false
 	_main.world.process_mode = Node.PROCESS_MODE_DISABLED
@@ -216,10 +251,15 @@ func _take_brush() -> void:
 	stage = "dig"
 	brush_spot.on = false
 	site.remove_child(site.brush_tool)
+	_equip_brush()
+	checkpoint.emit("brush")
+	_main.get_node("HUD").show_toast("UI_DIG_RETURN")
+
+
+func _equip_brush() -> void:
 	_hold(site.brush_tool)
 	dig_spot.prompt_key = "UI_DIG_CLEAR"
 	dig_spot.on = true
-	_main.get_node("HUD").show_toast("UI_DIG_RETURN")
 
 
 func _work() -> void:
@@ -241,6 +281,7 @@ func _work() -> void:
 			site.mirror.show()
 			site.loose.show()
 			_main.get_node("HUD").show_toast("UI_DIG_FETCH")
+		checkpoint.emit("fetch" if stage == "fetch" else "chipped")
 	else:
 		_contact(BRUSHES[strokes % BRUSHES.size()], -8.0)
 		_brush()
@@ -271,10 +312,20 @@ func _brush() -> void:
 	if stage != "dig":
 		return
 	strokes += 1
+	_clear_soil()
+	if strokes < STROKES:
+		checkpoint.emit("brush_%d" % strokes)
+		return
+	checkpoint.emit("found")
+	_report()
+
+
+func _clear_soil() -> void:
 	site.clear_soil(strokes, STROKES)
 	site.mirror.position.y = DigSite.MIRROR.y - SUNK * (1.0 - float(strokes) / STROKES)
-	if strokes < STROKES:
-		return
+
+
+func _report() -> void:
 	stage = "found"
 	Game.ui_blocking = true
 	dig_spot.on = false
@@ -286,12 +337,19 @@ func _brush() -> void:
 	var panel := _main.get_node("DialoguePanel")
 	panel.open(site.chief, preload("res://data/dialogues/dig_chief.dialogue"), "start", false)
 	await panel.closed
+	checkpoint.emit("evening")
 	await _evening()
 
 
 ## Behind a fade: dusk, and the player by the tent.
 func _evening() -> void:
 	await _tween(1.0, FADE)
+	_set_evening()
+	await _tween(0.0, FADE)
+	_main.get_node("HUD").show_toast("UI_DIG_EVENING")
+
+
+func _set_evening() -> void:
 	light.hour = EVENING_HOUR
 	site.evening()
 	actor.global_position = DigSite.EVENING + Vector3(0, DigSite.ground(DigSite.EVENING.x, DigSite.EVENING.z) + 0.05, 0)
@@ -300,14 +358,13 @@ func _evening() -> void:
 	actor.look_at_point((tent[0] as Vector3) + Vector3(0, 0.5, 0))
 	stage = "evening"
 	bed.on = true
-	await _tween(0.0, FADE)
-	_main.get_node("HUD").show_toast("UI_DIG_EVENING")
 
 
 ## Lying down: dark, and the city takes over.
 func _sleep() -> void:
 	if stage != "evening":
 		return
+	checkpoint.emit("voyage")
 	stage = "sleep"
 	bed.on = false
 	Game.ui_blocking = true
@@ -333,8 +390,8 @@ func close() -> void:
 	if _hid_hud:
 		_main.get_node("HUD").set_visible_ui(true)
 		_hid_hud = false
-	if _main.get_viewport().size_changed.is_connected(_sync_size):
-		_main.get_viewport().size_changed.disconnect(_sync_size)
+	if city_view.size_changed.is_connected(_sync_size):
+		city_view.size_changed.disconnect(_sync_size)
 	viewport.queue_free()
 	viewport = null
 	Game.expedition = false

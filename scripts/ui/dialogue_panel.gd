@@ -208,6 +208,8 @@ func _finish() -> void:
 	if _npc and _counts and not _npc.npc_id.is_empty():
 		Game.talked[_npc.npc_id] = true
 		Game.talks[_npc.npc_id] = int(Game.talks.get(_npc.npc_id, 0)) + 1
+		Game.conversation_finished.emit()
+		Game.save_requested.emit()
 	close()
 
 

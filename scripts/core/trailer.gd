@@ -228,7 +228,7 @@ func _finish_benchmark() -> void:
 	_result.text = report + "\n" + ProjectSettings.globalize_path(path)
 	_fade.get_parent().add_child(_result)
 	await get_tree().create_timer(6.0).timeout
-	get_tree().quit()
+	await preload("res://scripts/core/world_audio.gd").finish_run(get_tree())
 
 
 ## The shot's hour, snapped (time_override); after dusk every lamp is lit.

@@ -305,3 +305,23 @@ func test_automation_never_writes_a_save() -> void:
 	var after := FileAccess.get_modified_time(SaveGame.PATH) if FileAccess.file_exists(SaveGame.PATH) else -1
 	main.free()
 	check(after == before, "a save was written without a walk being played")
+
+
+func test_impossible_progress_does_not_replace_a_good_slot() -> void:
+	SaveGame.erase(PATH)
+	var data := {"version": SaveGame.VERSION, "found": ["coin_stater"]}
+	check(SaveGame.write(data, PATH) == OK, "base save")
+	for bad: Dictionary in [{"obols": -3}, {"quests": {"hook": 99}}, {"bag": {"cup": -1}},
+			{"jobs": {"bread_round": 3}}, {"talks": {"actor": -1}}, {"intro": "unknown"}]:
+		check(SaveGame.write(data.merged(bad), PATH) != OK, "accepted %s" % bad)
+	check(SaveGame.read(PATH) == data, "lost good progress")
+	check(SaveGame.write(data.merged({"pos": Vector3(99999, 0, 99999)}), PATH) == OK, "lost finds")
+	check(SaveGame.read(PATH).pos == Topo.spawn_point(), "unsafe position")
+	for point: Vector3 in [Vector3(-160, 20, 0), Vector3(110, 0, 40), Vector3(0, 1, 200)]:
+		check(SaveGame.write(data.merged({"pos": point}), PATH) == OK, "recovery failed")
+		check(SaveGame.read(PATH).pos == Topo.spawn_point(), "beyond playable wall %s" % point)
+	for point: Vector3 in [Vector3(-153, 22, 52), Vector3(Topo.pier_x1() - 0.5, Topo.PIER_H, Topo.PIER_Z)]:
+		check(SaveGame.write(data.merged({"pos": point}), PATH) == OK, "valid position failed")
+		var back := SaveGame.read(PATH)
+		check(point.is_equal_approx(back.pos), "lost valid point %s" % point)
+	SaveGame.erase(PATH)

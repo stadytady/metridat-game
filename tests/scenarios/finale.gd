@@ -14,6 +14,7 @@ func run() -> void:
 	await seconds(4.0)
 	check(Game.dreaming, "no dream")
 	step("the end of the dream")
+	Game.mark_found(Game.registry[&"bronze_mirror"])
 	dream.the_end()
 	var morning: Expedition = null
 	# Match the fade clock even when software rendering runs slower than real time.
@@ -29,6 +30,11 @@ func run() -> void:
 	check(main.world.process_mode == Node.PROCESS_MODE_DISABLED, "the city goes on under the morning")
 	check(morning.viewport.get_camera_3d() == morning.lying, "the morning is not seen lying down")
 	await seconds(3.3)  # the fade up from black (Dream.MORNING_FADE)
+	var path := "user://qa_finale.cfg"
+	check(SaveGame.write(main.walk_snapshot(), path) == OK, "cannot save from credits")
+	var saved := SaveGame.read(path)
+	SaveGame.erase(path)
+	check(&"bronze_mirror" in saved.found and saved.pos.distance_to(abaton) < 0.1, "wrong city checkpoint")
 	step("the canvas in the wind")
 	var a: Mesh = morning.site.canvas.mesh
 	await seconds(0.5)
@@ -40,7 +46,12 @@ func run() -> void:
 	step("back to the city")
 	end.skip_to_keys()
 	await frames(2)
-	end.woke.emit()
+	var accept := InputEventAction.new()
+	accept.action = &"ui_accept"
+	accept.pressed = true
+	end._input(accept)
+	await seconds(0.15)
+	end._input(accept)
 	deadline = tree().create_timer(10.0)
 	# The player returns before the overlay has faded and control is restored.
 	while (Game.dreaming or Game.ui_blocking or dream._fade.modulate.a > 0.0) and deadline.time_left > 0.0:

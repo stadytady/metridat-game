@@ -9,6 +9,13 @@ func fixture() -> Dictionary:
 
 
 func run() -> void:
+	check(not Achievements._persistent, "scenario shares the player profile")
 	step("ask about the anchor")
 	await talk("sailor", "LOC_SAILOR_CHOICE_SAW", 3)
 	check(Game.talked.get("sailor", false), "the talk with Damon did not finish")
+	step("a second visit to Fedr")
+	player().global_position = Vector3(-88.4, Topo.HILL_PLATFORM_TOP + 0.1, -0.8)
+	await talk("actor")
+	check(not Achievements.is_unlocked("ACH_AGAIN"), "already earned on first talk")
+	await talk("actor")
+	check(Achievements.is_unlocked("ACH_AGAIN"), "second conversation did not unlock immediately")
