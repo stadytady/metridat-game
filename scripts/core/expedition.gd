@@ -74,10 +74,10 @@ func begin(step := "pick") -> void:
 	_build_overlay()
 	_fade.modulate.a = 1.0
 	Game.expedition = true
+	stage = "pick"
 	_open_world()
 	_main.get_node("HUD").clear_bark()
 	_main.get_node("HUD").set_city_controls(false)
-	stage = "pick"
 	# teleported, not walked in: no zone fires, so name the place here
 	Game.location_entered.emit("LOC_DIG")
 	_resume_work(step)
@@ -241,8 +241,10 @@ func _sync_size() -> void:
 func _hold(item: Node3D) -> void:
 	tool = item
 	actor.camera.add_child(tool)
-	tool.position = Vector3(0.33, -0.31, -0.59) if stage == "pick" else Vector3(0.21, -0.21, -0.35)
+	tool.position = Vector3(0.46, -0.42, -0.72) if stage == "pick" else Vector3(0.21, -0.21, -0.35)
 	tool.rotation = Vector3(-0.3, -0.55, 0.39)
+	if stage == "pick":
+		tool.rotation = Vector3(-0.34, -0.78, 0.22)
 
 
 func _take_brush() -> void:
@@ -267,10 +269,19 @@ func _work() -> void:
 		return
 	dig_spot.on = false
 	var rest := tool.position
-	var reach := Vector3(0.17, -0.15, -0.78) if stage == "pick" else Vector3(0.04, -0.13, -0.51)
+	var angle := tool.rotation
+	var picking := stage == "pick"
 	var swing := create_tween()
-	swing.tween_property(tool, "position", reach, 0.16)
-	swing.parallel().tween_property(tool, "rotation:x", -1.12, 0.16)
+	if picking:
+		swing.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		swing.tween_property(tool, "position", rest + Vector3(0.035, 0.13, 0.06), 0.16)
+		swing.parallel().tween_property(tool, "rotation", Vector3(0.12, -0.9, 0.06), 0.16)
+		swing.set_ease(Tween.EASE_IN)
+		swing.tween_property(tool, "position", Vector3(0.105, -0.11, -0.85), 0.13)
+		swing.parallel().tween_property(tool, "rotation", Vector3(-1.28, -0.21, 0.22), 0.13)
+	else:
+		swing.tween_property(tool, "position", Vector3(0.04, -0.13, -0.51), 0.16)
+		swing.parallel().tween_property(tool, "rotation:x", -1.12, 0.16)
 	await swing.finished
 	if stage == "pick":
 		_contact(PICKS[_hits % PICKS.size()], -5.0)
@@ -286,8 +297,13 @@ func _work() -> void:
 		_contact(BRUSHES[strokes % BRUSHES.size()], -8.0)
 		_brush()
 	var recover := create_tween()
-	recover.tween_property(tool, "position", rest, 0.2)
-	recover.parallel().tween_property(tool, "rotation:x", -0.3, 0.2)
+	if picking:
+		recover.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		recover.tween_property(tool, "rotation:x", -1.12, 0.065)
+		recover.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var duration := 0.27 if picking else 0.2
+	recover.tween_property(tool, "position", rest, duration)
+	recover.parallel().tween_property(tool, "rotation", angle, duration)
 	await recover.finished
 	if stage in ["pick", "dig"]:
 		dig_spot.on = true

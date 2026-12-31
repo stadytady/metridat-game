@@ -64,7 +64,7 @@ func _ready() -> void:
 	_counter.modulate.a = 0.0
 	root.add_child(_counter)
 
-	_lamps = UiStyle.label("", 22, UiStyle.MUTED)
+	_lamps = UiStyle.label("", 24, UiStyle.TEXT)
 	_lamps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_lamps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_lamps.position += Vector2(-460, 108)
@@ -84,7 +84,7 @@ func _ready() -> void:
 	root.add_child(_perf)
 
 
-	_caption = UiStyle.label("", 26, UiStyle.MUTED)
+	_caption = UiStyle.label("", 28, UiStyle.TEXT)
 	_caption.name = "Caption"
 	_caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -93,7 +93,7 @@ func _ready() -> void:
 	_caption.modulate.a = 0.0
 	root.add_child(_caption)
 	Game.caption_requested.connect(show_caption)
-	_bark = UiStyle.label("", 24, UiStyle.TEXT)
+	_bark = UiStyle.label("", 28, UiStyle.TEXT)
 	_bark.name = "Bark"
 	_bark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_bark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -154,6 +154,8 @@ func _notification(what: int) -> void:
 
 func _process(_delta: float) -> void:
 	_prompt.visible = not Game.ui_blocking
+	_hint.visible = not Game.ui_blocking
+	_bark.visible = not Game.ui_blocking
 	if Input.is_action_just_pressed(&"perf_overlay"):
 		_perf.visible = not _perf.visible
 	if _perf.visible:

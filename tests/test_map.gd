@@ -64,8 +64,8 @@ func test_the_slab_is_cut_from_the_town() -> void:
 	check(near, "no contour line runs round the hill")
 
 
-## Nothing is written on the slab: no names, no counts, no letters at all.
-func test_the_slab_carries_no_writing() -> void:
-	var src := FileAccess.get_file_as_string("res://scripts/ui/map_view.gd")
-	for word: String in ["draw_string", "tr(", "tally", "places("]:
-		check(not src.contains(word), "the map writes again: %s" % word)
+func test_map_labels_and_live_errands() -> void:
+	for key: String in MapView.LABELS:
+		check(tr(key) != key and MapView.WORLD.has_point(MapView.LABELS[key]), "invalid caption " + key)
+	var states := {"hook": Quests.FOUND, "seal": Quests.DONE, "lamp": Quests.TAKEN}
+	check(MapView.active_ids(states) == ["lamp", "hook"], "map legend must follow catalogue order")

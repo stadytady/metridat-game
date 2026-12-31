@@ -317,3 +317,9 @@ func test_traits_reach_the_figure() -> void:
 	var after := hat.visible
 	n.free()
 	check(before and not after, "a hydria on the head goes on over the hat")
+
+
+func test_emphasis_and_stride_settle() -> void:
+	check(Figure.emphasis(-0.2) == 0 and Figure.emphasis(0.4) == 1 and Figure.emphasis(1.3) == 0, "gesture timing")
+	var step := Figure.step_motion(0.25)
+	check(step.chest.y * step.pelvis.y < 0 and step.r_elbow.x > step.l_elbow.x, "missing counter rotation")

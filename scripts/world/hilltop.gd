@@ -60,6 +60,7 @@ func _ready() -> void:
 	# two standing columns frame the view and the steps down to the city
 	for sz: float in [-1.0, 1.0]:
 		place("column_doric", Vector3(x1 - 0.6, top, sz * 3.1), 0.0, Vector3.ONE, 0.32, 3.6)
+	_ledge(x1, top)
 	_olives()
 	spawn_inspectable("sherd_kerch", Vector3(c.x + 3.0, top + 0.4, -6.2), 20.0)
 
@@ -80,3 +81,19 @@ func _olives() -> void:
 		var y := Topo.surface(p.x, p.y) - (0.0 if Topo.in_rect(p.x, p.y, Topo.HILL_CENTER, Topo.HILL_HALF - Vector2(1, 1)) else 0.15)
 		var s := rng.randf_range(0.5, 0.7)
 		place("olive_tree", Vector3(p.x, y, p.y), rng.randf_range(0, 360), Vector3(s * 1.3, s * 0.75, s * 1.3))
+
+
+## Loose flakes and windblown grass gather against the column bases.
+func _ledge(edge: float, top: float) -> void:
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7139
+	for side: float in [-1, 1]:
+		for i in 34:
+			var p := Vector3(edge - rng.randf_range(0.15, 1.65), top, side * rng.randf_range(2.12, 3.48))
+			var r := rng.randf_range(0.025, 0.12)
+			kit.color = Color("#d0b38b")
+			kit.blob("limestone", p, Vector3(r, r * 0.48, r * 0.7), 0.27, rng)
+			if i % 4 == 0:
+				Props.tuft(kit, p, r + 0.13, rng.randf() * TAU, 0.85, "steppe_sway")
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Ledge")))

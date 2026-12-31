@@ -391,10 +391,13 @@ func _ui_shots(player: CharacterBody3D) -> void:
 	goals._set_page(2)
 	await _frames(6)
 	_save("ui_bag_full")
-	# the map
+	# Exercise both legs of a quest without changing the saved walk.
+	var old_quests := Game.quests
+	Game.quests = {"hook": Quests.TAKEN, "lamp": Quests.FOUND, "astragal": Quests.TAKEN}
 	goals._set_page(3)
 	await _frames(6)
 	_save("ui_map")
+	Game.quests = old_quests
 	goals.close()
 	Game.obols = was[0]
 	Game.purse_changed.emit(Game.obols)

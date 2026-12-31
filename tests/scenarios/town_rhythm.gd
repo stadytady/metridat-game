@@ -31,7 +31,16 @@ func run() -> void:
 	check(_visible(town._sitters) == 0, "the old men sit out the busy morning")
 	var donkey: Rider = town.get_node("Donkey0")
 	var from := donkey.global_position
-	await seconds(4.0)
+	step("a purchase at the counter")
+	await view("market_stall")
+	var buyer := town.walkers()[1]
+	var deadline := tree().create_timer(8.0)
+	while buyer.pose_now() != "stand" and deadline.time_left > 0.0:
+		await frames(1)
+	check(buyer.pose_now() == "stand" and buyer.position.z > 5.1, "buyer did not stop at counter")
+	await seconds(1.95)
+	check(town._seller.visible and town._seller.joints.r_elbow.rotation_degrees.x > 10, "seller did not answer")
+	await shot("market_exchange")
 	check(donkey.visible and donkey.global_position.distance_to(from) > 1.5, "the donkey stands still in the morning")
 	check(absf(donkey.global_position.y - Topo.surface(donkey.global_position.x, donkey.global_position.z)) < 0.05, "the donkey walks off the paving")
 	step("midday")
@@ -48,6 +57,7 @@ func run() -> void:
 	await seconds(0.5)
 	check(town.night and town._party_light.visible and town._party_sound.playing, "no party after dark: light %s, voices %s" % [town._party_light.visible, town._party_sound.playing])
 	check(town.guest().visible, "no guest wandering with his lamp")
+	check(not town._seller.visible, "stall still staffed after dark")
 	check(not donkey.visible, "the donkeys are still on the street at night")
 	check(_visible(town._walkers) == 0 and _visible(town._sitters) == 0, "the square is not empty at night")
 	await view("symposium")

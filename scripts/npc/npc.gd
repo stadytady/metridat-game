@@ -65,6 +65,8 @@ var _t := 0.0
 var _head_yaw := 0.0
 var _head_pitch := 0.0
 var _face_seed: int
+var _gesture_start := -10.0
+var _gesture_side := "r"
 var _eyes: ShaderMaterial
 var _expression := Vector2.ZERO
 var _last_tick := -1
@@ -79,6 +81,11 @@ var _stride_length := STRIDE
 var _face := 0.0
 var _pose_now := ""
 var _step: AudioStreamPlayer3D
+
+
+func gesture(left: bool = false, delay: float = 0.0) -> void:
+	_gesture_start = _t + delay
+	_gesture_side = "l" if left else "r"
 
 
 func _ready() -> void:
@@ -170,6 +177,11 @@ func _process(delta: float) -> void:
 	if walking and carrying:
 		extra.erase("l_shoulder")
 		extra.erase("r_shoulder")
+		extra.erase("l_elbow")
+		extra.erase("r_elbow")
+		extra.erase("chest")
+		extra.erase("pelvis")
+		extra.erase("head")
 	# Let go before the player crosses behind the neck.
 	var want := 0.0
 	var pitch := 0.0
@@ -201,6 +213,14 @@ func _process(delta: float) -> void:
 		breath = sin(q * (1.28 + posmod(_face_seed, 7) * 0.06))
 		if _pose_now == "stand":
 			Figure.idle(extra, q, _face_seed, attention)
+		var age := q - _gesture_start
+		if age >= 0.0 and age < 1.3:
+			var beat := Figure.emphasis(age)
+			extra["head"] = extra.get("head", Vector3.ZERO) + Vector3(-8 * Figure.emphasis(age * 1.5), 0, 0)
+			if _pose_now == "stand":
+				extra["chest"] = Vector3(-4 * beat, 0, 0)
+				extra[_gesture_side + "_shoulder"] = Vector3(32, 0, 9 if _gesture_side == "l" else -9) * beat
+				extra[_gesture_side + "_elbow"] = Vector3(56 * Figure.emphasis(age - 0.09), 0, 0)
 	(joints.chest as Node3D).scale = Vector3(1, 1 + breath * 0.009, 1 + breath * 0.018)
 	extra["head"] = extra.get("head", Vector3.ZERO) + Vector3(_head_pitch, _head_yaw, 0)
 	Figure.apply_pose(joints, _pose_now, extra)

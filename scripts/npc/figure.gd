@@ -836,7 +836,13 @@ static func motion(pose: String, t: float) -> Dictionary:
 static func step_motion(phase: float) -> Dictionary:
 	var s := sin(phase * TAU)
 	var swing := s * 24.0
+	var shift := cos(phase * TAU)
 	return {
+		"pelvis": Vector3(0, -s * 3.0, shift * 1.6),
+		"chest": Vector3(-1.3 * shift * shift, s * 6.5, -shift * 2.4),
+		"head": Vector3(0, -s * 3.5, shift * 0.8),
+		"l_elbow": Vector3(9 - s * 5, 0, 0),
+		"r_elbow": Vector3(9 + s * 5, 0, 0),
 		"l_hip": Vector3(swing, 0, 0),
 		"r_hip": Vector3(-swing, 0, 0),
 		"l_knee": Vector3(-maxf(0.0, -s) * 26.0, 0, 0),
@@ -844,3 +850,8 @@ static func step_motion(phase: float) -> Dictionary:
 		"l_shoulder": Vector3(-swing * 0.55, 0, 0),
 		"r_shoulder": Vector3(swing * 0.55, 0, 0),
 	}
+
+
+## One short emphasis per spoken line, then settle back into the working pose.
+static func emphasis(age: float) -> float:
+	return smoothstep(0.0, 0.34, age) * (1.0 - smoothstep(0.52, 1.18, age))
