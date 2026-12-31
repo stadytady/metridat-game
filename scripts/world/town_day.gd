@@ -103,6 +103,8 @@ func _market() -> void:
 	var y := Topo.AGORA_H
 	_seller = NPC.new()
 	_seller.name = "StallKeeper"
+	_seller.npc_id = "stall_keeper"
+	_seller.name_key = "BARK_LOCAL_SELLER"
 	_seller.solid = false
 	_seller.talkable = false
 	_seller.look = {"beard": 2, "cloth": "chiton_red", "hair": 1}
@@ -135,6 +137,9 @@ func _market() -> void:
 		var s: Vector2 = SHELTER_SPOTS[i]
 		var c: Npc = NPC.new()
 		c.name = "Sheltering%d" % i
+		if i == 0:
+			c.npc_id = "rain_neighbour"
+			c.name_key = "BARK_LOCAL_NEIGHBOUR"
 		c.talkable = false
 		c.solid = false
 		c.look = f[3]
@@ -337,6 +342,10 @@ func step(delta: float) -> void:
 	for i in _walkers.size():
 		_shelter(_walkers[i], _sheltering[i], i < n, cover)
 	_seller.visible = n > 0
+	if _sheltering[0].visible and floori(_t / 6.0) != floori((_t - delta) / 6.0):
+		_sheltering[0].gesture()
+		if _sheltering[1].visible:
+			_sheltering[1].gesture(true, 1.2)
 	var sit := shade_sitters(hour)
 	for s in _sitters:
 		s.visible = sit

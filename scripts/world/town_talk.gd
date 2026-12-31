@@ -57,6 +57,14 @@ var _npcs := {}
 ## The exchange under way: [pair, exchange index, started at, lines shown].
 var _on: Array = []
 var _scan := 0.0
+var _near := {}
+var _encounters := 0
+const GREET := ["BARK_LOCAL_HELLO", "BARK_LOCAL_BACK", "BARK_LOCAL_WELL"]
+const CALLS := {
+	"wine_seller": ["NPC_WINE_NAME", "BARK_LOCAL_WINE"],
+	"fig_seller": ["BARK_WHO_FIGS", "BARK_LOCAL_FIG"],
+	"stall_keeper": ["BARK_LOCAL_SELLER", "BARK_LOCAL_POT"],
+}
 
 
 ## Whether a pair starts talking now.
@@ -84,6 +92,8 @@ func _process(delta: float) -> void:
 	var pl := get_tree().get_first_node_in_group(&"player") as Node3D
 	if pl == null:
 		return
+	if _passers(pl.global_position):
+		return
 	for pair: String in PAIRS:
 		var two := _pair_nodes(pair)
 		if two.is_empty():
@@ -104,7 +114,7 @@ func _process(delta: float) -> void:
 ## Not now: a panel or a talk is up, the prologue or the dream, or the lamps
 ## are lit (the day's work is over).
 func _quiet() -> bool:
-	if Game.ui_blocking or Game.prologue or Game.dreaming:
+	if Game.ui_blocking or Game.prologue or Game.dreaming or Game.expedition:
 		return true
 	var atm := get_parent().get_node_or_null("Atmosphere")
 	return atm != null and float(atm.t) >= DayCycle.LAMPS_ON
@@ -138,3 +148,56 @@ func _pair_nodes(pair: String) -> Array:
 			return []
 		out.append(n)
 	return out
+
+
+## One encounter per approach. Keep the existing town conversations audible.
+func _passers(at: Vector3) -> bool:
+	var nearby := {}
+	var candidates: Array[Npc] = []
+	for n: Npc in get_tree().get_nodes_in_group(&"npc"):
+		var id := n.npc_id
+		if id.is_empty() or not n.is_visible_in_tree():
+			continue
+		var distance := n.global_position.distance_squared_to(at)
+		if distance > 36.0:
+			continue
+		if _near.has(id):
+			nearby[id] = true
+			continue
+		if distance > (12.25 if n.talkable else 25.0):
+			continue
+		if not (Game.talked.get(id, false) or id in CALLS or id == "hoop_child_1" or id == "catch_runner" or id == "rain_neighbour"):
+			continue
+		if id == "catch_runner" and not n.carrying:
+			continue
+		nearby[id] = true
+		if _clock - float(_last.get(id, -INF)) > 80.0:
+			candidates.append(n)
+	_near = nearby
+	if candidates.is_empty() or _clock - _last_any < 10.0:
+		return false
+	var roll := posmod(hash(Vector2i(Game.weather_seed, _encounters)), 10007)
+	_encounters += 1
+	var person := candidates[roll % candidates.size()]
+	var key := person.npc_id
+	var who := person.name_key
+	var line: String = GREET[roll % GREET.size()]
+	if not Game.talked.get(key, false):
+		if key in CALLS:
+			who = CALLS[key][0]
+			line = CALLS[key][1]
+		elif key == "hoop_child_1":
+			who = "BARK_LOCAL_CHILD"
+			line = "BARK_LOCAL_RACE" if roll % 2 else "BARK_LOCAL_HOOP"
+			if line == "BARK_LOCAL_RACE":
+				(get_parent().get_node("Crossroads") as Crossroads).race()
+		elif key == "rain_neighbour":
+			line = "BARK_LOCAL_RAIN"
+		else:
+			line = "BARK_LOCAL_CATCH"
+	_last[key] = _clock
+	_last_any = _clock
+	if not person.carrying:
+		person.gesture(roll % 2 == 0)
+	Game.bark_requested.emit(who, line)
+	return true

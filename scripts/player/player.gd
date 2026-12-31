@@ -206,6 +206,9 @@ func _bob_and_steps(delta: float, sprint: bool) -> void:
 		if _step_dist >= s:
 			_step_dist = 0.0
 			var kind: StringName = _surface if STEPS.has(_surface) else &"dirt"
+			if kind == &"dirt" and global_position.x > 55 and global_position.y < 3.0 and not Game.expedition:
+				var side := 0.11 if steps_played % 2 == 0 else -0.11
+				get_tree().call_group(&"foot_dust", &"sand_step", global_position + global_basis.x * side, get_floor_normal(), -global_basis.z)
 			if sprint and hspeed > walk_speed and not Topo.on_pier(global_position.x, global_position.z, 0.0):
 				var foot := global_basis.x * (0.13 if steps_played % 2 == 0 else -0.13)
 				get_tree().call_group(&"foot_dust", &"kick_dust", global_position + foot, 1.0 if kind == &"dirt" else 0.45)

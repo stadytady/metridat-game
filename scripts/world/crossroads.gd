@@ -84,6 +84,7 @@ var _traveller: Npc
 var _stone: Node3D
 var _herm_lamp: Node3D
 var _herm_light: OmniLight3D
+var _race_left := 0.0
 var _kids: Array[Npc] = []
 var _hoop: Node3D
 var _stick: Node3D
@@ -551,7 +552,18 @@ func _hour() -> float:
 	return float(_atm.t) if _atm != null else Game.time_target()
 
 
+func race() -> void:
+	_race_left = 4.0
+	for child in _kids:
+		child.patrol_speed = HOOP_SPEED * 1.45
+
+
 func _process(delta: float) -> void:
+	if _race_left > 0.0:
+		_race_left -= delta
+		if _race_left <= 0.0:
+			for child in _kids:
+				child.patrol_speed = HOOP_SPEED
 	var hour := _hour()
 	var work := StreetLife.at_work(hour)
 	var cover := Weather.sheltering(Weather.now(hour))

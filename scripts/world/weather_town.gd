@@ -9,8 +9,7 @@ extends District
 ## track while it rains. The districts with their own people (TownDay, Life,
 ## Harbour, GrainQuay, Arrival, Agora) answer the weather themselves.
 ##
-## Everything follows Weather.now() and Weather.wet_now(): the same hour and the
-## same walk's seed always give the same town. A change somebody would see happen
+## Rain follows the hour. Stone dries in real time. A change somebody would see happen
 ## (a net gone, a rider gone) waits until the player is not looking
 ## (Weather.settle / duty).
 
@@ -18,7 +17,8 @@ extends District
 const PUDDLES := [
 	Vector3(15.5, 1.5, 0.75), Vector3(19.0, -2.3, 0.55), Vector3(25.5, 4.0, 0.85),
 	Vector3(29.8, 1.6, 0.5), Vector3(14.0, 6.0, 0.6), Vector3(24.5, 8.8, 0.55),
-	Vector3(6.5, -1.2, 0.5),
+	Vector3(6.5, -1.2, 0.5), Vector3(17.2, 3.8, 0.46), Vector3(21.3, 2.4, 0.65),
+	Vector3(30.2, 4.7, 0.78), Vector3(16.7, -3.1, 0.43),
 ]
 ## Where the rain drums on tiles and drips off them after: under the stoa, and
 ## by the houses at the foot of the street.
@@ -36,6 +36,11 @@ var _steppe: Node
 var _scythians: Node
 var _backdrop: Node
 var _last_smoke_ratio := -1.0
+const DRY_SECONDS := 65.0
+const SOAK := {"paving": 0.30, "path": 0.35, "earth": 0.42, "ground": 0.36, "sand": 0.25}
+var _wet := -1.0
+var _tinted := -1.0
+var _dry_colors := {}
 
 
 ## A puddle's size for this wetness: none on dry stone, spreading as it rains,
@@ -81,6 +86,10 @@ static func puddle_y(p: Vector3) -> float:
 
 func _ready() -> void:
 	add_to_group(&"weather_town")
+	for key: String in SOAK:
+		var material := Mats.get_mat(key) as ShaderMaterial
+		_dry_colors[key] = material.get_shader_parameter("tint")
+	Game.state_restored.connect(func() -> void: _wet = -1.0)
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	for p: Vector3 in PUDDLES:
 		var kit := MeshKit.new()
@@ -136,21 +145,40 @@ func _hour() -> float:
 	return float(_atm.t) if _atm != null else Game.time_target()
 
 
-func _process(_delta: float) -> void:
+static func moisture(previous: float, rain: float, delta: float) -> float:
+	return maxf(rain, previous - delta / DRY_SECONDS)
+
+
+func _process(delta: float) -> void:
 	var hour := _hour()
 	var w := Weather.now(hour)
-	var wet := Weather.wet_now(hour)
-	step(w, wet)
+	if _wet < 0 or Game.dreaming or Game.prologue:
+		_wet = Weather.wet_now(hour)
+	else:
+		_wet = moisture(_wet, w.x, delta)
+	step(w, _wet)
+
+
+func _exit_tree() -> void:
+	for key: String in _dry_colors:
+		(Mats.get_mat(key) as ShaderMaterial).set_shader_parameter("tint", _dry_colors[key])
 
 
 ## The town for this weather and wetness (the scenarios and tests call it too).
 func step(w: Vector2, wet: float) -> void:
+	if absf(wet - _tinted) > 0.005 or (wet == 0 and _tinted != 0):
+		_tinted = wet
+		for key: String in _dry_colors:
+			var dry: Color = _dry_colors[key]
+			var shade: float = SOAK[key] * wet
+			var tint := dry * Color(1.0 - shade, 1.0 - 0.92 * shade, 1.0 - 0.73 * shade, 1)
+			(Mats.get_mat(key) as ShaderMaterial).set_shader_parameter("tint", tint)
 	var k := puddle_scale(wet)
 	for p: MeshInstance3D in _puddles:
 		p.visible = k > 0.0
 		if p.visible:
 			var r := float(p.get_meta(&"r")) * k
-			p.scale = Vector3(r, 1.0, r)
+			p.scale = Vector3(r, 1.0, r * (0.62 + 0.19 * sin(p.position.x)))
 	_level(_roof, roof_level(w.x), "")
 	_level(_drip, drip_level(w.x, wet), "CAP_DRIP")
 	if _fishing != null and _fishing.has_method("net") and _fishing.net() != null:

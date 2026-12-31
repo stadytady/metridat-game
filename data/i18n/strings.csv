@@ -647,3 +647,16 @@ NPC_DIG_CHIEF_3,I wonder too. Imagine the last face it saw before it ended up he
 NPC_DIG_CHIEF_4,Let me get a photo with the scale before we lift it. Then back to camp. We start at dawn!,"Сейчас сниму его с масштабной линейкой, потом поднимем. И в лагерь. Завтра встаём на рассвете!"
 UI_DIG_SELF,Me,Я
 UI_DIG_EARLY,Too early to head back.,Назад ещё рано.
+BARK_LOCAL_HELLO,Good to see you again!,Как хорошо снова тебя видеть!
+BARK_LOCAL_BACK,"Back again? Come, tell me the news!","Снова здесь? Рассказывай, что нового!"
+BARK_LOCAL_WELL,May the road be kind to you.,Доброго пути!
+BARK_LOCAL_FIG,Sweet figs! Try one before you buy!,Сладкие смоквы! Попробуй перед покупкой!
+BARK_LOCAL_WINE,Wine from the new jar! Come and taste!,"Вино из свежей амфоры! Подходи, пробуй!"
+BARK_LOCAL_SELLER,market trader,торговец
+BARK_LOCAL_POT,A jug for the road? This one keeps the water cool.,Кувшин в дорогу? В этом вода остаётся прохладной.
+BARK_LOCAL_CHILD,a child,ребёнок
+BARK_LOCAL_RACE,Last one to the corner fetches water!,"Кто последний до угла, тот идёт за водой!"
+BARK_LOCAL_HOOP,Look out! Here comes the hoop!,Берегись! Обруч катится!
+BARK_LOCAL_CATCH,Make way for the catch!,Дорогу! Несём улов!
+BARK_LOCAL_RAIN,Move over a little. There is room under the roof!,"Подвинься немного, под крышей ещё есть место!"
+BARK_LOCAL_NEIGHBOUR,neighbour,сосед

@@ -102,6 +102,7 @@ func _ready() -> void:
 	spawn_inspectable("net_sinkers", Vector3(SINKERS.x, ground(SINKERS) + 0.36, SINKERS.y), 20.0)
 	spawn_inspectable("salt_fish", Vector3(SALT_JAR.x, ground(SALT_JAR), SALT_JAR.y), -60.0)
 	_salter()
+	_unload()
 
 
 ## The drying rack: two poles and a bar, and a net thrown over the bar. It
@@ -494,7 +495,59 @@ func _make_longline() -> void:
 	add_child(_longline)
 
 
+var _runner: Npc
+var _load_basket: Node3D
+var _delivery: Node3D
+
+
+func _unload() -> void:
+	_runner = NPC.new()
+	_runner.name = "CatchRunner"
+	_runner.npc_id = "catch_runner"
+	_runner.name_key = "BARK_WHO_PORTER"
+	_runner.look = {"cloth": "chiton_blue", "beard": 1}
+	_runner.solid = false
+	_runner.talkable = false
+	_runner.stops_for_player = false
+	_runner.follow_ground = true
+	_runner.position = on_ground(69.25, 17.65, 0)
+	_runner.patrol = PackedVector3Array([Vector3.ZERO, Vector3(-2.2, 0, 1.05), Vector3(-5.4, 0, 4.7), Vector3(-2.2, 0, 1.05)])
+	_runner.patrol_poses = PackedStringArray(["pick", "stand", "pick", "stand"])
+	_runner.patrol_pauses = PackedFloat32Array([2.4, 0, 1.6, 0])
+	_runner.patrol_faces = PackedFloat32Array([0, NAN, 180])
+	_runner.patrol_speed = 1.05
+	add_child(_runner)
+	var kit := MeshKit.new()
+	kit.lathe("basket", [Vector2(0.16, 0), Vector2(0.22, 0.21), Vector2(0.23, 0.24)], 10, Vector3.ZERO, 2, true, "basket")
+	for i in 4:
+		kit.box("fish", Vector3(0, 0.25, -0.12 + i * 0.08), Vector3(0.27, 0.05, 0.066))
+		kit.box("fish", Vector3(-0.15, 0.25, -0.12 + i * 0.08), Vector3(0.05, 0.03, 0.085))
+	for side: float in [-1, 1]:
+		Props.beam_chain(kit, "basket", [Vector3(side * 0.21, 0.21, -0.08), Vector3(side * 0.25, 0.26, 0), Vector3(side * 0.21, 0.21, 0.08)], 0.034)
+	_load_basket = kit.build("FreshCatch")
+	_runner.joints.chest.add_child(_load_basket)
+	_load_basket.position = Vector3(0, 0.17, -0.39)
+	_delivery = _load_basket.duplicate()
+	_delivery.position = on_ground(69.25, 17.25)
+	add_child(_delivery)
+	_load_basket.hide()
+	_runner.departed.connect(func(i: int) -> void:
+		if i == 0:
+			_runner.carrying = true
+			_load_basket.show()
+			_delivery.hide())
+	_runner.reached.connect(func(i: int) -> void:
+		if i == 0 or i == 2:
+			_runner.carrying = false
+			_load_basket.hide()
+			_delivery.position = on_ground(69.25, 17.25) if i == 0 else on_ground(63.85, 22.85)
+			_delivery.show())
+
+
 func _process(_delta: float) -> void:
+	var atm := get_parent().get_node_or_null("Atmosphere")
+	var hour: float = atm.t if atm else Game.time_target()
+	Weather.duty(_runner, hour < DayCycle.LAMPS_ON, Weather.storm_on(Weather.now(hour)))
 	var rigging := Game.quest_done("hook")
 	if rigging == _rigging:
 		return

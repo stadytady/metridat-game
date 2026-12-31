@@ -41,6 +41,7 @@ const TAP_EVERY := 4.0
 var _people: Array[Npc] = []
 var _phormion: Npc
 var _cobbler: Npc
+var _stock: Array[Node3D] = []
 var _tap: AudioStreamPlayer3D
 var _atm: Node
 var _t := 0.0
@@ -83,15 +84,19 @@ func _ready() -> void:
 	add_to_group(&"street_life")
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	var kit := MeshKit.new()
+	var goods := MeshKit.new()
 	for t: Array in TRADES:
 		match String(t[0]):
 			"wine":
-				_wine(kit, t)
+				_wine(kit, goods, t)
 			"cobbler":
 				_cobbler_at(kit, t)
 			"figs":
-				_figs(kit, t)
+				_figs(kit, goods, t)
 	add_child(kit.build("StreetTrades"))
+	var wares := goods.build("StreetWares")
+	add_child(wares)
+	_stock.append(wares)
 	for i in WALKERS.size():
 		_walker(i)
 	_tap = AudioStreamPlayer3D.new()
@@ -125,7 +130,7 @@ func _person(t: Array, id: String, pose: String, look: Dictionary) -> Npc:
 
 ## Phormion among his jars: four along the wall at his back, a jug and cups on
 ## a little table at his side. He talks.
-func _wine(kit: MeshKit, t: Array) -> void:
+func _wine(kit: MeshKit, goods: MeshKit, t: Array) -> void:
 	var n := _person(t, "wine_seller", "stand", {"beard": 2, "hair": 1, "cloth": "chiton_red"})
 	n.name_key = "NPC_WINE_NAME"
 	n.talkable = true
@@ -139,15 +144,15 @@ func _wine(kit: MeshKit, t: Array) -> void:
 	var along := basis * Vector3(1, 0, 0)
 	for i in 4:
 		var a := p + back + along * (0.55 + i * 0.36)
-		place("amphora", Vector3(a.x, Topo.street_height(a.x), a.z), 20.0 + i * 37.0, Vector3.ONE * 0.85)
+		_stock.append(place("amphora", Vector3(a.x, Topo.street_height(a.x), a.z), 20.0 + i * 37.0, Vector3.ONE * 0.85))
 	var tb := p + along * -0.75 + back * 0.1
 	tb.y = Topo.street_height(tb.x)
 	kit.box("wood", tb + Vector3(0, 0.33, 0), Vector3(0.5, 0.06, 0.4), [])
 	for lx: float in [-0.2, 0.2]:
 		kit.box("wood", tb + along * lx + Vector3(0, 0.15, 0), Vector3(0.05, 0.3, 0.3), ["bottom"])
-	place("krater", tb + Vector3(0, 0.36, 0), 0.0, Vector3.ONE * 0.45)
+	_stock.append(place("krater", tb + Vector3(0, 0.36, 0), 0.0, Vector3.ONE * 0.45))
 	for c: float in [-0.14, 0.15]:
-		kit.lathe("clay", PackedVector2Array([Vector2(0.03, 0.0), Vector2(0.05, 0.05)]), 6, tb + along * c + back * -0.12 + Vector3(0, 0.36, 0),
+		goods.lathe("clay", PackedVector2Array([Vector2(0.03, 0.0), Vector2(0.05, 0.05)]), 6, tb + along * c + back * -0.12 + Vector3(0, 0.36, 0),
 				1.0, true, "dark", true)
 
 
@@ -171,7 +176,7 @@ func _cobbler_at(kit: MeshKit, t: Array) -> void:
 
 
 ## The fig seller sitting on the step of her door, the basket before her.
-func _figs(kit: MeshKit, t: Array) -> void:
+func _figs(kit: MeshKit, goods: MeshKit, t: Array) -> void:
 	var n := _person(t, "fig_seller", "sit", {"woman": true, "kerchief": "chiton_dark", "skirt": "long", "cloth": "chiton_blue"})
 	add_child(n)
 	_people.append(n)
@@ -181,14 +186,14 @@ func _figs(kit: MeshKit, t: Array) -> void:
 	kit.box("limestone", p + back + Vector3(0, 0.14, 0), Vector3(0.6, 0.28, 0.4), ["bottom"])  # her step
 	var b := p + basis * Vector3(0, 0, -0.55)
 	b.y = Topo.street_height(b.x)
-	kit.lathe("basket", PackedVector2Array([Vector2(0.16, 0.0), Vector2(0.22, 0.2)]), 8, b, 2.0, true, "dark", true)
-	kit.color = Color(0.45, 0.3, 0.42, 1.0)  # ripe figs, purple-brown
+	goods.lathe("basket", PackedVector2Array([Vector2(0.16, 0.0), Vector2(0.22, 0.2)]), 8, b, 2.0, true, "dark", true)
+	goods.color = Color(0.45, 0.3, 0.42, 1.0)  # ripe figs, purple-brown
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5600
 	for i in 7:
 		var a := TAU * i / 7.0
-		kit.blob("clay", b + Vector3(cos(a) * 0.1, 0.21 + 0.02 * (i % 2), sin(a) * 0.1), Vector3(0.035, 0.03, 0.035), 0.2, rng)
-	kit.color = Color.WHITE
+		goods.blob("clay", b + Vector3(cos(a) * 0.1, 0.21 + 0.02 * (i % 2), sin(a) * 0.1), Vector3(0.035, 0.03, 0.035), 0.2, rng)
+	goods.color = Color.WHITE
 
 
 func _walker(i: int) -> void:
@@ -243,6 +248,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	var hour := _hour()
 	var work := at_work(hour)
+	for item in _stock:
+		item.visible = work
 	var cover := Weather.sheltering(Weather.now(hour))
 	for p: Npc in _people:
 		Weather.duty(p, work, cover)

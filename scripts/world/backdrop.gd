@@ -473,6 +473,7 @@ func _ready() -> void:
 	var relief := MeshKit.new()
 	var houses := plan()
 	var cottage := _pick_cottage(houses)
+	_lines_between(houses)
 	if cottage:
 		cottage["opts"]["cottage"] = true
 	for hs: Dictionary in houses:
@@ -561,7 +562,9 @@ func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary, relief: MeshKit) -> voi
 	opts["relief"] = relief
 	hs["front"] = front
 	var xf := Transform3D(basis, front)
-	if opts.get("cottage", false):
+	if opts.seed in [143662, 404309]:
+		_workroom(kit, xf, hs, opts)
+	elif opts.get("cottage", false):
 		var info := Arch.cottage(kit, xf, hs.w, hs.d, hs.h, opts)
 		_cottage_at = xf
 		set_meta(&"room", AABB(Vector3(-hs.w * 0.5, 0, -hs.d), Vector3(hs.w, hs.h, hs.d)))
@@ -964,6 +967,13 @@ func _pick_cottage(houses: Array) -> Dictionary:
 func _process(_delta: float) -> void:
 	var hour: float = _atm.t if _atm else 0.0
 	_glow.visible = hour >= GLOW_FROM
+	var dry := Weather.wet_now(hour) < 0.05
+	var wind := Weather.grass_wind(Weather.now(hour), Weather.gust(Weather.clock))
+	for i in _linen.size():
+		var panel := _linen[i]
+		Weather.settle(panel, dry)
+		if panel.visible:
+			panel.rotation.x = sin(floorf(Weather.clock * 15) / 15.0 * 2.2 + i) * 0.15 * wind
 	var dusk := hour >= WallLamp.DUSK
 	if _last_dusk != int(dusk):
 		_last_dusk = int(dusk)
@@ -1037,3 +1047,102 @@ static func wall_towers() -> Array[Vector3]:
 ## The hearth plumes (WeatherTown thins them in the rain).
 func smokes() -> Array[GPUParticles3D]:
 	return _smoke
+
+
+## Two small workshops off the lanes. Keep the centre clear from sill to bench.
+func _workroom(kit: MeshKit, xf: Transform3D, hs: Dictionary, opts: Dictionary) -> void:
+	var info := Arch.cottage(kit, xf, hs.w, hs.d, hs.h, opts)
+	var joiner: bool = opts.seed == 143662
+	var space := Node3D.new()
+	space.name = "Joiner" if joiner else "BasketMaker"
+	space.set_meta(&"room", AABB(Vector3(-hs.w / 2, 0, -hs.d), Vector3(hs.w, hs.h, hs.d)))
+	space.set_meta(&"room_frame", xf.affine_inverse())
+	space.transform = xf
+	add_child(space)
+	var lamp := WallLamp.new()
+	lamp.position = info.lamp
+	space.add_child(lamp)
+	_lane_lamps.append(lamp)
+	var light := OmniLight3D.new()
+	light.position = Vector3(0, 2.6, -hs.d * 0.55)
+	light.light_color = Color("#ffcd95")
+	light.light_energy = 0.8
+	light.omni_range = 5.2
+	space.add_child(light)
+	var bench := MeshKit.new()
+	var z: float = -hs.d + 1.1
+	var y: float = info.floor
+	# Pigment band, hanging pegs and low shelves in the alcoves.
+	for side: float in [-1, 1]:
+		var edge: float = side * (hs.w / 2 - Arch.COTTAGE_WALL - 0.02)
+		bench.box("awning_red", Vector3(edge, y + 1.15, -hs.d / 2), Vector3(0.035, 0.14, hs.d - 0.64), [])
+		bench.box("wood", Vector3(edge - side * 0.19, y + 1.5, z + 0.79), Vector3(0.4, 0.07, 1.8), [])
+		for j in 3:
+			var jar := Vector3(edge - side * 0.2, y + 1.54, z + j * 0.51 + 0.18)
+			bench.lathe("clay", [Vector2(0.08, 0), Vector2(0.15, 0.18), Vector2(0.07, 0.31), Vector2(0.09, 0.35)], 8, jar, 1, true, "dark")
+	bench.box("awning_red", Vector3(0, y + 1.15, z - 0.756), Vector3(hs.w - 0.64, 0.14, 0.035), [])
+	bench.box("wood", Vector3(0, y + 1.37, z - 0.67), Vector3(3.1, 0.11, 0.12), [])
+	bench.box("wood", Vector3(0, y + 0.32, z - 0.67), Vector3(3.1, 0.11, 0.12), [])
+	bench.solid_box("wood", Vector3(0, y + 0.75, z), Vector3(2.6, 0.12, 0.85), [])
+	for side: float in [-1, 1]:
+		bench.solid_box("wood", Vector3(side, y + 0.35, z), Vector3(0.15, 0.7, 0.68))
+	for i in 4:
+		var x: float = [-1.03, -0.52, 0.28, 0.87][i]
+		if joiner:
+			bench.xform = Transform3D(Basis(Vector3.UP, sin(i * 2.0 + 1.0) * 0.75), Vector3(x, y + 0.85, z))
+			bench.box("wood", Vector3.ZERO, Vector3(0.06, 0.065, 0.52), [])
+			bench.box("lead", Vector3(0, 0.02, -0.22), Vector3(0.22 if i % 2 == 0 else 0.09, 0.11, 0.12), [])
+			bench.xform = Transform3D.IDENTITY
+			var length: float = [1.32, 1.75, 1.69, 1.43][i]
+			bench.box("wood", Vector3(x, y + 0.38 + length / 2, z - 0.57), Vector3(0.23, length, 0.09), [])
+			bench.box("bronze", Vector3(x, y + 1.39, z - 0.51), Vector3(0.06, 0.06, 0.05), [])
+			for j in 3:
+				bench.xform = Transform3D(Basis(Vector3.UP, sin(i + j) * 0.7), Vector3(x + 0.16, y + 0.82, z + j * 0.08))
+				bench.box("bone", Vector3.ZERO, Vector3(0.13, 0.014, 0.028), [])
+			bench.xform = Transform3D.IDENTITY
+		else:
+			var r: float = [0.2, 0.135, 0.26, 0.18][i]
+			bench.lathe("basket", [Vector2(r * 0.73, 0), Vector2(r, r * 1.4), Vector2(r, r * 1.52)], 10, Vector3(x, y + 0.81, z), 2, true, "dark")
+			if i != 1 and i != 2:
+				Props.beam_chain(bench, "basket", [Vector3(x - r, y + 0.8 + r * 1.5, z), Vector3(x, y + 0.88 + r * 2.45, z), Vector3(x + r, y + 0.8 + r * 1.5, z)], 0.023)
+			for j in 9:
+				bench.box("steppe", Vector3(x + 0.025 * j, y + 1.12, z - 0.56), Vector3(0.018, 1.48 + 0.1 * sin(j), 0.018))
+			bench.box("basket", Vector3(x + 0.1, y + 1.34, z - 0.56), Vector3(0.26, 0.08, 0.06), [])
+	space.add_child(bench.build("Bench"))
+
+
+var _linen: Array[Node3D] = []
+
+
+func _lines_between(houses: Array) -> void:
+	var anchors := {}
+	for hs: Dictionary in houses:
+		var seed: int = hs.opts.seed
+		if seed not in [140578, 141581, 140763, 141753, 146295, 142316, 404309, 405298]:
+			continue
+		var point: Vector3 = Vector3(hs.pos.x, 0, hs.pos.y) + Basis(Vector3.UP, hs.yaw).z * (hs.d * 0.5)
+		point.y = Topo.terrain(point.x, point.z) + 2.98
+		anchors[seed] = point
+	var rope := MeshKit.new()
+	for pair: Array in [[140578, 141581], [140763, 141753], [146295, 142316], [404309, 405298]]:
+		if not anchors.has(pair[0]) or not anchors.has(pair[1]):
+			continue
+		var start: Vector3 = anchors[pair[0]]
+		var end: Vector3 = anchors[pair[1]]
+		var axis := start.direction_to(end)
+		var normal := axis.cross(Vector3.UP).normalized()
+		var base := Basis(axis, normal.cross(axis), normal)
+		rope.xform = Transform3D(base, start.lerp(end, 0.5))
+		rope.box("wood", Vector3.ZERO, Vector3(start.distance_to(end) + 0.08, 0.025, 0.025), [])
+		for i in 3:
+			var cloth := MeshKit.new()
+			var height := 0.59 + i * 0.075
+			for j in 6:
+				cloth.xform = Transform3D(Basis(Vector3.UP, 0.28 if j % 2 else -0.28), Vector3((j - 2.5) * 0.09, 0, 0))
+				cloth.box(["cloth", "chiton_blue", "awning_red"][i], Vector3(0, -height / 2, 0), Vector3(0.095, height, 0.013), [])
+			var panel := cloth.build("Laundry")
+			panel.transform = Transform3D(base, start.lerp(end, 0.22 + 0.28 * i))
+			add_child(panel)
+			_linen.append(panel)
+	if not rope.is_empty():
+		add_child(rope.build("Clotheslines"))
