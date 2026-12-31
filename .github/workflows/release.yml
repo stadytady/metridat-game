@@ -119,11 +119,13 @@ jobs:
 
           Walk down from the hill above the strait through the Street of the Jars and the agora, past the potter's workshop and the fisherman's camp on the beach, up to the sanctuary of Hecate. Nineteen finds, each turnable in close-up, each with what is known about such things and its sources. Every find brings the evening on and the ships in to anchor; at night, light the lamps, lie down in Hecate's abaton and follow the dream. EN / RU.
 
-          **New in v0.0.18**
+          **New in v0.0.19**
 
-          Follow the reworked paths down from the theatre and through the crossroads. Look for new door designs, flower pots and courtyard gardens. Residents have more varied faces, hairstyles and clothing. The pause menu now shares the map and bag's colours and Greek ornament.
+          Look across the strait from the hill, watch a shopper bargain at the agora and explore the rebuilt pier. Ships carry different sails, residents gesture as they talk, and fireflies, moths and sparks appear after dark.
 
-          The sea changes from calm morning water to dark storm waves, with surf to match. Listen for leaves in the wind, crickets at dusk, echoes underground and the pick and brush at the excavation. Street sounds fade indoors and during conversations. The sky, storm clouds and lamps have also been updated.
+          Open the map with Tab to see district names and numbered errands. Once you find an item, its marker points back to the person who asked for it. Dialogue choices and control hints are easier to read on smaller screens.
+
+          The pick now swings clear of the excavation prompt. You can resume the opening sequence from checkpoints, keep the final discovery when leaving the credits, and return to the direction you were facing when you saved. This release also reduces shadow geometry and loads the steppe from prebuilt scenery.
 
           **Windows:** unzip and run \`Panticapaeum.exe\`. It is not code-signed: if SmartScreen says "Windows protected your PC", click *More info* → *Run anyway*. If it does not start, run \`Panticapaeum.console.exe\` to see the engine log.
           **Linux:** \`tar xzf\` and run \`./panticapaeum.x86_64\`.
