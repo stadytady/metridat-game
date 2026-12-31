@@ -14,6 +14,7 @@ extends Node
 ## then (Game.time_target), so no district sets the light itself.
 
 signal finished
+signal checkpoint(step: String)
 
 const DIALOGUE := preload("res://data/dialogues/prologue.dialogue")
 const NPC_ID := "sailor"
@@ -164,13 +165,21 @@ static func skipper() -> Npc:
 	return null
 
 
-func begin() -> void:
+func begin(step := "voyage") -> void:
 	_build_overlay()
 	var main := get_parent()
 	var player: CharacterBody3D = main.player()
 	Game.prologue = true
 	Game.prologue_changed.emit(true)
-	await _voyage()
+	if step == "voyage":
+		await _voyage()
+		checkpoint.emit("pier")
+	else:
+		_fade.modulate.a = 1.0
+		_skip_hint.hide()
+		if step == "climb":
+			await morning()
+			return
 	player.global_position = arrival_point() + Vector3(0, 0.05, 0)
 	player.velocity = Vector3.ZERO
 	# teleported, not walked in: no zone fires, so name the place here
@@ -187,6 +196,7 @@ func begin() -> void:
 	var panel: Node = main.get_node("DialoguePanel")
 	panel.open(damon, DIALOGUE, "start", false)
 	await panel.closed
+	checkpoint.emit("climb")
 	await morning()
 
 

@@ -12,7 +12,7 @@ const HILL_BUDGET := 2700
 ## Triangles that cast a shadow, the whole world: the shadow pass draws them all
 ## again. Grass, flowers and the straw sheet cast none (World.shadowless): with
 ## them it was ~320k, without ~230k (terrain, houses, park, mounds).
-const SHADOW_TRIS := 250000
+const SHADOW_TRIS := 237500
 ## Per node and in all (native; CI machines run slower, hence the slack).
 const NODE_MS := 5000
 const TOTAL_MS := 20000

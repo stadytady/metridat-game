@@ -10,6 +10,7 @@ signal settings_changed
 signal state_restored
 ## Save now (the pause menu's Quit asks before the tree goes away).
 signal save_requested
+signal conversation_finished
 ## Sosias agreed to let the player strike a coin (striker.dialogue): Mint opens
 ## the panel once the talk has closed.
 signal mint_requested
@@ -100,7 +101,7 @@ var harbour_ship := 0
 ## True from lying down in the abaton until waking: the hour is DayCycle.DREAM.
 var dreaming := false
 ## True while the walk's first scene lasts, the dig in our own day (Expedition):
-## the city waits, nothing is saved.
+## the city waits while the camp records work checkpoints.
 var expedition := false
 var dreamed := false
 ## The arrival at the pier the evening before, until the morning on the hill.

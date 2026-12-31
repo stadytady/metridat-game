@@ -101,3 +101,16 @@ func _exit_tree() -> void:
 	for i in [_camp, _local, _outside]:
 		if i > 0:
 			AudioServer.remove_bus(i)
+
+
+## Let the audio thread release its last mix before tearing down resources.
+static func finish_run(tree: SceneTree, code := 0) -> void:
+	tree.paused = true
+	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for player: Node in tree.root.find_children("*", kind, true, false):
+			player.call("stop")
+	var until := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await tree.process_frame
+	tree.quit(code)

@@ -56,6 +56,9 @@ const PLACE_KEYS := {
 }
 
 
+var _mouse_mode := Input.MOUSE_MODE_VISIBLE
+
+
 func _ready() -> void:
 	layer = 9
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -112,6 +115,9 @@ func _rule() -> Control:
 
 
 func open() -> void:
+	if visible or Game.ui_blocking or get_tree().paused or Game.expedition or Game.prologue:
+		return
+	_mouse_mode = Input.mouse_mode
 	visible = true
 	_refresh()
 	Game.ui_blocking = true
@@ -119,7 +125,10 @@ func open() -> void:
 
 
 func close() -> void:
+	if not visible:
+		return
 	visible = false
+	Input.mouse_mode = _mouse_mode
 	Game.ui_blocking = false
 	Game.mark_ui_closed()
 

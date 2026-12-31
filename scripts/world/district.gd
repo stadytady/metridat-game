@@ -107,14 +107,18 @@ func place(model: String, pos: Vector3, yaw_deg: float = 0.0, scale: Vector3 = V
 	n.transform = Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(yaw_deg), 0)).scaled(scale), pos)
 	add_child(n)
 	if radius > 0.0:
-		var cs := CollisionShape3D.new()
-		var sh := CylinderShape3D.new()
-		sh.radius = radius
-		sh.height = height
-		cs.shape = sh
-		cs.position = pos + Vector3(0, height / 2.0, 0)
-		props_body().add_child(cs)
+		prop_cylinder(pos, radius, height)
 	return n
+
+
+func prop_cylinder(pos: Vector3, radius: float, height: float) -> void:
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = radius
+	sh.height = height
+	cs.shape = sh
+	cs.position = pos + Vector3(0, height / 2.0, 0)
+	props_body().add_child(cs)
 
 
 ## Something lost for an errand: hidden until the quest is taken (QuestItem).

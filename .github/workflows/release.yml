@@ -119,11 +119,11 @@ jobs:
 
           Walk down from the hill above the strait through the Street of the Jars and the agora, past the potter's workshop and the fisherman's camp on the beach, up to the sanctuary of Hecate. Nineteen finds, each turnable in close-up, each with what is known about such things and its sources. Every find brings the evening on and the ships in to anchor; at night, light the lamps, lie down in Hecate's abaton and follow the dream. EN / RU.
 
-          **New in v0.0.17**
+          **New in v0.0.18**
 
-          Begin in a modern excavation camp. Break up the soil with a pick, fetch a soft brush from the tool case and uncover a bronze mirror. Talk to the expedition leader, then head to your tent at sunset. The story returns to camp at dawn.
+          Follow the reworked paths down from the theatre and through the crossroads. Look for new door designs, flower pots and courtyard gardens. Residents have more varied faces, hairstyles and clothing. The pause menu now shares the map and bag's colours and Greek ornament.
 
-          The steppe now has a winding trail, wildflowers and drifting clouds. Wind moves the canvas above the dig and the tents. In the ancient city, explore the redesigned map and bag. This release also includes a spinning coin on startup, save fixes and performance improvements.
+          The sea changes from calm morning water to dark storm waves, with surf to match. Listen for leaves in the wind, crickets at dusk, echoes underground and the pick and brush at the excavation. Street sounds fade indoors and during conversations. The sky, storm clouds and lamps have also been updated.
 
           **Windows:** unzip and run \`Panticapaeum.exe\`. It is not code-signed: if SmartScreen says "Windows protected your PC", click *More info* → *Run anyway*. If it does not start, run \`Panticapaeum.console.exe\` to see the engine log.
           **Linux:** \`tar xzf\` and run \`./panticapaeum.x86_64\`.

@@ -4,6 +4,9 @@ extends CanvasLayer
 ## while shown.
 
 signal woke
+signal quit_requested
+
+var _leaving := false
 
 const GOLD := Color("#d9a75a")
 const CREDITS := ["UI_CREDITS_1", "UI_CREDITS_2", "UI_CREDITS_3", "UI_CREDITS_4", "UI_CREDITS_5", "UI_CREDITS_6"]
@@ -79,9 +82,11 @@ func skip_to_keys() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _leaving:
+		return
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
-		get_tree().quit()
+		quit_requested.emit()
 		return
 	var go: bool = event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"interact") \
 			or (event is InputEventMouseButton and event.pressed)
@@ -91,4 +96,5 @@ func _input(event: InputEvent) -> void:
 	if not finished:
 		skip_to_keys()
 	else:
+		_leaving = true
 		woke.emit()

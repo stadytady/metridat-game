@@ -3,13 +3,15 @@ extends RefCounted
 ## The walk saved between sessions: what was found, the errands, who was heard
 ## out, which lamps burn, and where the player stands. Settings and
 ## achievements keep their own files. Written by Main as things happen (a find,
-## an errand, a lamp, every AUTOSAVE_SECONDS) and on quit; never in the
-## prologue or the dream, which are left and entered behind their own fades.
+## an errand, a lamp, every AUTOSAVE_SECONDS) and on quit. Never store
+## another world's coordinates. Optional intro checkpoints resume at a safe stage.
 
 ## The first slot's file: the one save there was before slots, so it carries on.
 const PATH := "user://save.cfg"
 const SLOTS := 3
 const VERSION := 1
+const CAMP := ["pick", "chipped", "fetch", "brush", "brush_1", "brush_2", "found", "evening"]
+const VOYAGE := ["voyage", "pier", "climb"]
 const AUTOSAVE_SECONDS := 20.0
 enum State { EMPTY, VALID, DAMAGED, INCOMPATIBLE }
 
@@ -17,6 +19,24 @@ enum State { EMPTY, VALID, DAMAGED, INCOMPATIBLE }
 ## The slot this walk is saved in: the title sets it as a walk is started or
 ## continued, and Main writes there.
 static var slot := 0
+static var _walls: Array = []
+
+
+## Cast east across the same shoreline, pier and kurgan pocket that stop the player.
+static func _inside_city(pos: Vector3) -> bool:
+	if pos.y < -15 or pos.y > 100:
+		return false
+	if _walls.is_empty():
+		_walls = preload("res://scripts/world/nature.gd").boundary_walls()
+	var inside := false
+	for wall: Array in _walls:
+		var a: Vector3 = wall[0]
+		var b: Vector3 = wall[1]
+		if (a.z > pos.z) == (b.z > pos.z):
+			continue
+		if pos.x < lerpf(a.x, b.x, inverse_lerp(a.z, b.z, pos.z)):
+			inside = not inside
+	return inside
 
 
 static func slot_path(i: int) -> String:
@@ -50,7 +70,7 @@ static func lamp_key(pos: Vector3) -> String:
 
 
 ## The state as plain data.
-static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
+static func snapshot(player_pos: Vector3, player_yaw: float, pitch := 0.0) -> Dictionary:
 	var lamps: Array[String] = []
 	for l: Node in Game.lamps:
 		if l.lit:
@@ -72,6 +92,7 @@ static func snapshot(player_pos: Vector3, player_yaw: float) -> Dictionary:
 		"saved_at": int(Time.get_unix_time_from_system()),
 		"pos": player_pos,
 		"yaw": player_yaw,
+		"pitch": pitch,
 	}
 
 
@@ -145,13 +166,28 @@ static func _load_file(path: String) -> Dictionary:
 		for id: Variant in entries:
 			if typeof(id) not in [TYPE_STRING, TYPE_STRING_NAME] or typeof(entries[id]) != expected:
 				return damaged
+			if expected == TYPE_INT:
+				var count: int = entries[id]
+				if count < 0 or (key == "quests" and Quests.LIST.has(id) and count > Quests.DONE):
+					return damaged
+				if key == "jobs" and Goods.JOBS.has(id) and count > int(Goods.JOBS[id][4]):
+					return damaged
 	for key in ["weather", "obols", "saved_at"]:
 		if not out.get(key, 0) is int:
 			return damaged
-	if not out.get("pos", Vector3.ZERO) is Vector3 or not out.get("pos", Vector3.ZERO).is_finite():
+	if out.get("obols", 0) < 0 or not out.get("pos", Vector3.ZERO) is Vector3:
 		return damaged
-	if typeof(out.get("yaw", 0)) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(out.get("yaw", 0))):
+	if out.has("intro") and out.intro not in CAMP and out.intro not in VOYAGE:
 		return damaged
+	var pos: Vector3 = out.get("pos", Vector3.ZERO)
+	if not pos.is_finite():
+		return damaged
+	# Keep progress when the player was saved beyond the terrain or while falling.
+	if not _inside_city(pos):
+		out.pos = Topo.spawn_point()
+	for axis in ["yaw", "pitch"]:
+		if typeof(out.get(axis, 0)) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(out.get(axis, 0))):
+			return damaged
 	if not out.get("dreamed", false) is bool:
 		return damaged
 	return {"state": State.VALID, "data": out}

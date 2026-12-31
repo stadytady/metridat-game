@@ -7,6 +7,7 @@ extends Node
 ## Director adds it next to itself; the walkthrough stays in director.gd.
 
 var _out := "user://shots"
+var _failed := false
 var _only: PackedStringArray = []
 ## --shard=k/n: one shard of the viewpoints and the UI phases (CI renders two
 ## halves in parallel to halve the lavapipe time).
@@ -97,7 +98,7 @@ func _shots() -> void:
 	# World.viewpoints() first: --at=x,z --yaw=deg [--name=look].
 	if _at != "":
 		await _shot_at(player)
-		get_tree().quit()  # otherwise shots.sh waits on a window nobody closes
+		await DIRECTOR.finish_run(get_tree(), int(_failed))
 		return
 	var vps: Dictionary = _main().world.viewpoints()
 	if _only.is_empty() and _shard != "":
@@ -127,10 +128,7 @@ func _shots() -> void:
 			var b: float = {"arrival_in": Arrival.GLIDE * 0.45, "arrival_lines": Arrival.GLIDE + 3.5}.get(name, Arrival.UNLOAD_AT + 45.0)
 			arr.set_clock(c + b, c)
 		await _frames(8)
-		var img := get_viewport().get_texture().get_image()
-		var path := _out.path_join("%s.png" % name)
-		img.save_png(path)
-		print("shot ", path)
+		_save(name)
 	if _only.is_empty() or "ui" in _only:
 		await _ui_shots(player)
 	if _only.is_empty() or "finds" in _only:
@@ -151,7 +149,7 @@ func _shots() -> void:
 	if "folk" in _only:
 		await _folk_shots(player)
 	_report_perf()
-	get_tree().quit()
+	await DIRECTOR.finish_run(get_tree(), int(_failed))
 
 
 const BACKDROP := preload("res://scripts/world/backdrop.gd")
@@ -316,9 +314,7 @@ func _shot_at(player: CharacterBody3D) -> void:
 	player.camera.position.y = 0.0
 	await _frames(10)
 	var name := _at_name if _at_name != "" else "at_%d_%d" % [roundi(x), roundi(z)]
-	var img := get_viewport().get_texture().get_image()
-	img.save_png(_out.path_join(name + ".png"))
-	print("shot ", _out.path_join(name + ".png"))
+	_save(name)
 
 
 func _ui_shots(player: CharacterBody3D) -> void:
@@ -447,8 +443,27 @@ func _find_shots() -> void:
 
 func _save(name: String) -> void:
 	var path := _out.path_join("%s.png" % name)
-	get_viewport().get_texture().get_image().save_png(path)
+	if not write_frame(get_viewport().get_texture().get_image(), path):
+		_failed = true
+		push_error("Missing or blank frame " + path)
+		return
 	print("shot ", path)
+
+
+## Reopen the PNG: a successful capture must survive decoding and contain detail.
+static func write_frame(img: Image, path: String) -> bool:
+	if img == null or img.is_empty() or img.save_png(path) != OK:
+		return false
+	var png := Image.new()
+	if png.load(path) != OK or png.get_size() != img.get_size():
+		return false
+	var first := png.get_pixel(0, 0)
+	for y in range(0, png.get_height(), maxi(1, png.get_height() >> 6)):
+		for x in range(0, png.get_width(), maxi(1, png.get_width() >> 6)):
+			var c := png.get_pixel(x, y)
+			if c.a > 0.0 and maxf(absf(c.r - first.r), maxf(absf(c.g - first.g), absf(c.b - first.b))) > 0.02:
+				return true
+	return false
 
 
 func _clip(view: String) -> void:

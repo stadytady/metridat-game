@@ -13,7 +13,9 @@ const INTERNAL_HEIGHT := 720.0
 
 ## True once a played walk has started: automation never writes a save.
 var _saving := false
+var _intro := ""
 var _quit_dialog: ConfirmationDialog
+var _quitting := false
 
 ## Render the world at the window's full resolution (the trailer without PS1 effects).
 var native := false
@@ -84,30 +86,44 @@ func _ready() -> void:
 		music.title(true)
 		title.started.connect(music.title.bind(false))
 		title.continued.connect(music.title.bind(false))
+		title.quit_requested.connect(_request_quit)
 		title.credits_requested.connect($PauseMenu.open_credits)
 		$PauseMenu.credits_closed.connect(title.back_from_credits)
 		title.started.connect(func() -> void:
 			$HUD.set_visible_ui(true)
-			# saving and the session log first, so the log sees the walk begin
-			_start_saving("new")
-			# our own day first: the dig, the find, sleep in the tent (Expedition)
-			var expedition := Expedition.new()
-			expedition.name = "Expedition"
-			add_child(expedition)
-			expedition.begin()
-			await expedition.finished
-			# a new walk draws its weather: some afternoons a shower comes over the strait
 			Game.weather_seed = randi_range(1, 999999)
-			# the evening before: off the ship, a word with Damon, then morning
-			var prologue := Prologue.new()
-			prologue.name = "Prologue"
-			add_child(prologue)
-			prologue.begin())
+			_start_saving("new")
+			_start_intro("pick"))
 		title.continued.connect(func() -> void:
 			$HUD.set_visible_ui(true)
-			_restore(SaveGame.read())
-			_start_saving("continued"))
+			var data := SaveGame.read()
+			_restore(data)
+			_start_saving("continued")
+			if data.has("intro"):
+				_start_intro(data.intro))
 		title.open()
+
+
+func _checkpoint(step: String) -> void:
+	_intro = step
+	save_now()
+
+
+func _start_intro(step: String) -> void:
+	_intro = step
+	if step in SaveGame.CAMP:
+		var expedition := Expedition.new()
+		expedition.name = "Expedition"
+		add_child(expedition)
+		expedition.checkpoint.connect(_checkpoint)
+		expedition.begin(step)
+		await expedition.finished
+	var prologue := Prologue.new()
+	prologue.name = "Prologue"
+	add_child(prologue)
+	prologue.checkpoint.connect(_checkpoint)
+	prologue.finished.connect(_checkpoint.bind(""))
+	prologue.begin(_intro)
 
 
 ## How big the world's image is for a window (canvas) of this size, and the
@@ -129,15 +145,14 @@ func _fit() -> void:
 	screen.stretch = false
 	viewport.size = render_size(win, native, Game.low_graphics)
 	screen.scale = Vector2(s, s)
-	RenderingServer.global_shader_parameter_set(&"psx_resolution", Vector2(viewport.size))
+	var grid := Vector2(viewport.size) if Game.psx_effects else Vector2(4096, 4096)
+	RenderingServer.global_shader_parameter_set(&"psx_resolution", grid)
 
 
 func _apply_settings() -> void:
 	_fit()
 	(screen.material as ShaderMaterial).set_shader_parameter(&"enabled", Game.psx_effects)
 	RenderingServer.global_shader_parameter_set(&"psx_affine", 1.0 if Game.psx_effects else 0.0)
-	if not Game.psx_effects:
-		RenderingServer.global_shader_parameter_set(&"psx_resolution", Vector2(4096, 4096))
 
 
 func capture_mouse(on: bool) -> void:
@@ -170,7 +185,7 @@ func _restore(data: Dictionary) -> void:
 	SaveGame.apply(data)
 	var p := player()
 	p.global_position = data.get("pos", p.global_position)
-	p.rotation.y = float(data.get("yaw", p.rotation.y))
+	p.set_view(float(data.get("yaw", p.rotation.y)), float(data.get("pitch", p.head.rotation.x)))
 
 
 ## From the first step of a played walk on (never in automation): save on every
@@ -195,13 +210,21 @@ func _start_saving(how := "new") -> void:
 	add_child(timer)
 
 
-## Writes the walk now, unless it is in the prologue or the dream: those are
-## left and entered behind their own fades, and a walk is resumed in the city.
+## The camp and the dream have their own coordinates. Always resume in city space.
+func walk_snapshot() -> Dictionary:
+	if Game.dreaming:
+		return world.get_node("Dream").city_snapshot()
+	var p: CharacterBody3D = world.get_node("Player")
+	var data := SaveGame.snapshot(p.global_position, p.rotation.y, p.head.rotation.x)
+	if _intro != "":
+		data.intro = _intro
+	return data
+
+
 func save_now() -> Error:
-	if not _saving or Game.prologue or Game.dreaming or Game.expedition:
+	if not _saving:
 		return OK
-	var p := player()
-	var err := SaveGame.write(SaveGame.snapshot(p.global_position, p.rotation.y))
+	var err := SaveGame.write(walk_snapshot())
 	if err != OK:
 		push_warning("Save failed: " + error_string(err))
 		$HUD.show_toast("UI_SAVE_FAILED")
@@ -213,11 +236,16 @@ func _notification(what: int) -> void:
 		_request_quit()
 
 
+func _finish_quit() -> void:
+	_quitting = true
+	await preload("res://scripts/core/world_audio.gd").finish_run(get_tree())
+
+
 func _request_quit() -> void:
-	if is_instance_valid(_quit_dialog) and _quit_dialog.visible:
+	if _quitting or (is_instance_valid(_quit_dialog) and _quit_dialog.visible):
 		return
 	if save_now() == OK:
-		get_tree().quit()
+		_finish_quit()
 		return
 	var paused := get_tree().paused
 	var mouse := Input.mouse_mode
@@ -229,7 +257,7 @@ func _request_quit() -> void:
 	_quit_dialog.dialog_text = tr("UI_QUIT_UNSAVED")
 	_quit_dialog.ok_button_text = tr("UI_QUIT")
 	_quit_dialog.cancel_button_text = tr("UI_BACK")
-	_quit_dialog.confirmed.connect(func() -> void: get_tree().quit())
+	_quit_dialog.confirmed.connect(_finish_quit)
 	_quit_dialog.canceled.connect(func() -> void:
 		get_tree().paused = paused
 		Input.mouse_mode = mouse

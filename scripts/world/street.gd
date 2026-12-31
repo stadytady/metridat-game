@@ -126,6 +126,7 @@ func _build(kit: MeshKit, h: Dictionary) -> void:
 
 ## Storage jars, amphorae and a tree in each courtyard; jars along house walls.
 func _furnish(rng: RandomNumberGenerator) -> void:
+	var batches: Array[MeshKit] = [MeshKit.new(), MeshKit.new(), MeshKit.new()]
 	var first := true
 	for yard: Variant in _yards:
 		if yard == null:
@@ -138,7 +139,10 @@ func _furnish(rng: RandomNumberGenerator) -> void:
 		place("pithos", p.call(Vector3(-1.8, 0, -3.8)), rng.randf_range(0, 360), Vector3.ONE, 0.5, 1.3)
 		place("pithos", p.call(Vector3(-0.8, 0, -4.4)), rng.randf_range(0, 360), Vector3.ONE * 0.85, 0.42, 1.1)
 		for i in 3:
-			place("amphora", p.call(Vector3(1.4 + i * 0.32, 0, -4.6 + i * 0.1)), rng.randf_range(0, 360))
+			var at: Vector3 = p.call(Vector3(1.4 + i * 0.32, 0, -4.6 + i * 0.1))
+			var jars := batches[_street_section(at.x)]
+			jars.xform = Transform3D(Basis(Vector3.UP, deg_to_rad(rng.randf_range(0, 360))), at)
+			Props.amphora(jars)
 		place("olive_tree", p.call(Vector3(1.6, 0, -2.0)), rng.randf_range(0, 360), Vector3.ONE * 0.8, 0.18, 2.0)
 		# a bed of garden flowers along the west wall, clear of the jars and the
 		# olive: a kerb of slabs with three clumps, one kind of flower per yard
@@ -156,7 +160,19 @@ func _furnish(rng: RandomNumberGenerator) -> void:
 		var dir := _street_dir(x)
 		var out := Vector3(-dir.z, 0, dir.x) * side
 		var pos := Vector3(x, Topo.street_height(x), Topo.street_z(x)) + out * (Topo.STREET_HALF - 0.25)
-		place("amphora", pos, rng.randf_range(0, 360), Vector3.ONE, 0.17, 0.8)
+		var jars := batches[_street_section(pos.x)]
+		jars.xform = Transform3D(Basis(Vector3.UP, deg_to_rad(rng.randf_range(0, 360))), pos)
+		Props.amphora(jars)
+		prop_cylinder(pos, 0.17, 0.8)
+	for kit in batches:
+		var batch := kit.build("Amphorae")
+		batch.get_node("Mesh").add_to_group("small_props")
+		add_child(batch)
+
+
+## Keep distance culling local even when reduced graphics limits it to 48 m.
+static func _street_section(x: float) -> int:
+	return clampi(floori(3.0 * inverse_lerp(START_X, END_X, x)), 0, 2)
 
 
 ## The flower beds of the yards, into a kit of their own built shadowless: petals

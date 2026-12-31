@@ -120,7 +120,10 @@ func shot(name: String) -> void:
 	await _frames(4)
 	var file := "%s_%s.png" % [_name, name]
 	DirAccess.make_dir_recursive_absolute(out.path_join("shots"))
-	get_viewport().get_texture().get_image().save_png(out.path_join("shots").path_join(file))
+	var path := out.path_join("shots").path_join(file)
+	if not preload("res://scripts/core/shots.gd").write_frame(get_viewport().get_texture().get_image(), path):
+		note_failure("Missing or blank frame " + file)
+		return
 	_shots.append("shots/" + file)
 
 

@@ -48,3 +48,14 @@ func test_every_scenario_parses_and_asks_for_known_keys() -> void:
 		for k: String in fx:
 			check(k in KEYS, "%s asks for an unknown fixture key %s" % [f, k])
 		check(s.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "run"), "%s has no run()" % f)
+
+
+func test_capture_rejects_blank_frames() -> void:
+	const SHOTS := preload("res://scripts/core/shots.gd")
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var path := "user://qa_frame.png"
+	img.fill(Color.BLACK)
+	check(not SHOTS.write_frame(img, path), "accepted an empty render")
+	img.fill_rect(Rect2i(16, 16, 32, 32), Color.WHITE)
+	check(SHOTS.write_frame(img, path), "rejected a valid PNG")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

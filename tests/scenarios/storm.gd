@@ -30,6 +30,12 @@ func run() -> void:
 	await seconds(0.5)
 	check(not w.raining(), "it rains on a dry walk")
 	var dry: Dictionary = DayCycle.sample(0.38)
+	Game.ui_blocking = true
+	await _key(&"admin")
+	check(not admin.is_open(), "menu opened over another panel")
+	admin.close()
+	check(Game.ui_blocking, "menu released another panel's input")
+	Game.ui_blocking = false
 	step("the menu raises a storm")
 	await _key(&"admin")
 	check(admin.is_open(), "the tilde key does not open the developer menu")

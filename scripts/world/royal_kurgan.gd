@@ -489,7 +489,7 @@ func _growth() -> void:
 		kit.color = Color(0.75, 0.66, 0.55)
 		kit.blob("bark", Vector3(x, c.y + h + rad * 0.3, z), Vector3(rad, rad * 0.7, rad), 0.3, rng)
 	kit.color = Color.WHITE
-	add_child(kit.build("Growth"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Growth")))
 
 
 func _builder() -> void:

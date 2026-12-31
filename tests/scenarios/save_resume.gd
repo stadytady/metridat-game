@@ -14,7 +14,9 @@ func fixture() -> Dictionary:
 func run() -> void:
 	step("snapshot")
 	var p := player()
-	var data := SaveGame.snapshot(p.global_position, p.rotation.y)
+	p.set_view(1.234, -0.42)
+	var data: Dictionary = main().walk_snapshot()
+	p.set_view(0.0, 0.0)
 	check(Array(data.found).size() == 6, "the snapshot holds %d finds" % Array(data.found).size())
 	check(Array(data.lamps).size() == 3, "the snapshot holds %d lit lamps" % Array(data.lamps).size())
 	check(SaveGame.write(data, PATH) == OK, "the save is not written")
@@ -30,9 +32,10 @@ func run() -> void:
 			m.visible = true
 	for q in tree().get_nodes_in_group(&"quest_item"):
 		q.visible = false
-	SaveGame.apply(SaveGame.read(PATH))
+	main()._restore(SaveGame.read(PATH))
 	SaveGame.erase(PATH)
 	await frames(5)
+	check(is_equal_approx(p.rotation.y, 1.234) and is_equal_approx(p.head.rotation.x, -0.42), "camera reset after loading")
 	check(Game.found_count() == 6, "after the restore %d finds" % Game.found_count())
 	check(Game.lamps_lit() == 3, "after the restore %d lamps lit" % Game.lamps_lit())
 	check(Game.quest_state("hook") == Quests.TAKEN and Game.quest_state("lamp") == Quests.DONE, "the errands did not come back")
