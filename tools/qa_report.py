@@ -188,10 +188,13 @@ def main():
     if os.path.isfile(manifest):
         with open(manifest, encoding="utf-8") as f:
             missing = sorted(set(f.read().split()) - {s.get("name") for s in scenarios})
+    missing_frames = [frame for s in scenarios for frame in s.get("shots", [])
+                      if not os.path.isfile(os.path.join(root, frame))]
     sc_fail = sum(1 for s in scenarios if s.get("status") != "ok")
     errors = sum(len(t.get("errors", [])) for t in (unit or {}).get("tests", [])) \
         + sum(len(s.get("errors", [])) for s in scenarios) + len((walk or {}).get("errors", []))
-    all_ok = not missing and unit is not None and unit.get("failed", 1) == 0 and sc_fail == 0 and (walk or {}).get("status") == "ok"
+    all_ok = (not missing and not missing_frames and unit is not None and unit.get("failed", 1) == 0
+              and sc_fail == 0 and (walk or {}).get("status") == "ok")
     commit = os.environ.get("GITHUB_SHA", "")[:7]
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     cards = [
@@ -206,6 +209,7 @@ def main():
 <div class="muted">{esc(stamp)}{' · ' + esc(commit) if commit else ''}</div>
 <div class="cards">{''.join(f"<div class='card'><div class='v'>{esc(v)}</div><div class='k'>{esc(k)}</div></div>" for k, v in cards)}</div>
 {('<p>Missing scenarios: ' + esc(', '.join(missing)) + '</p>') if missing else ''}
+{('<p>Missing frames: ' + esc(', '.join(missing_frames)) + '</p>') if missing_frames else ''}
 {section_scenarios(scenarios, root)}
 {section_walkthrough(walk)}
 {section_unit(unit)}
@@ -215,13 +219,10 @@ def main():
         f.write(page)
     print(f"qa report: {out} ({'PASS' if all_ok else 'FAIL'})")
 
-    if "--strict" in sys.argv:
-        for scenario in scenarios:
-            for frame in scenario.get("shots", []):
-                if not os.path.isfile(os.path.join(root, frame)):
-                    sys.exit(f"Missing frame {frame}")
-        if not all_ok:
-            sys.exit(1)
+    if "--strict" in sys.argv and not all_ok:
+        for frame in missing_frames:
+            print(f"Missing frame {frame}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
