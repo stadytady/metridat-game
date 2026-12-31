@@ -192,12 +192,18 @@ func _far_shore() -> MeshInstance3D:
 	n.frequency = 0.004
 	var x_front := 1500.0
 	var x_back := 2300.0
+	var ridge := MeshKit.new()
+	ridge.max_edge = INF
 	var z := -3200.0
+	var prev_far := 0.0
 	var prev_h := 0.0
-	var step := 80.0
+	var step := 40.0
 	while z < 3200.0:
 		var h := 25.0 + 45.0 * (n.get_noise_1d(z) * 0.5 + 0.5) + rng.randf_range(-4, 4)
+		var far_h := 90.0 + 49.0 * n.get_noise_1d(z * 0.54 + 831.0) + 12.0 * sin(z * 0.013)
 		if z > -3200.0:
+			ridge.quad("distant_land", Vector3(x_back, -2, z), Vector3(x_back, -2, z + step),
+					Vector3(x_back, far_h, z + step), Vector3(x_back, prev_far, z))
 			var fx := x_front + 60.0 * sin(z * 0.003)
 			var fx2 := x_front + 60.0 * sin((z + step) * 0.003)
 			# front slope facing the city (west), then the back
@@ -205,6 +211,7 @@ func _far_shore() -> MeshInstance3D:
 					Vector3(fx2 + 300, h, z + step), Vector3(fx + 300, prev_h, z))
 			kit.quad("distant_land", Vector3(fx + 300, prev_h, z), Vector3(fx2 + 300, h, z + step),
 					Vector3(x_back, 10, z + step), Vector3(x_back, 10, z))
+		prev_far = far_h
 		prev_h = h
 		z += step
 	var mesh := kit.commit()
@@ -214,6 +221,15 @@ func _far_shore() -> MeshInstance3D:
 	mat.set_shader_parameter("haze", 0.62)
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
+	var back := MeshInstance3D.new()
+	back.name = "FarRidge"
+	back.mesh = ridge.commit()
+	var mist := mat.duplicate() as ShaderMaterial
+	mist.set_shader_parameter("land_color", Color("#505667"))
+	mist.set_shader_parameter("haze", 0.82)
+	back.mesh.surface_set_material(0, mist)
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(back)
 	mi.name = "FarShore"
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -4,9 +4,7 @@ extends Control
 ## pigment, the way a mason would set it in a stoa wall. Shore, pier, the
 ## streets and houses, the town wall, the squares, the theatre, the grove and
 ## the kurgans come from Topo and the districts' own plans, so the slab changes
-## when the town does. Nothing is written on it: no names, no counts, no finds
-## (where to look is the journal's hint); the town is told by its shapes, and the
-## only mark is the player's arrow. North (−z) is up, the strait (+x) on the right.
+## when the town does. Mark errands, never undiscovered finds. North is up.
 ##
 ## The slab is drawn once per size (it is ~2k strokes); only the
 ## player's arrow, a child of its own, is redrawn every frame.
@@ -226,6 +224,75 @@ func _draw() -> void:
 	draw_polyline(slab + PackedVector2Array([slab[0]]), Color(0.12, 0.08, 0.05, 0.9), 2.0)
 	_border()
 	_compass(Vector2(size.x - 92.0, 92.0))
+	_errands(_landmarks())
+
+
+const LABELS := {
+	"LOC_HILL": Vector2(-104, -29), "LOC_STREET": Vector2(-37, 31),
+	"LOC_AGORA": Vector2(17, -23), "LOC_SHORE": Vector2(77, 42),
+	"LOC_KURGAN": Vector2(-143, 29), "LOC_SANCTUARY": Vector2(40, -54),
+}
+
+
+func _landmarks() -> Array[Rect2]:
+	var bounds: Array[Rect2] = []
+	var font := get_theme_default_font()
+	var px := mini(UiStyle.scaled(25), 29)
+	for key: String in LABELS:
+		var caption := tr(key)
+		var w := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var at := _m(LABELS[key])
+		at.x = clampf(at.x, w * 0.5 + 24, size.x - w * 0.5 - 24)
+		var box := Rect2(at - Vector2(w / 2 + 11, 19), Vector2(w + 22, 38))
+		bounds.append(box.grow(24))
+		draw_rect(box, Color("#32261e"))
+		draw_rect(box, UiStyle.GOLD, false, 2)
+		draw_string(font, at + Vector2(-w / 2, px * 0.34), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("#fff1cc"))
+	return bounds
+
+
+static func active_ids(states: Dictionary) -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in Quests.LIST:
+		if states.get(id, Quests.NONE) in [Quests.TAKEN, Quests.FOUND]:
+			ids.append(id)
+	return ids
+
+
+func _errands(bounds: Array[Rect2]) -> void:
+	var ids := active_ids(Game.quests)
+	var used: Array[Vector2] = []
+	for i in ids.size():
+		var id := ids[i]
+		var returning := Game.quest_ready(id)
+		for node: Node3D in get_tree().get_nodes_in_group(&"npc" if returning else &"quest_item"):
+			if returning:
+				if (node as Npc).npc_id != Quests.LIST[id].giver:
+					continue
+			elif (node as QuestItem).quest != id:
+				continue
+			var p := node.global_position
+			var target := _m(Vector2(p.x, p.z))
+			var pin := target
+			for turn in 8:
+				var candidate := target + Vector2.UP.rotated(turn * PI / 4) * 47
+				if not Rect2(Vector2.ZERO, size).grow(-28).has_point(candidate):
+					continue
+				var clear := true
+				for box in bounds:
+					clear = clear and not box.has_point(candidate)
+				for other in used:
+					clear = clear and candidate.distance_to(other) > 42
+				if clear:
+					pin = candidate
+					break
+			used.append(pin)
+			draw_line(target, pin, BEHIND, 5)
+			draw_circle(target, 6, BEHIND)
+			draw_circle(pin, 21, BEHIND)
+			draw_circle(pin, 18, UiStyle.GOLD)
+			draw_string(get_theme_default_font(), pin + Vector2(-16, 9), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 26, BEHIND)
+			break
 
 
 ## The slab's outline: straight sawn sides with chips knocked out of them.

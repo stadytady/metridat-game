@@ -30,6 +30,9 @@ var env: Environment
 var sky_mat: ShaderMaterial
 ## Current hour (0..1); eases towards Game.time_target().
 var t := 0.0
+var _from_hour := 0.0
+var _to_hour := -1.0
+var _elapsed := 0.0
 ## The weather and the bolt's light last drawn, to notice when they change.
 var _weather := Vector2(-1, -1)
 var _flash := 0.0
@@ -125,7 +128,13 @@ func _process(delta: float) -> void:
 	# Automation and the dream (entered and left behind a fade) jump straight there.
 	# the prologue cuts between its hours behind a fade: they jump, never glide
 	var snap := Game.time_override >= 0.0 or Game.dreaming or Game.prologue or t > 1.0
-	t = target if snap else move_toward(t, target, delta / TRANSITION)
+	if snap or not is_equal_approx(target, _to_hour):
+		_from_hour = target if snap else t
+		_to_hour = target
+		_elapsed = 0.0
+	_elapsed += delta
+	var duration := maxf(1.6, absf(_to_hour - _from_hour) * TRANSITION)
+	t = lerpf(_from_hour, target, smoothstep(0.0, duration, _elapsed))
 	apply(t)
 
 

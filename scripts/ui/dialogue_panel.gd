@@ -45,7 +45,7 @@ func _ready() -> void:
 	_choices = VBoxContainer.new()
 	_choices.add_theme_constant_override("separation", 2)
 	_choices.visible = false
-	_keys_hint = UiStyle.label("", 18, UiStyle.MUTED)
+	_keys_hint = UiStyle.label("", 22, UiStyle.TEXT)
 	Keys.bind(_keys_hint, "UI_DIALOGUE_KEYS")
 	_keys_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_keys_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -114,6 +114,7 @@ func _run(resource: DialogueResource, start: String) -> void:
 func _show_line(line: DialogueLine) -> void:
 	_current = line
 	_lines_shown += 1
+	_npc.gesture(_lines_shown % 2 == 0)
 	_name.text = tr(_npc.name_key)
 	_line.text = tr(line.text)
 	_clear_choices()
@@ -125,7 +126,9 @@ func _show_choices(responses: Array) -> void:
 	for r: DialogueResponse in responses:
 		if not r.is_allowed:
 			continue
-		var row := UiStyle.label("", 22)
+		var row := UiStyle.label("", 25)
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.custom_minimum_size.x = 1060
 		_choices.add_child(row)
 		_choice_rows.append(row)
 		_choice_keys.append(r.text)
@@ -143,7 +146,7 @@ func _refresh_choices() -> void:
 		var row := _choice_rows[i]
 		var on := i == _choice_index
 		row.text = ("\u203a " if on else "  ") + tr(_choice_keys[i])
-		row.add_theme_color_override("font_color", UiStyle.BORDER if on else UiStyle.MUTED)
+		row.add_theme_color_override("font_color", UiStyle.BORDER if on else UiStyle.TEXT)
 
 
 func _move_choice(delta: int) -> void:

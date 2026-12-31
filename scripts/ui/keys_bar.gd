@@ -16,7 +16,7 @@ const ENTRIES := [
 	[&"goals", "UI_ACTION_GOALS"],
 	[&"pause", "UI_ACTION_PAUSE"],
 ]
-const CAP_PAD := Vector2(9, 3)
+const CAP_PAD := Vector2(7, 3)
 
 var _actions: Array[Label] = []
 var _caps: Array[Label] = []
@@ -75,7 +75,7 @@ func _ready() -> void:
 
 func _strip_style() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.04, 0.03, 0.55)
+	sb.bg_color = Color(0.05, 0.04, 0.03, 0.82)
 	sb.border_color = Color(0.55, 0.4, 0.2, 0.35)
 	sb.set_border_width_all(1)
 	sb.set_content_margin_all(8)
@@ -95,12 +95,12 @@ func _pair(action_id: StringName, action_key: String) -> Control:
 	box.add_theme_constant_override("separation", 7)
 	var cap_panel := PanelContainer.new()
 	cap_panel.add_theme_stylebox_override("panel", _cap_style())
-	var cap_label := UiStyle.label(cap(action_id, Game.key_binds, Game.pad), 17, UiStyle.BORDER)
+	var cap_label := UiStyle.label(cap(action_id, Game.key_binds, Game.pad), 20, UiStyle.BORDER)
 	cap_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_caps.append(cap_label)
 	cap_panel.add_child(cap_label)
 	box.add_child(cap_panel)
-	var action := UiStyle.label(tr(action_key), 18, UiStyle.MUTED)
+	var action := UiStyle.label(tr(action_key), 21, UiStyle.TEXT)
 	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_actions.append(action)
 	box.add_child(action)

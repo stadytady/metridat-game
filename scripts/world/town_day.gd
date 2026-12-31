@@ -22,7 +22,7 @@ const MIDDAY_END := 0.55
 ## Extra people crossing the square: [from, to, speed, look].
 const MARKET_FOLK := [
 	[Vector2(12.5, -1.5), Vector2(24.0, -2.6), 0.5, {"beard": 1, "hair": 0, "cloth": "chiton_ochre"}],
-	[Vector2(27.5, 5.2), Vector2(16.5, 4.6), 0.42, {"woman": true, "kerchief": "cloth", "skirt": "long", "cloth": "chiton_blue"}],
+	[Vector2(22.0, 4.3), Vector2(15.6, 3.8), 0.42, {"woman": true, "kerchief": "cloth", "skirt": "long", "cloth": "chiton_blue"}],
 	[Vector2(22.0, 9.6), Vector2(13.0, 9.0), 0.6, {"beard": 0, "hair": 1, "cloth": "chiton"}],
 	[Vector2(29.0, -6.4), Vector2(29.0, 1.8), 0.46, {"woman": true, "kerchief": "chiton_dark", "skirt": "long", "cloth": "chiton_red"}],
 ]
@@ -52,6 +52,8 @@ const DOLPHIN_LEAP := 0.95  # s out of the water
 
 var _atm: Node
 var _walkers: Array[Npc] = []
+var _seller: Npc
+const COUNTER := Vector2(19.95, 5.25)
 var _sitters: Array[Npc] = []
 ## The same people, standing in the stoa while it rains.
 var _sheltering: Array[Npc] = []
@@ -99,6 +101,13 @@ static func party_at(hour: float) -> bool:
 
 func _market() -> void:
 	var y := Topo.AGORA_H
+	_seller = NPC.new()
+	_seller.name = "StallKeeper"
+	_seller.solid = false
+	_seller.talkable = false
+	_seller.look = {"beard": 2, "cloth": "chiton_red", "hair": 1}
+	_seller.position = Vector3(COUNTER.x, y, 7.45)
+	add_child(_seller)
 	for i in MARKET_FOLK.size():
 		var f: Array = MARKET_FOLK[i]
 		var a: Vector2 = f[0]
@@ -115,6 +124,12 @@ func _market() -> void:
 		n.patrol_speed = f[2]
 		n.patrol_pause = 1.2
 		n.patrol_poses = PackedStringArray(["stand", "stand"])
+		if i == 1:
+			n.patrol.insert(0, Vector3(COUNTER.x - a.x, 0, COUNTER.y - a.y))
+			n.patrol.insert(1, Vector3(19.45 - a.x, 0, 4.4 - a.y))
+			n.patrol_faces = PackedFloat32Array([180])
+			n.patrol_pauses = PackedFloat32Array([3.8, 0.0])
+			n.reached.connect(_at_counter)
 		add_child(n)
 		_walkers.append(n)
 		var s: Vector2 = SHELTER_SPOTS[i]
@@ -298,6 +313,12 @@ static func _shelter(walker: Npc, twin: Npc, out: bool, cover: bool) -> void:
 	twin.visible = out and covered
 
 
+func _at_counter(index: int) -> void:
+	if index == 0 and _seller.visible:
+		_walkers[1].gesture(true, 0.55)
+		_seller.gesture(false, 1.65)
+
+
 func walkers() -> Array[Npc]:
 	return _walkers
 
@@ -315,6 +336,7 @@ func step(delta: float) -> void:
 	var cover := Weather.sheltering(Weather.now(hour))
 	for i in _walkers.size():
 		_shelter(_walkers[i], _sheltering[i], i < n, cover)
+	_seller.visible = n > 0
 	var sit := shade_sitters(hour)
 	for s in _sitters:
 		s.visible = sit

@@ -78,7 +78,7 @@ func _ready() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
 	col.add_child(UiStyle.rule())
-	_hints = UiStyle.label("", 18, UiStyle.MUTED)
+	_hints = UiStyle.label("", 22, UiStyle.TEXT)
 	Keys.bind(_hints, "UI_GOALS_KEYS")
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_hints)
@@ -353,7 +353,15 @@ func _map() -> void:
 	m.name = "Map"
 	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(m)
-	var note := UiStyle.label(tr("UI_MAP_NOTE"), 20, UiStyle.TEXT)
+	var legend := PackedStringArray([tr("UI_MAP_NOTE")])
+	var ids := MapView.active_ids(Game.quests)
+	for i in ids.size():
+		var id := ids[i]
+		var key: String = Quests.LIST[id].item
+		legend.append("%d · %s%s" % [i + 1, "↩ " if Game.quest_ready(id) else "", tr(key)])
+	var note := UiStyle.label("     ".join(legend), 23, UiStyle.TEXT)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = CARD.x - 100
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(note)
 
