@@ -80,17 +80,24 @@ static func pasture() -> Vector3:
 
 
 func _ready() -> void:
-	_field()
-	_ridges()
-	_kurgans()
-	_grass()
-	_near()
-	_flock()
+	Baked.into(self, "steppe", _land)
+	if Baked.record_to == "":
+		_flock()
+
+
+func _land() -> Node3D:
+	var land := Node3D.new()
+	_field(land)
+	_ridges(land)
+	_kurgans(land)
+	_grass(land)
+	_near(land)
+	return land
 
 
 ## The plain west of town is straw, not lawn: one terrain-following sheet recolours
 ## it from the terrace edge to the fog, and everything else stands on top of it.
-func _field() -> void:
+func _field(land: Node = self) -> void:
 	var kit := MeshKit.new()
 	var x := FIELD_FROM
 	while x > FIELD_TO:
@@ -110,12 +117,12 @@ func _field() -> void:
 					Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z), Vector2(d.x, d.z)]))
 			z += FIELD_CELL
 		x -= FIELD_CELL
-	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Field")))
+	land.add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Field")))
 
 
 ## Long ridges on the skyline: a unit dome scaled wide and low, so the steppe rolls
 ## the way it does in the distance instead of ending in a flat line.
-func _ridges() -> void:
+func _ridges(land: Node3D) -> void:
 	for r: Array in RIDGES:
 		var k := MeshKit.new()
 		k.lathe("distant_land", PackedVector2Array([
@@ -124,7 +131,7 @@ func _ridges() -> void:
 		var n := k.build("Ridge")
 		n.scale = Vector3(r[2] * 0.5, r[4], r[3] * 0.5)
 		n.position = Vector3(r[0], Topo.terrain(r[0], r[1]) - 0.6, r[1])
-		add_child(n)
+		land.add_child(n)
 
 
 ## Keep the crown level and let the apron follow the local slope.
@@ -161,7 +168,7 @@ static func _bank(kit: MeshKit, at: Vector3, r: float, h: float) -> void:
 		outer = ring
 
 
-func _kurgans() -> void:
+func _kurgans(land: Node = self) -> void:
 	var kit := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5480
@@ -190,7 +197,7 @@ func _kurgans() -> void:
 			var to_town := Vector2(Topo.HILL_CENTER.x - k[0], Topo.HILL_CENTER.y - k[1])
 			Props.stone_woman(kit, top, atan2(-to_town.x, -to_town.y))
 	var root := kit.build("Kurgans")
-	add_child(root)
+	land.add_child(root)
 	# the Royal Kurgan's pocket brings some of them in reach: walk over, not into
 	root.add_child(District.trimesh_body((root.get_node("Mesh") as MeshInstance3D).mesh, &"dirt"))
 
@@ -210,7 +217,7 @@ static func _tuft(kit: MeshKit, p: Vector3, s: float, yaw: float, shade: float) 
 ## The steppe near the hill, where the eye is: thick grass in two shades of
 ## straw, dry bushes, stones in the grass. Nothing collides; its own rng, so the
 ## tufts, mounds and flock before it stay where they were.
-func _near() -> void:
+func _near(land: Node3D) -> void:
 	var kit := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5481
@@ -240,7 +247,7 @@ func _near() -> void:
 		kit.color = Color(0.85, 0.83, 0.78)
 		kit.blob("rock", Vector3(x, Topo.terrain(x, z) + rad * 0.2, z), Vector3(rad * 1.3, rad * 0.6, rad), 0.3, rng)
 	kit.color = Color.WHITE
-	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("NearSteppe")))
+	land.add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("NearSteppe")))
 
 
 ## Whether (x, z) is open steppe: not on the hill's terrace or the park, not on
@@ -258,7 +265,7 @@ static func _open(x: float, z: float) -> bool:
 
 ## Dry grass: crossed blades, batched into one mesh. At this distance they read as
 ## speckles, which is exactly what a steppe does.
-func _grass() -> void:
+func _grass(land: Node3D) -> void:
 	var kit := MeshKit.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -284,7 +291,7 @@ func _grass() -> void:
 			var a2 := a + PI * 0.5
 			var d2 := Vector3(cos(a2), 0, sin(a2)) * w
 			k.quad("steppe_sway", p - d2, p + d2, p + d2 + up, p - d2 + up, BLADE_UV)
-	add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Grass")))
+	land.add_child(preload("res://scripts/world/world.gd").shadowless(kit.build("Grass")))
 
 
 func _flock() -> void:

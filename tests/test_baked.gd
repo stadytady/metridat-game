@@ -8,6 +8,7 @@ const OUT := "user://test_baked/"
 const NODES := {
 	"terrain": "res://scripts/world/terrain.gd",
 	"flora": "res://scripts/world/flora.gd",
+	"steppe": "res://scripts/world/steppe.gd",
 }
 
 

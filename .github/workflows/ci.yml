@@ -31,6 +31,12 @@ jobs:
         run: |
           tools/install-godot.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check release metadata against project.godot
+        run: |
+          version=$(sed -n 's/^config\/version="\([0-9.]*\)"$/\1/p' project.godot)
+          test -n "$version"
+          grep -Fq "releases/tag/v$version)" README.md
+          grep -Fq "**New in v$version**" .github/workflows/release.yml
       - name: Unit tests, QA scenarios and scripted walkthrough
         run: tools/check.sh
       - name: QA report (index.html, JSON, console log)
@@ -98,6 +104,11 @@ jobs:
           if-no-files-found: error
       - name: Assemble Pages site
         run: tools/site.sh
+      - name: Open Web export in Chrome and wait for the title
+        timeout-minutes: 5
+        run: |
+          npm install --prefix "$RUNNER_TEMP/web-smoke" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          NODE_PATH="$RUNNER_TEMP/web-smoke/node_modules" node tools/web_smoke.cjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/site
@@ -105,7 +116,7 @@ jobs:
   pages:
     # Needs Settings -> Pages -> Source: GitHub Actions (enabled once by the owner).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [export, test]
+    needs: [export, test, screenshots, qa-report]
     runs-on: ubuntu-24.04
     permissions:
       pages: write
@@ -150,6 +161,7 @@ jobs:
       - name: Render viewpoints with Forward+ (lavapipe)
         run: |
           godot --headless --path . --import >/dev/null 2>&1 || true
+          set -o pipefail
           tools/shots.sh build/shots --shard=${{ matrix.shard }}/2 | grep -E 'shot|perf'
       - uses: actions/upload-artifact@v4
         with:
@@ -222,9 +234,15 @@ jobs:
         with:
           pattern: panticapaeum-qa-shots-*
           merge-multiple: true
-          path: build/qa
+          path: build/rendered
       - name: Rebuild the report with the frames in it
-        run: python3 tools/qa_report.py build/qa
+        run: |
+          test -s build/qa/expected.txt
+          for name in $(cat build/qa/expected.txt); do
+            test -s "build/rendered/scenario_$name.json"
+          done
+          cp -r build/rendered/. build/qa/
+          python3 tools/qa_report.py build/qa --strict
       - uses: actions/upload-artifact@v4
         with:
           name: panticapaeum-qa-report-full

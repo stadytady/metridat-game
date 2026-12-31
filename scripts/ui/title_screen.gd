@@ -325,6 +325,8 @@ func _play_intro() -> void:
 	_intro.tween_property(_sub, "modulate:a", 1.0, 0.6)
 	_intro.tween_property(_menu, "modulate:a", 1.0, 0.5)
 	_intro.tween_callback(_mark.queue_redraw)
+	if OS.has_feature("web"):
+		_intro.tween_callback(func() -> void: print("PANTICAPAEUM_TITLE_READY"))
 
 
 func _set_grow(v: float) -> void:

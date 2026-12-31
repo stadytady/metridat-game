@@ -50,10 +50,14 @@ func _build() -> Node3D:
 	var patch := FastNoiseLite.new()
 	patch.seed = 21
 	patch.frequency = 0.03
-	var kit := MeshKit.new()
+	# Keep a buffer beyond the playable walls and the Royal Kurgan.
+	var near := MeshKit.new()
+	var far := MeshKit.new()
 	var nx := xs.size()
 	for j in zs.size() - 1:
 		for i in nx - 1:
+			var distant := xs[i + 1] <= -240 or xs[i] >= 150 or zs[j + 1] <= -150 or zs[j] >= 150
+			var kit := far if distant else near
 			var p00 := Vector3(xs[i], h[j * nx + i], zs[j])
 			var p10 := Vector3(xs[i + 1], h[j * nx + i + 1], zs[j])
 			var p01 := Vector3(xs[i], h[(j + 1) * nx + i], zs[j + 1])
@@ -74,8 +78,13 @@ func _build() -> Node3D:
 						Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z))
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
-	mi.mesh = kit.commit()
+	mi.mesh = near.commit()
 	root.add_child(mi)
+	var horizon := MeshInstance3D.new()
+	horizon.name = "DistantTerrain"
+	horizon.mesh = far.commit()
+	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(horizon)
 	var body := StaticBody3D.new()
 	body.name = "Collision"
 	body.set_meta(&"surface", &"dirt")

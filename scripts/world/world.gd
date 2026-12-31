@@ -48,7 +48,7 @@ func _tune() -> void:
 	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null or mi.visibility_range_end > 0.0:
 			continue
-		if mi.get_aabb().size.length() > SMALL_SIZE or _glows(mi):
+		if not mi.is_in_group("small_props") and (mi.get_aabb().size.length() > SMALL_SIZE or _glows(mi)):
 			continue
 		mi.visibility_range_end = SMALL_RANGE
 		mi.visibility_range_end_margin = 4.0

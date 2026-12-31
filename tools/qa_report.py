@@ -2,14 +2,15 @@
 """QA report: one HTML page from the JSON the test run leaves in a folder.
 
     python3 tools/qa_report.py build/qa        # writes build/qa/index.html
+    python3 tools/qa_report.py build/qa --strict  # fail on incomplete results or missing frames
 
 Reads unit.json (tests/run_tests.gd --json), scenario_*.json (one per QA
 scenario, tests/qa/qa_runner.gd) and walkthrough.json (--walkthrough --qa-out).
 Whatever is missing is shown as not run. Failures and engine errors come first;
 then the slowest tests and walkthrough steps, so a run that got slower shows.
 No third-party packages: the page is plain HTML with its styles inline and
-opens from the CI artifact as is. Exit code 0 always: the run's own exit code
-says pass or fail, the report only shows why.
+opens from the CI artifact as is. By default the run determines the exit code.
+With --strict a failed report or a missing screenshot fails the command.
 """
 
 import glob
@@ -213,6 +214,14 @@ def main():
     with open(out, "w", encoding="utf-8") as f:
         f.write(page)
     print(f"qa report: {out} ({'PASS' if all_ok else 'FAIL'})")
+
+    if "--strict" in sys.argv:
+        for scenario in scenarios:
+            for frame in scenario.get("shots", []):
+                if not os.path.isfile(os.path.join(root, frame)):
+                    sys.exit(f"Missing frame {frame}")
+        if not all_ok:
+            sys.exit(1)
 
 
 if __name__ == "__main__":
