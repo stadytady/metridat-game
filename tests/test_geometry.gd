@@ -221,3 +221,14 @@ func test_hull_is_closed_below_the_sheer() -> void:
 			if not (sheer.has(ends[0]) and sheer.has(ends[1])):
 				open += 1
 	check(open == 0, "hull has %d open edges below the sheer" % open)
+
+
+func test_beached_boat_is_unloaded_before_repair() -> void:
+	var landed := Props.build("boat").commit()
+	var repair := MeshKit.new()
+	Props.boat(repair, Props.BoatUse.REPAIR)
+	var empty := repair.commit()
+	for mat: String in ["fish", "net"]:
+		check(not MeshKit.vertices_of(landed, mat).is_empty(), "missing gear " + mat)
+		check(MeshKit.vertices_of(empty, mat).is_empty(), "loose gear under upturned boat")
+	check(empty.get_aabb().position.y < -0.06, "no repair on exposed keel")

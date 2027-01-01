@@ -59,3 +59,34 @@ func test_the_party_is_on_the_street() -> void:
 	var street := Vector3(T.SYMPOSIUM_X, front.y, Topo.street_z(T.SYMPOSIUM_X))
 	check(absf(front.distance_to(street) - (Topo.STREET_HALF + 0.2)) < 0.05, "the party's door is not on the street's edge")
 	check((street - front).normalized().dot(toward) > 0.99, "the door faces away from the street")
+
+
+func test_oar_blades_dip_on_the_drive_and_clear_on_return() -> void:
+	for side: float in [-1, 1]:
+		var drive := T.oar_axis(side, PI / 2)
+		var recovery := T.oar_axis(side, 3 * PI / 2)
+		check(Props.THOLE.y + drive.y * 1.58 < 0.18, "blade misses the water")
+		check(Props.THOLE.y + recovery.y * 1.84 > 0.28, "blade drags on recovery")
+		check(T.oar_axis(side, 0).x > T.oar_axis(side, PI).x, "blade pulls the wrong way")
+		for i in 32:
+			var axis := T.oar_axis(side, i * TAU / 32)
+			check(axis.is_normalized() and axis.z * side > 0.8, "oar no longer points outboard")
+
+
+func test_rower_keeps_both_grips_on_a_rolling_boat() -> void:
+	var day := T.new()
+	var boat := Node3D.new()
+	Engine.get_main_loop().root.add_child(boat)
+	boat.rotation = Vector3(0.18, -1.32, -0.23)
+	var crew := day._crew(boat, 0)
+	var miss := 0.0
+	for i in 48:
+		T._row(crew, i * TAU / 48)
+		for j in 2:
+			var elbow: Node3D = crew.joints.r_elbow if j == 0 else crew.joints.l_elbow
+			var hand := elbow.to_global(Vector3.DOWN * 0.28)
+			var grip: Vector3 = crew.oars[j].to_global(Vector3(-0.61, 0, 0))
+			miss = maxf(miss, grip.distance_to(hand))
+	check(miss < 0.01, "hand misses the grip by %.3f m" % miss)
+	boat.free()
+	day.free()

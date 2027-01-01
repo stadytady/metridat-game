@@ -555,20 +555,143 @@ static func mould(kit: MeshKit) -> void:
 	kit.xform = Transform3D.IDENTITY
 
 
-## Small open fishing boat, bow along +x, keel at y = 0: the ship's hull in
-## small, open, with stem and stern posts, two thwarts and the oars shipped.
-static func boat(kit: MeshKit) -> void:
-	var sec := hull(kit, 4.6, 0.82, 0.42, 0.14, 0.32, 11, "hull", "wood", "wood", 0.06)
-	var bow: Array = sec[-1]
-	var stern: Array = sec[0]
-	beam_chain(kit, "hull", [Vector3(bow[0] - 0.15, 0.0, 0), Vector3(bow[0] + 0.12, bow[3] * 0.6, 0), Vector3(bow[0] + 0.18, bow[3] + 0.15, 0)], 0.09)
-	beam_chain(kit, "hull", [Vector3(stern[0] + 0.15, 0.0, 0), Vector3(stern[0] - 0.1, stern[3] * 0.6, 0), Vector3(stern[0] - 0.14, stern[3] + 0.1, 0)], 0.09)
-	for x: float in [-0.9, 0.6]:
+## The fishing boats share a frame, but loose gear stays ashore during repairs.
+enum BoatUse { LANDED, REPAIR, ROWING }
+const THOLE := Vector3(-0.15, 0.63, 0.81)
+const ROW_SEAT := Vector3(0.27, 0.48, 0)
+
+
+static func boat(kit: MeshKit, use := BoatUse.LANDED, blue := false) -> void:
+	var sec := hull(kit, 4.6, 0.82, 0.42, 0.14, 0.32, 11, "hull", "wood", "wood", 0.062)
+	var paint := Color("#2a7791") if blue else Color("#c94327")
+	var detail := use != BoatUse.ROWING
+	kit.box("hull", Vector3(0, 0.008, 0), Vector3(4.54, 0.083, 0.092), [])
+	for side: float in [-1, 1]:
+		var end := Vector3(side * 2.3, 0, 0)
+		beam_chain(kit, "hull", [end - Vector3.RIGHT * side * 0.1, end + Vector3(side * 0.08, 0.48, 0),
+				end + Vector3(side * 0.14, 0.88, 0), end + Vector3(side * 0.095, 0.99, 0)], 0.105)
+		kit.color = paint
+		kit.box("fleece", end + Vector3(side * 0.12, 0.91, 0), Vector3(0.128, 0.09, 0.125), [])
+		kit.color = Color.WHITE
+		kit.box("basket", end + Vector3(side * 0.13, 0.815, 0), Vector3(0.126, 0.065, 0.12), [])
+		# The stem knees bridge the rising post and the last frame.
+		for flank: float in [-1, 1]:
+			beam_chain(kit, "wood", [end + Vector3(side * 0.11, 0.74, 0),
+					end + Vector3(-side * 0.13, 0.79, flank * 0.12)], 0.069)
+		for i in sec.size() - 1:
+			var a: Array = sec[i]
+			var b: Array = sec[i + 1]
+			var lower := Vector3(a[0], a[2], side * a[1] * 0.82)
+			var upper := Vector3(a[0], a[3], side * a[1])
+			var next_low := Vector3(b[0], b[2], side * b[1] * 0.82)
+			var next_top := Vector3(b[0], b[3], side * b[1])
+			var out := Vector3(0, 0, side * 0.023)
+			# Strakes follow the changing flare of each frame.
+			for band in (3 if detail else 2):
+				var u: float = [0.64, 0.54, 0.24][band]
+				var v: float = [0.91, 0.61, 0.29][band]
+				kit.color = [paint, Color("#ffde99"), Color("#593726")][band]
+				var p := lower.lerp(upper, u) + out
+				var q := next_low.lerp(next_top, u) + out
+				var r := next_low.lerp(next_top, v) + out
+				var s := lower.lerp(upper, v) + out
+				if side > 0:
+					kit.quad("fleece", p, q, r, s)
+				else:
+					kit.quad("fleece", q, p, s, r)
+			kit.color = Color.WHITE
+			if i > 0 and detail:
+				beam_chain(kit, "hull", [Vector3(a[0], 0.052, 0), lower - out, upper - out * 2], 0.045)
+				kit.box("basket", upper - Vector3.UP * 0.014, Vector3(0.058, 0.077, 0.085), [])
+		# Painted eye on the broad forward plank, tucked below the colour band.
+		if use != BoatUse.REPAIR:
+			for layer in 3:
+				var rim := PackedVector3Array()
+				var radius: Vector2 = [Vector2(0.176, 0.094), Vector2(0.152, 0.073), Vector2(0.062, 0.062)][layer]
+				for j in 10:
+					var a := side * j * TAU / 10
+					var x := 1.65 + radius.x * cos(a)
+					var w := hull_width(sec, x)
+					var y := 0.465 + radius.y * sin(a) + 0.14 * (x - 1.65)
+					var z := w.x * (1.0 - 0.18 * (w.y - y) / (w.y - 0.31))
+					rim.append(Vector3(x, y, side * (z + 0.025 + layer * 0.009)))
+				kit.color = Color("#ffdf9a") if layer == 1 else Color("#321e1c")
+				for j in range(1, 9):
+					kit.tri("fleece", rim[0], rim[j], rim[j + 1], Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN)
+			kit.color = Color.WHITE
+			var peg := Vector3(THOLE.x, 0.605, THOLE.z * side)
+			kit.box("wood", peg, Vector3(0.05, 0.19, 0.048), [])
+			kit.box("basket", peg - Vector3.UP * 0.018, Vector3(0.067, 0.05, 0.074), [])
+	if use == BoatUse.REPAIR:
+		# A fresh scarf on the exposed keel, fixed with two pairs of pegs.
+		kit.box("wood", Vector3(-0.25, -0.035, 0), Vector3(0.83, 0.054, 0.15), [])
+		for x: float in [-0.55, 0.05]:
+			for side: float in [-1, 1]:
+				kit.box("hull", Vector3(x, -0.063, side * 0.044), Vector3(0.029, 0.012, 0.029), [])
+		return
+	# Raised floorboards keep the bilge below the fisherman's feet.
+	for i in range(-3, 4):
+		var length := 3.5 - 0.095 * i * i
+		kit.color = Color.WHITE if i % 2 == 0 else Color(0.80, 0.76, 0.69)
+		kit.box("wood", Vector3(0, 0.205, i * 0.131), Vector3(length, 0.041, 0.126), [])
+	kit.color = Color.WHITE
+	for x: float in [-0.96, ROW_SEAT.x, 1.24]:
 		var w := hull_width(sec, x)
-		kit.box("wood", Vector3(x, w.y - 0.12, 0), Vector3(0.2, 0.05, w.x * 1.9), [])
-	for s: float in [1.0, -1.0]:
-		beam_chain(kit, "wood", [Vector3(-1.7, 0.42, 0.18 * s), Vector3(1.9, 0.5, 0.3 * s)], 0.05)
-		kit.box("wood", Vector3(1.75, 0.5, 0.3 * s), Vector3(0.5, 0.025, 0.13), [])
+		kit.box("wood", Vector3(x, ROW_SEAT.y - 0.03, 0), Vector3(0.245, 0.06, w.x * 1.88), [])
+		if detail:
+			kit.box("basket", Vector3(x, ROW_SEAT.y - 0.023, 0), Vector3(0.052, 0.055, w.x * 1.76), [])
+		for side: float in [-1, 1]:
+			kit.box("hull", Vector3(x, 0.482, (w.x - 0.13) * side), Vector3(0.04, 0.04, 0.04), [])
+	if detail:
+		_shipped_gear(kit)
+
+
+static func _shipped_gear(kit: MeshKit) -> void:
+	var frame := kit.xform
+	for side: float in [-1, 1]:
+		kit.xform = frame * Transform3D(Basis(Vector3.UP, side * 0.045), Vector3(-0.37, 0.51, side * 0.36))
+		boat_oar(kit)
+	kit.xform = frame
+	# A loop of hemp on the forward thwart and a folded net in the stern.
+	var coil := []
+	for i in 31:
+		var r := 0.062 + i * 0.0034
+		var a := i * TAU / 10
+		coil.append(Vector3(1.24 + cos(a) * r * 0.72, 0.496 + 0.005 * sin(a * 2), 0.04 + r * sin(a)))
+	beam_chain(kit, "basket", coil, 0.019)
+	for j in 5:
+		var z := (j - 2.5) * 0.117
+		var y := 0.335 + 0.06 * cos(j * 2.7)
+		var a := Vector3(-1.54, y, z)
+		var b := Vector3(-1.05, 0.555 + 0.06 * cos(j * 2.7), z)
+		var c := Vector3(-1.05, 0.555 + 0.06 * cos((j + 1) * 2.7), z + 0.117)
+		var d := Vector3(-1.54, c.y - 0.22, z + 0.117)
+		kit.quad("net", a, d, c, b)
+		beam_chain(kit, "basket", [b, c], 0.018)
+		kit.box("fleece" if j % 2 == 0 else "basket", b, Vector3(0.072, 0.054, 0.06), [])
+	kit.lathe("basket", [Vector2(0.136, 0), Vector2(0.19, 0.23), Vector2(0.198, 0.26)], 9,
+			Vector3(-0.46, 0.226, 0), 2, true, "hull", true)
+	beam_chain(kit, "basket", [Vector3(-0.46, 0.47, -0.19), Vector3(-0.46, 0.64, -0.105),
+			Vector3(-0.46, 0.64, 0.105), Vector3(-0.46, 0.47, 0.19)], 0.024)
+	for i in 3:
+		var s := 1.0 if i % 2 == 0 else -1.0
+		var p := Vector3(-0.46, 0.498 + i * 0.006, (i - 1) * 0.077)
+		kit.box("fish", p, Vector3(0.24, 0.04, 0.063), [])
+		kit.box("fish", p + Vector3(0.137 * s, 0, 0), Vector3(0.043, 0.024, 0.083), [])
+		kit.box("hull", p - Vector3(0.091 * s, -0.022, 0), Vector3(0.016, 0.01, 0.016), [])
+
+
+## Local +X points outboard. The origin sits against the thole pin.
+static func boat_oar(kit: MeshKit) -> void:
+	kit.box("wood", Vector3(0.37, 0, 0), Vector3(2.22, 0.049, 0.049), [])
+	kit.box("basket", Vector3(-0.62, 0, 0), Vector3(0.23, 0.055, 0.055), [])
+	kit.box("hull", Vector3.ZERO, Vector3(0.16, 0.059, 0.06), [])
+	kit.box("wood", Vector3(1.58, 0, 0), Vector3(0.51, 0.035, 0.15), [])
+	kit.box("wood", Vector3(1.48, 0, 0), Vector3(0.39, 0.05, 0.044), [])
+	kit.color = Color("#c54d24")
+	kit.box("fleece", Vector3(1.708, 0, 0), Vector3(0.063, 0.041, 0.154), [])
+	kit.color = Color.WHITE
+	kit.box("hull", Vector3(1.78, 0, 0), Vector3(0.045, 0.042, 0.156), [])
 
 
 ## Net weights: pierced clay discs cut from broken pots, and two pyramidal
