@@ -102,6 +102,9 @@ func _ready() -> void:
 	spawn_inspectable("net_sinkers", Vector3(SINKERS.x, ground(SINKERS) + 0.36, SINKERS.y), 20.0)
 	spawn_inspectable("salt_fish", Vector3(SALT_JAR.x, ground(SALT_JAR), SALT_JAR.y), -60.0)
 	_salter()
+	_unload()
+	_repair()
+	_casting()
 
 
 ## The drying rack: two poles and a bar, and a net thrown over the bar. It
@@ -452,7 +455,7 @@ static func cormorant_rock_tops() -> Array[Vector3]:
 
 func _cormorant_rocks(kit: MeshKit, rng: RandomNumberGenerator) -> void:
 	for top: Vector3 in cormorant_rock_tops():
-		kit.blob("rock", top - Vector3(0, 0.3, 0), Vector3(0.8, 0.34, 0.65), 0.15, rng)
+		CoastRock.build(kit, top - Vector3.UP * 0.46, Vector3(0.8, 0.46, 0.65), rng, true)
 
 
 func _cormorants() -> void:
@@ -494,7 +497,127 @@ func _make_longline() -> void:
 	add_child(_longline)
 
 
+var _runner: Npc
+var _load_basket: Node3D
+var _delivery: Node3D
+
+
+func _unload() -> void:
+	_runner = NPC.new()
+	_runner.name = "CatchRunner"
+	_runner.npc_id = "catch_runner"
+	_runner.name_key = "BARK_WHO_PORTER"
+	_runner.look = {"cloth": "chiton_blue", "beard": 1}
+	_runner.solid = false
+	_runner.talkable = false
+	_runner.stops_for_player = false
+	_runner.follow_ground = true
+	_runner.position = on_ground(69.25, 17.65, 0)
+	_runner.patrol = PackedVector3Array([Vector3.ZERO, Vector3(-2.2, 0, 1.05), Vector3(-5.4, 0, 4.7), Vector3(-2.2, 0, 1.05)])
+	_runner.patrol_poses = PackedStringArray(["pick", "stand", "pick", "stand"])
+	_runner.patrol_pauses = PackedFloat32Array([2.4, 0, 1.6, 0])
+	_runner.patrol_faces = PackedFloat32Array([0, NAN, 180])
+	_runner.patrol_speed = 1.05
+	add_child(_runner)
+	var kit := MeshKit.new()
+	kit.lathe("basket", [Vector2(0.16, 0), Vector2(0.22, 0.21), Vector2(0.23, 0.24)], 10, Vector3.ZERO, 2, true, "basket")
+	for i in 4:
+		kit.box("fish", Vector3(0, 0.25, -0.12 + i * 0.08), Vector3(0.27, 0.05, 0.066))
+		kit.box("fish", Vector3(-0.15, 0.25, -0.12 + i * 0.08), Vector3(0.05, 0.03, 0.085))
+	for side: float in [-1, 1]:
+		Props.beam_chain(kit, "basket", [Vector3(side * 0.21, 0.21, -0.08), Vector3(side * 0.25, 0.26, 0), Vector3(side * 0.21, 0.21, 0.08)], 0.034)
+	_load_basket = kit.build("FreshCatch")
+	_runner.joints.chest.add_child(_load_basket)
+	_load_basket.position = Vector3(0, 0.17, -0.39)
+	_delivery = _load_basket.duplicate()
+	_delivery.position = on_ground(69.25, 17.25)
+	add_child(_delivery)
+	_load_basket.hide()
+	_runner.departed.connect(func(i: int) -> void:
+		if i == 0:
+			_runner.carrying = true
+			_load_basket.show()
+			_delivery.hide())
+	_runner.reached.connect(func(i: int) -> void:
+		if i == 0 or i == 2:
+			_runner.carrying = false
+			_load_basket.hide()
+			_delivery.position = on_ground(69.25, 17.25) if i == 0 else on_ground(63.85, 22.85)
+			_delivery.show())
+
+
+var _wright: Npc
+const REPAIR := Vector2(69.25, 11.6)
+
+
+func _repair() -> void:
+	var bench := MeshKit.new()
+	var y := Topo.mesh_height(REPAIR)
+	var at := Vector3(REPAIR.x, y, REPAIR.y)
+	var bare := MeshKit.new()
+	Props.boat(bare, Props.BoatUse.REPAIR, true)
+	var boat := bare.build("UpturnedBoat")
+	boat.transform = Transform3D(Basis(Vector3.RIGHT, PI).scaled(Vector3.ONE * 0.73), at + Vector3.UP * 0.95)
+	add_child(boat)
+	var shade := Arch.market_canopy()
+	shade.name = "Sailcloth"
+	shade.position = at
+	shade.scale = Vector3(1.14, 0.94, 1.24)
+	var fabric := shade.material_override as ShaderMaterial
+	fabric.set_shader_parameter("albedo_tex", (Mats.get_mat("sail") as ShaderMaterial).get_shader_parameter("albedo_tex"))
+	fabric.set_shader_parameter("tint", Color("#769999"))
+	add_child(shade)
+	for side: float in [-1, 1]:
+		for z: float in [-0.95, 0.75]:
+			var p := at + Vector3(side * 1.71, 0, z * 1.24)
+			var roof := y + (2.3 + (1.05 - z) * 0.5 / 2.2) * 0.94
+			var foot := Topo.mesh_height(Vector2(p.x, p.z)) - 0.08
+			bench.box("wood", Vector3(p.x, (foot + roof) * 0.5, p.z), Vector3(0.086, roof - foot + 0.16, 0.086), [])
+			bench.box("basket", Vector3(p.x, roof - 0.09, p.z), Vector3(0.106, 0.15, 0.106), [])
+		var support := at + Vector3(side * 1.01, 0.456, 0)
+		bench.box("wood", support, Vector3(0.16, 0.1, 1.58), [])
+		for z: float in [-0.62, 0.62]:
+			var top := support + Vector3(0, 0, z)
+			var foot := Topo.mesh_height(Vector2(top.x, top.z)) - 0.05
+			bench.box("wood", Vector3(top.x, (foot + top.y) * 0.5, top.z), Vector3(0.12, top.y - foot, 0.15))
+		# Two ruts continue from the trestles down to the sea.
+		for i in 12:
+			var p := Vector2(at.x + 1.45 + i * 0.26, at.z + side * 0.36)
+			var q := p + Vector2(0.26, 0)
+			bench.color = Color(0.57, 0.51, 0.44)
+			Props.beam_chain(bench, "sand", [Vector3(p.x, Topo.mesh_height(p) - 0.023, p.y), Vector3(q.x, Topo.mesh_height(q) - 0.023, q.y)], 0.076)
+		bench.color = Color.WHITE
+	bench.add_collider(at + Vector3.UP * 0.61, Vector3(3.12, 0.68, 1.08))
+	var seat := at + Vector3(0, 0, 0.95)
+	seat.y = Topo.mesh_height(Vector2(seat.x, seat.z))
+	bench.box("wood", seat + Vector3.UP * 0.19, Vector3(0.36, 0.38, 0.32))
+	add_child(bench.build("Slipway"))
+	_wright = NPC.new()
+	_wright.name = "Boatwright"
+	_wright.npc_id = "boatwright"
+	_wright.talkable = false
+	_wright.solid = false
+	_wright.look = {"cloth": "chiton_ochre", "beard": 2, "hair": 1}
+	_wright.position = seat
+	_wright.pose = "strike"
+	add_child(_wright)
+	var mallet := MeshKit.new()
+	mallet.box("wood", Vector3(0, -0.28, -0.14), Vector3(0.035, 0.035, 0.32), [])
+	mallet.box("hull", Vector3(0, -0.28, -0.29), Vector3(0.092, 0.15, 0.083), [])
+	_wright.joints.r_elbow.add_child(mallet.build("Mallet"))
+	process_priority = 1
+
+
 func _process(_delta: float) -> void:
+	var atm := get_parent().get_node_or_null("Atmosphere")
+	var hour: float = atm.t if atm else Game.time_target()
+	Weather.duty(_wright, hour < DayCycle.LAMPS_ON, Weather.storm_on(Weather.now(hour)))
+	if _wright.visible:
+		var sw := Mint.swing(Mint.hammer_lift(Sea.clock * 0.83) * 0.63)
+		for joint: String in sw:
+			(_wright.joints[joint] as Node3D).rotation_degrees = Figure.POSES.strike[joint] + sw[joint]
+	_cast_round(hour)
+	Weather.duty(_runner, hour < DayCycle.LAMPS_ON, Weather.storm_on(Weather.now(hour)))
 	var rigging := Game.quest_done("hook")
 	if rigging == _rigging:
 		return
@@ -507,3 +630,66 @@ func _process(_delta: float) -> void:
 
 func longline() -> Node3D:
 	return _longline
+
+
+var _caster: Npc
+var _cast_net: Node3D
+var _cast_line: Node3D
+
+
+func _casting() -> void:
+	var z := 22.0
+	var x := Sea.shore_x(z) - 1.48
+	_caster = NPC.new()
+	_caster.name = "NetFisher"
+	_caster.npc_id = "net_fisher"
+	_caster.solid = false
+	_caster.talkable = false
+	_caster.look = {"cloth": "chiton_dark", "beard": 1, "hair": 1}
+	_caster.position = Vector3(x, Topo.mesh_height(Vector2(x, z)), z)
+	_caster.rotation.y = -PI / 2
+	_caster.pose = "carry"
+	add_child(_caster)
+	var net := MeshKit.new()
+	var centre := Vector3(0, 0.19, 0)
+	for i in 16:
+		var a := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16)
+		var b := Vector3.RIGHT.rotated(Vector3.UP, (i + 1) * TAU / 16)
+		net.tri("net", centre, a, b, Vector2.ZERO, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		net.tri("net", centre, b, a, Vector2.ZERO, Vector2(b.x, b.z), Vector2(a.x, a.z))
+		net.box("lead", a, Vector3(0.055, 0.05, 0.055))
+		Props.beam_chain(net, "basket", [a, b], 0.024)
+	_cast_net = net.build("CastNet")
+	add_child(_cast_net)
+	var line := MeshKit.new()
+	line.box("basket", Vector3.UP * 0.5, Vector3(0.016, 1, 0.016))
+	_cast_line = line.build("HandLine")
+	add_child(_cast_line)
+
+
+func _cast_round(hour: float) -> void:
+	Weather.duty(_caster, hour < DayCycle.LAMPS_ON, Weather.storm_on(Weather.now(hour)))
+	var t := fposmod(Sea.clock, 13.0)
+	var camera := get_viewport().get_camera_3d()
+	var nearby := not camera or camera.global_position.distance_squared_to(_caster.position) < 3600
+	_cast_net.visible = _caster.visible and nearby and t < 10.0
+	_cast_line.visible = _cast_net.visible
+	if not _cast_net.visible:
+		return
+	var launch := clampf(t / 1.1, 0, 1)
+	var haul := smoothstep(5.2, 10.0, t)
+	var u := launch * (1.0 - haul)
+	var reach := sin(launch * PI) * 24.0 + sin(t * 7.0) * haul * 12.0
+	for arm: String in ["l_shoulder", "r_shoulder"]:
+		var joint: Node3D = _caster.joints[arm]
+		joint.rotation_degrees.x = Figure.POSES.carry[arm].x + reach
+	var start: Vector3 = _caster.joints.l_elbow.global_transform * Vector3(0, -0.3, 0)
+	var target := _caster.position + Vector3.RIGHT * 4.65
+	var at := start.lerp(target, u)
+	var surface := Sea.height_at(at.x, at.z)
+	at.y = maxf(surface - 0.08, lerpf(start.y, surface - 0.08, u)) + launch * (1.0 - launch) * 4.8
+	_cast_net.position = at
+	_cast_net.scale = Vector3.ONE * (0.08 + 1.25 * u * (1.0 - 0.64 * smoothstep(2, 7, t)))
+	var tip := at + Vector3.UP * _cast_net.scale.y * 0.19
+	_cast_line.transform = Props.align_y(start, tip)
+	_cast_line.scale.y = maxf(0.001, start.distance_to(tip))

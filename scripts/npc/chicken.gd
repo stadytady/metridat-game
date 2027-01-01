@@ -65,39 +65,56 @@ func _part(name: String, parent: Node3D, pos: Vector3) -> Node3D:
 func _mesh(parent: Node3D, kit: MeshKit) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = kit.commit()
+	if parent.name != "body":
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
 
 func _build() -> void:
-	var tail_mat := "rooster_tail" if rooster else feathers
+	var white := feathers == "hen_white"
+	var coat := Color.WHITE if white else Color("de934b")
+	var hackle := Color("ffae48") if rooster else coat
+	var wing_color := Color("a04326") if rooster else coat.darkened(0.13)
 	var body := _part("body", self, Vector3(0, 0.2, 0))
 	var k := MeshKit.new()
-	k.box(feathers, Vector3(0, 0.02, 0), Vector3(0.18, 0.17, 0.27), [])
-	k.box(feathers, Vector3(0, -0.07, -0.03), Vector3(0.14, 0.06, 0.18), [])  # breast
-	if rooster:  # tall, arched sickle feathers
-		k.box(tail_mat, Vector3(0, 0.16, 0.16), Vector3(0.05, 0.26, 0.1), [])
-		k.box(tail_mat, Vector3(0, 0.22, 0.24), Vector3(0.04, 0.12, 0.1), [])
-	else:
-		k.box(tail_mat, Vector3(0, 0.1, 0.15), Vector3(0.1, 0.13, 0.07), [])
+	Plumage.oval(k, Plumage.SLATE if rooster else coat, Vector3(0, 0.016, 0), Vector3(0.106, 0.114, 0.16))
+	for i in range(-2, 3):
+		var base := Vector3(i * 0.012, 0.046, 0.092)
+		var tip := Vector3(i * 0.025, 0.173-absf(i) * 0.024, 0.212)
+		if rooster:
+			tip.y += 0.076
+			var tint := Plumage.TEAL if i % 2 else Plumage.SLATE
+			Plumage.shaft(k, tint, base, tip, 0.036, 0.019)
+			var bend := tip + Vector3(0, -0.013, 0.058)
+			Plumage.shaft(k, tint, tip, bend, 0.02, 0.014)
+			Plumage.shaft(k, tint, bend, bend + Vector3(0, -0.089, 0.043), 0.015, 0.002)
+		else:
+			Plumage.shaft(k, wing_color, base, tip, 0.038, 0.016)
 	_mesh(body, k)
-	for s: float in [1.0, -1.0]:
-		var wing := _part("wing_l" if s < 0 else "wing_r", body, Vector3(0.095 * s, 0.07, 0))
+	for s: float in [1, -1]:
+		var wing := _part("wing_l" if s < 0 else "wing_r", body, Vector3(0.084 * s, 0.064, 0))
 		var wk := MeshKit.new()
-		wk.box(feathers, Vector3(0.012 * s, -0.04, 0.02), Vector3(0.025, 0.11, 0.2), [])
+		Plumage.oval(wk, wing_color, Vector3(0.009 * s, -0.038, 0.006), Vector3(0.034, 0.068, 0.12), 0.15)
+		for j in 4:
+			Plumage.shaft(wk, Plumage.SLATE if rooster else coat, Vector3(0.016 * s, -0.019*j, 0.01),
+				Vector3(0.011 * s, -0.035 - 0.017*j, 0.147 - 0.018*j), 0.021, 0.008)
 		_mesh(wing, wk)
 		var leg := _part("leg_l" if s < 0 else "leg_r", self, Vector3(0.045 * s, 0.14, 0.01))
 		var lk := MeshKit.new()
-		lk.box("beak", Vector3(0, -0.07, 0), Vector3(0.022, 0.14, 0.022), [])
-		lk.box("beak", Vector3(0, -0.135, -0.03), Vector3(0.05, 0.012, 0.07), [])
+		lk.xform.origin.y = -0.14
+		Plumage.foot(lk, Plumage.GOLD, Vector3(0, 0.14, 0), false)
 		_mesh(leg, lk)
-	var neck := _part("neck", body, Vector3(0, 0.08, -0.11))
+	var neck := _part("neck", body, Vector3(0, 0.074, -0.098))
 	var nk := MeshKit.new()
-	nk.box(feathers, Vector3(0, 0.06, -0.01), Vector3(0.08, 0.13, 0.08), [])
-	nk.box(feathers, Vector3(0, 0.14, -0.03), Vector3(0.075, 0.07, 0.09), [])  # head
-	nk.box("beak", Vector3(0, 0.135, -0.09), Vector3(0.025, 0.02, 0.04), [])
-	var comb_h := 0.06 if rooster else 0.03
-	nk.box("comb", Vector3(0, 0.175 + comb_h / 2.0, -0.03), Vector3(0.015, comb_h, 0.07), [])
-	nk.box("comb", Vector3(0, 0.1, -0.075), Vector3(0.015, 0.035 if rooster else 0.02, 0.02), [])  # wattle
+	var head := Vector3(0, 0.127, -0.038)
+	Plumage.shaft(nk, hackle, Vector3(0, -0.037, 0), head, 0.082, 0.038)
+	Plumage.oval(nk, hackle, head, Vector3(0.05, 0.051, 0.059))
+	Plumage.shaft(nk, Plumage.GOLD, head + Vector3(0, -0.005, -0.039), head + Vector3(0, -0.019, -0.103), 0.021, 0.002)
+	Plumage.eyes(nk, head, 0.05, Plumage.GOLD)
+	for i in range(-1, 3):
+		var h := (0.055 if rooster else 0.028) - absf(i) * 0.007
+		Plumage.oval(nk, Plumage.RED, head + Vector3(0, 0.038, i * 0.021), Vector3(0.012, h, 0.016), 0.22)
+	Plumage.oval(nk, Plumage.RED, head + Vector3(0, -0.048, -0.043), Vector3(0.016, 0.035 if rooster else 0.021, 0.018))
 	_mesh(neck, nk)
 
 
@@ -223,8 +240,10 @@ func _animate() -> void:
 			neck_x = sin(q * 14.0) * 10.0  # the head bob
 		State.PECK:
 			var k := fposmod(q * 2.2, 1.0)
-			neck_x = -75.0 if k < 0.3 else 0.0
-			body_x = -18.0 if k < 0.3 else 0.0
+			var dip := smoothstep(0.0, 0.27, k) - smoothstep(0.32, 0.61, k)
+			neck_x = -78.0 * dip
+			body_x = -30.0 * dip
+			body_y -= 0.037 * dip
 		State.FLEE:
 			leg_x = sin(q * 30.0) * 45.0
 			wing_z = 40.0 + sin(q * 40.0) * 35.0

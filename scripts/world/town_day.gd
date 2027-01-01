@@ -62,6 +62,8 @@ var _party_door: MeshInstance3D
 var _party_sound: AudioStreamPlayer3D
 var _guest: Npc
 var _boats: Array[Node3D] = []
+var _crews: Array[Dictionary] = []
+var _stroke_tick := -1
 var _boat_dist: Array[float] = []
 var _dolphins: Array[Node3D] = []
 var _t := 0.0
@@ -103,6 +105,8 @@ func _market() -> void:
 	var y := Topo.AGORA_H
 	_seller = NPC.new()
 	_seller.name = "StallKeeper"
+	_seller.npc_id = "stall_keeper"
+	_seller.name_key = "BARK_LOCAL_SELLER"
 	_seller.solid = false
 	_seller.talkable = false
 	_seller.look = {"beard": 2, "cloth": "chiton_red", "hair": 1}
@@ -135,6 +139,9 @@ func _market() -> void:
 		var s: Vector2 = SHELTER_SPOTS[i]
 		var c: Npc = NPC.new()
 		c.name = "Sheltering%d" % i
+		if i == 0:
+			c.npc_id = "rain_neighbour"
+			c.name_key = "BARK_LOCAL_NEIGHBOUR"
 		c.talkable = false
 		c.solid = false
 		c.look = f[3]
@@ -257,10 +264,9 @@ func _strait() -> void:
 		var b := Node3D.new()
 		b.name = "Boat%d" % i
 		var kit := MeshKit.new()
-		Props.boat(kit)
-		# the fisherman at the oars: a figure would be a dot this far out, a hump is enough
-		kit.box("chiton_dark", Vector3(0.0, 0.55, 0.0), Vector3(0.3, 0.5, 0.3), [])
+		Props.boat(kit, Props.BoatUse.ROWING, i == 0)
 		b.add_child(kit.build("Hull"))
+		_crews.append(_crew(b, i))
 		add_child(b)
 		_boats.append(b)
 		_boat_dist.append(float(i) * 40.0)
@@ -275,6 +281,64 @@ func _strait() -> void:
 		d.add_child(kit.build("Body"))
 		add_child(d)
 		_dolphins.append(d)
+
+
+func _crew(boat: Node3D, index: int) -> Dictionary:
+	var rower := Node3D.new()
+	rower.name = "Rower"
+	rower.rotation.y = PI / 2
+	rower.position = Props.ROW_SEAT - Vector3.UP * (Figure.SEAT.sit - 0.1)
+	boat.add_child(rower)
+	var look := {"beard": 1 + index, "cloth": "chiton_ochre" if index == 0 else "chiton_blue", "hat": "pilos" if index == 0 else ""}
+	var joints := Figure.build(rower, "chiton", look)
+	Figure.apply_pose(joints, "sit")
+	var oars: Array[Node3D] = []
+	var kit := MeshKit.new()
+	Props.boat_oar(kit)
+	var mesh := kit.commit()
+	for s: float in [-1, 1]:
+		var oar := MeshInstance3D.new()
+		oar.mesh = mesh
+		oar.visibility_range_end = Figure.DRAW_RANGE
+		oar.visibility_range_end_margin = 4.0
+		oar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		oar.name = "Port" if s < 0 else "Starboard"
+		oar.position = Props.THOLE * Vector3(1, 1, s)
+		boat.add_child(oar)
+		oars.append(oar)
+	return {"joints": joints, "oars": oars}
+
+
+## The submerged blade travels aft. Both oars pivot at their own pin.
+static func oar_axis(side: float, phase: float) -> Vector3:
+	var x := 0.33 * cos(phase)
+	var y := -0.19 - 0.15 * sin(phase)
+	return Vector3(x, y, side * sqrt(1.0 - x * x - y * y))
+
+
+static func _row(crew: Dictionary, phase: float) -> void:
+	var joints: Dictionary = crew.joints
+	joints.chest.rotation.x = -0.32 - 0.30 * cos(phase)
+	joints.head.rotation.x = -0.12 - joints.chest.rotation.x * 0.5
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var axis := oar_axis(side, phase)
+		var oar: Node3D = crew.oars[i]
+		var normal := axis.cross(Vector3.UP).normalized()
+		var feather := smoothstep(-0.2, 0.45, sin(phase)) * PI * 0.5
+		oar.basis = Basis(axis, normal.cross(axis), normal) * Basis(Vector3.RIGHT, side * feather)
+		var shoulder: Node3D = joints.r_shoulder if i == 0 else joints.l_shoulder
+		var elbow: Node3D = joints.r_elbow if i == 0 else joints.l_elbow
+		var grip := oar.to_global(Vector3(-0.61, 0, 0))
+		# Solve the elbow from the two arm lengths and a fixed grip.
+		var delta := grip - shoulder.global_position
+		var reach := clampf(delta.length(), 0.03, 0.5799)
+		var along := (reach * reach + 0.3 * 0.3 - 0.28 * 0.28) / (2 * reach)
+		var bend := sqrt(maxf(0, 0.09 - along * along))
+		var guide := oar.get_parent_node_3d().global_basis * Vector3(0.35, -1, side * 0.65)
+		var upper := delta.normalized() * along + guide.slide(delta.normalized()).normalized() * bend
+		shoulder.global_basis = Basis(Quaternion(Vector3.DOWN, upper.normalized()))
+		elbow.global_basis = Basis(Quaternion(Vector3.DOWN, (grip - elbow.global_position).normalized()))
 
 
 ## Where a dolphin is at time t: [position, heading angle, out of the water].
@@ -337,6 +401,10 @@ func step(delta: float) -> void:
 	for i in _walkers.size():
 		_shelter(_walkers[i], _sheltering[i], i < n, cover)
 	_seller.visible = n > 0
+	if _sheltering[0].visible and floori(_t / 6.0) != floori((_t - delta) / 6.0):
+		_sheltering[0].gesture()
+		if _sheltering[1].visible:
+			_sheltering[1].gesture(true, 1.2)
 	var sit := shade_sitters(hour)
 	for s in _sitters:
 		s.visible = sit
@@ -356,7 +424,8 @@ func step(delta: float) -> void:
 	for d in get_children():
 		if d is Rider:
 			d.visible = hour < DayCycle.LAMPS_ON
-	var q := floorf(_t * 15.0) / 15.0
+	var tick := floori(_t * 15.0)
+	var q := tick / 15.0
 	for i in _boats.size():
 		_boat_dist[i] += BOAT_SPEED * delta
 		var line: Array = BOATS[i]
@@ -368,9 +437,12 @@ func step(delta: float) -> void:
 		var h: Vector2 = at[1]
 		# the boat model's bow is +x: its heading angle about y
 		var yaw := atan2(-h.y, h.x)
-		var f := Sea.float_pose(Vector3(p.x, 0, p.y), yaw, 2.2, 0.5, q)
+		var f := Sea.float_pose(Vector3(p.x, 0, p.y), yaw, 2.2, 0.5, Sea.clock)
 		_boats[i].position = Vector3(p.x, f.x - 0.18, p.y)
 		_boats[i].rotation = Vector3(f.y, yaw, f.z)
+		if _stroke_tick != tick:
+			_row(_crews[i], q * (2.15 + i * 0.21) + i * 2.1)
+	_stroke_tick = tick
 	for i in _dolphins.size():
 		var s: Array = dolphin_at(i, q)
 		var pos: Vector3 = s[0]

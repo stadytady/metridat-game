@@ -149,3 +149,10 @@ func test_one_person_on_the_square_or_in_the_stoa() -> void:
 				check(b.visible == cover, "under cover %s, in the stoa %s" % [cover, b.visible])
 	a.free()
 	b.free()
+
+
+func test_wet_pavement_drains_without_advancing_the_hour() -> void:
+	var half := WT.moisture(1.0, 0.0, WT.DRY_SECONDS * 0.5)
+	check(is_equal_approx(half, 0.5), "puddles should recede gradually")
+	check(WT.moisture(half, 0.7, 1.0) == 0.7, "rain must refill puddles")
+	check(WT.moisture(half, 0, WT.DRY_SECONDS) == 0.0, "wetness must stop at zero")

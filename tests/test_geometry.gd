@@ -221,3 +221,54 @@ func test_hull_is_closed_below_the_sheer() -> void:
 			if not (sheer.has(ends[0]) and sheer.has(ends[1])):
 				open += 1
 	check(open == 0, "hull has %d open edges below the sheer" % open)
+
+
+func test_beached_boat_is_unloaded_before_repair() -> void:
+	var landed := Props.build("boat").commit()
+	var repair := MeshKit.new()
+	Props.boat(repair, Props.BoatUse.REPAIR)
+	var empty := repair.commit()
+	for mat: String in ["fish", "net"]:
+		check(not MeshKit.vertices_of(landed, mat).is_empty(), "missing gear " + mat)
+		check(MeshKit.vertices_of(empty, mat).is_empty(), "loose gear under upturned boat")
+	check(empty.get_aabb().position.y < -0.06, "no repair on exposed keel")
+
+
+func test_coastal_rock_faces_out_and_keeps_its_foot_and_peak() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 923
+	for i in 16:
+		var kit := MeshKit.new()
+		var radius := Vector3(1.6, 2.8, 1.3)
+		CoastRock.build(kit, Vector3.ZERO, radius, rng, i == 0)
+		var mesh := kit.commit()
+		var bounds := mesh.get_aabb()
+		check(is_equal_approx(bounds.end.y, radius.y) and is_equal_approx(bounds.position.y, -radius.y), "short rock")
+		var points := MeshKit.vertices_of(mesh, CoastRock.MAT)
+		check(points.size() >= 3 * CoastRock.SIDES * 7, "missing rock faces")
+		for n in range(0, points.size(), 3):
+			var a := points[n]
+			var b := points[n + 1]
+			var c := points[n + 2]
+			var normal := (c - a).cross(b - a)
+			if normal.dot(a) <= 0.0:
+				check(false, "inverted coastal rock face")
+				return
+
+
+func test_feathers_and_bill_face_outwards() -> void:
+	for feather: bool in [false, true]:
+		var k := MeshKit.new()
+		var centre := Vector3(0.1, 0.2, 0.3)
+		if feather:
+			Plumage.oval(k, Color.WHITE, centre, Vector3(0.02, 0.04, 0.09), 0.3)
+		else:
+			var d := Vector3(0, 0.03, -0.1)
+			Plumage.shaft(k, Color.WHITE, centre - d, centre + d, 0.03, 0.006, 0.4)
+		var pts := MeshKit.vertices_of(k.commit(), "hen_white")
+		check(pts.size() >= 72, "missing feather faces")
+		for i in range(0, pts.size(), 3):
+			var normal := (pts[i+2] - pts[i]).cross(pts[i+1] - pts[i])
+			if normal.dot(pts[i] - centre) <= 0.0:
+				check(false, "back-facing feather")
+				return

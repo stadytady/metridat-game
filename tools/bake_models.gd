@@ -5,11 +5,13 @@ extends SceneTree
 ## material ("clay", "bark", ...); Mats.apply_to() swaps in the PSX shaders on load.
 
 
-func _init() -> void:
+func _initialize() -> void:
+	# Load the world dependencies after Godot has registered the autoloads.
+	var props := load("res://scripts/world/props.gd") as GDScript
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/models"))
 	var failed := 0
-	for name: String in Props.MODELS:
-		var kit := Props.build(name)
+	for name: String in props.MODELS:
+		var kit: MeshKit = props.build(name)
 		var mesh := kit.commit()
 		for i in mesh.get_surface_count():
 			var src: ShaderMaterial = mesh.surface_get_material(i)

@@ -77,3 +77,19 @@ func test_the_swell_and_the_smoke_go_with_one_wind() -> void:
 func _num(v: float) -> String:
 	var s := String.num(v, 3)  # Vector4 holds float32: 0.55 reads back 0.55000001
 	return s if s.contains(".") else s + ".0"
+
+
+func test_runup_follows_the_weather_and_recedes() -> void:
+	var high := -INF
+	var low := INF
+	var was := Sea.swell
+	Sea.swell = Weather.STORM_SWELL
+	for i in 100:
+		var t := i * 0.1
+		var h := Sea.height_at(Sea.shore_x(34), 34, t)
+		high = maxf(high, h)
+		low = minf(low, h)
+		check(absf(Sea.runup(34, t, Weather.DAWN_SWELL)) < 0.04, "breakers at dawn")
+		check(is_zero_approx(Sea.height_at(Sea.shore_x(34) - 2, 34, t)), "surf too far inland")
+	Sea.swell = was
+	check(high > 0.32 and low < 0, "surf never reaches or leaves the wet beach")

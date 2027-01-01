@@ -21,7 +21,7 @@ func test_sea_rocks_keep_their_feet_under_the_troughs() -> void:
 	for k in 11:
 		var r := lerpf(1.5, 4.0, k / 10.0)
 		var rock: Array[Vector3] = NATURE.sea_rock(90.0, 0.0, r)
-		var foot := rock[0].y - NATURE.blob_reach_down(rock[1], NATURE.SEA_ROCK_JITTER)
+		var foot := rock[0].y - rock[1].y
 		check(foot < deepest - 0.3, "a rock of %.1f m stands on %.2f, over a trough of %.2f" % [r, foot, deepest])
-		var top := rock[0].y + rock[1].y * 0.851 * (1.0 - NATURE.SEA_ROCK_JITTER)
+		var top := rock[0].y + rock[1].y
 		check(top > 0.3, "a rock of %.1f m does not rise out of the sea (top %.2f)" % [r, top])

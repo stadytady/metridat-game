@@ -7,10 +7,10 @@ extends Node3D
 
 
 
-## Grid: 2 m cells around the harbour to resolve the short breaking crests,
+## Grid: 1 m across the swash, 2 m around the harbour to resolve the short breaking crests,
 ## coarser towards the horizon, where fog hides it anyway.
 const SHORE_Z := Vector2(-512.0, 512.0)
-const SHORE_SAMPLES := 256
+const SHORE_SAMPLES := 512
 ## The wind comes in off the strait (from the east, +x) and blows inland: the
 ## swell rolls towards the shore and the hearth smoke leans up the hill. One
 ## direction for both, so the sea and the roofs agree.
@@ -41,7 +41,14 @@ static var clock := 0.0
 ## (Weather), and the shader's amplitude and height_at() follow it together.
 static var swell := 1.0
 var _mat: ShaderMaterial
+var _beach: ShaderMaterial
 @onready var _sky := get_node_or_null("../Atmosphere")
+
+
+## Also sampled by the wet sand and water shaders.
+static func runup(z: float, t: float, strength: float) -> float:
+	var phase := 1.32 * t + 0.37 * z + 0.64 * sin(z * 0.81 - t * 0.38)
+	return strength * (0.105 + 0.155 * sin(phase) + 0.046 * sin(phase * 2.0 + z))
 
 
 ## Height of the water surface above sea level at (x, z) and time t, exactly as
@@ -60,7 +67,8 @@ static func height_at(x: float, z: float, t: float = clock) -> float:
 		var s := sin(d.dot(Vector2(x, z)) * k - w * t + float(i) * 1.7)
 		h += a * (s + 0.25 * s * absf(s))
 	var calm := 1.0 - CALM * (1.0 - smoothstep(CALM_RADIUS * 0.5, CALM_RADIUS, Vector2(x, z).distance_to(calm_center())))
-	return h * AMPLITUDE * swell * smoothstep(-1.0, 6.0, shore_d) * calm
+	var wash := runup(z, t, swell) * (1.0 - smoothstep(0.8, 3.5, absf(shore_d)))
+	return (h * AMPLITUDE * swell * smoothstep(-1.0, 6.0, shore_d) + wash * smoothstep(-1.9, -0.75, shore_d)) * calm
 
 
 ## How a hull floats at `pos` heading `yaw` (rad about y; the model's bow is +x):
@@ -84,7 +92,9 @@ func _ready() -> void:
 	sea.mesh = _grid()
 	var mat: ShaderMaterial = Mats.get_mat("water").duplicate()
 	_mat = mat
+	_beach = Mats.get_mat("ground")
 	mat.set_shader_parameter("shore_tex", _shore_texture())
+	mat.set_shader_parameter("shingle_tex", _beach.get_shader_parameter("shingle_tex"))
 	mat.set_shader_parameter("shore_z_range", SHORE_Z)
 	var c := calm_center()
 	mat.set_shader_parameter("calm", Vector4(c.x, c.y, CALM_RADIUS, CALM))
@@ -98,6 +108,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	clock = fmod(clock + delta, 3600.0)
+	_beach.set_shader_parameter("sea_time", clock)
+	_beach.set_shader_parameter("swell", swell)
 	_mat.set_shader_parameter("sea_time", clock)
 	_mat.set_shader_parameter("amplitude", AMPLITUDE * swell)
 	_mat.set_shader_parameter("roughness_at_sea", sea_state(swell))
@@ -122,8 +134,22 @@ static func _axis(segments: Array) -> PackedFloat32Array:
 	return a
 
 
+## A swimmer is smaller than one nearshore triangle (1 x 2 m). Interpolate
+## its actual vertices so short waves cannot hide the bird between samples.
+static func nearshore_height(x: float, z: float, t: float = clock) -> float:
+	var a := floorf(x)
+	var b := floorf(z * 0.5) * 2.0
+	var u := x - a
+	var v := (z - b) * 0.5
+	var east := height_at(a + 1.0, b, t)
+	var south := height_at(a, b + 2.0, t)
+	if u + v <= 1.0:
+		return height_at(a, b, t) * (1.0 - u - v) + east * u + south * v
+	return height_at(a + 1.0, b + 2.0, t) * (u + v - 1.0) + east * (1.0 - v) + south * (1.0 - u)
+
+
 static func _grid() -> ArrayMesh:
-	var xs := _axis([[20.0, 60.0, 4.0], [60.0, 132.0, 2.0], [132.0, 420.0, 4.0],
+	var xs := _axis([[20.0, 60.0, 4.0], [60.0, 78.0, 1.0], [78.0, 132.0, 2.0], [132.0, 420.0, 4.0],
 			[420.0, 1620.0, 20.0], [1620.0, 8100.0, 300.0]])
 	var zs := _axis([[-4500.0, -1500.0, 300.0], [-1500.0, -300.0, 20.0],
 			[-300.0, -72.0, 4.0], [-72.0, 72.0, 2.0], [72.0, 300.0, 4.0],
@@ -167,7 +193,7 @@ static func _shore_table() -> PackedFloat32Array:
 	if _shore.is_empty():
 		_shore.resize(SHORE_SAMPLES)
 		for i in SHORE_SAMPLES:
-			_shore[i] = Topo.waterline_x(lerpf(SHORE_Z.x, SHORE_Z.y, float(i) / (SHORE_SAMPLES - 1)))
+			_shore[i] = Topo.waterline_x(lerpf(SHORE_Z.x, SHORE_Z.y, (float(i) + 0.5) / SHORE_SAMPLES))
 	return _shore
 
 

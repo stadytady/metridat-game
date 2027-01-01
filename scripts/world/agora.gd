@@ -26,6 +26,9 @@ var _atm: Node
 ## storm can blow it harder; and the cover thrown over the stall's goods in rain.
 var _banner_mat: ShaderMaterial
 var _stall_cover: Node3D
+var _wares: Array[Node3D] = []
+var _screen: Node3D
+var _steam_source: GPUParticles3D
 var _storm := -1.0
 
 
@@ -267,7 +270,8 @@ static func banner_wind(storm: float) -> Vector2:
 ## A pot of something hot by the stall, with steam coming off it.
 func _steam_pot(pos: Vector3) -> void:
 	place("pithos", pos, 0.0, Vector3.ONE * 0.45)
-	add_child(_steam(pos + Vector3(0, 0.55, 0)))
+	_steam_source = _steam(pos + Vector3(0, 0.55, 0))
+	add_child(_steam_source)
 
 
 func _steam(pos: Vector3) -> GPUParticles3D:
@@ -372,9 +376,18 @@ func _process(delta: float) -> void:
 		var bw := banner_wind(w.y)
 		_banner_mat.set_shader_parameter("swell", bw.x)
 		_banner_mat.set_shader_parameter("speed", bw.y)
-	Weather.settle(_stall_cover, Weather.sheltering(w))
+	var closed := hour >= DayCycle.LAMPS_ON
+	_screen.scale.y = move_toward(_screen.scale.y, 1.0 if closed else 0.035, delta * 0.58)
+	for item in _wares:
+		item.visible = _screen.scale.y < 0.84
+	_steam_source.emitting = not closed
+	if closed:
+		_stall_cover.hide()
+	else:
+		Weather.settle(_stall_cover, Weather.sheltering(w))
 	for i in _flies_nodes.size():
 		var a := q * 2.4 + i * 2.1
+		_flies_nodes[i].visible = not closed
 		_flies_nodes[i].position = _fly_centre + Vector3(cos(a) * 0.45, sin(q * 5.0 + i) * 0.1 + i * 0.04, sin(a) * 0.35)
 	var on: bool = _atm != null and _atm.t >= DUSK
 	if on != _night_on:
@@ -407,8 +420,20 @@ static func _drape(kit: MeshKit, base: Vector3, size: Vector3) -> void:
 func _stall_goods(p: Vector3) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	place("krater", p + Vector3(-0.8, 0.89, 0.0), 30.0, Vector3.ONE * 0.8)
-	place("krater", p + Vector3(-0.3, 0.89, 0.15), 80.0, Vector3.ONE * 0.6)
+	_wares.append(place("krater", p + Vector3(-0.8, 0.89, 0.0), 30.0, Vector3.ONE * 0.8))
+	_wares.append(place("krater", p + Vector3(-0.3, 0.89, 0.15), 80.0, Vector3.ONE * 0.6))
+	# Keep the coin on the right half of the counter reachable at night.
+	var cloth := MeshKit.new()
+	for i in 12:
+		var x := i * 0.125
+		var z := 0.045 if i % 2 == 0 else -0.045
+		cloth.xform = Transform3D(Basis(Vector3.UP, atan2(z * 2, 0.125)), Vector3(x + 0.0625, 0, 0))
+		cloth.box("awning_red", Vector3(0, -0.68, 0), Vector3(0.154, 1.36, 0.012), [])
+		cloth.box("cloth", Vector3(0, -1.29, 0), Vector3(0.154, 0.055, 0.018), [])
+	_screen = cloth.build("StallBlind")
+	_screen.position = p + Vector3(-1.48, 2.25, -0.59)
+	_screen.scale.y = 0.035
+	add_child(_screen)
 	for i in 4:
 		place("amphora", p + Vector3(-1.9 + i * 0.3, 0, -0.9 + (i % 2) * 0.2), rng.randf_range(0, 360), Vector3.ONE, 0.17, 0.8)
 	# a cloth thrown over the kraters on the counter and the jars below when it
@@ -426,4 +451,6 @@ func _stall_goods(p: Vector3) -> void:
 		var r := 0.22 if b.y < p.y + 0.5 else 0.14
 		kit.lathe("basket", PackedVector2Array([Vector2(r * 0.7, b.y - p.y), Vector2(r, b.y - p.y + r * 1.1)]), 7,
 				Vector3(b.x, p.y, b.z), 2.0, true, "dark", true)
-	add_child(kit.build("Baskets"))
+	var baskets := kit.build("Baskets")
+	add_child(baskets)
+	_wares.append(baskets)

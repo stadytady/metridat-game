@@ -5,11 +5,12 @@ extends MultiMeshInstance3D
 const LIMIT := 224
 const RANGE := 13.0
 const CELL := 12.0
-enum Kind { BUTTERFLY, BEE, GRASS, SPRAY }
+enum Kind { BUTTERFLY, BEE, GRASS, SPRAY, LEAF, PETAL }
 
 var _cells := {}
 var _rooms: Array[Dictionary] = []
 var _sky: Node
+var _wind := 1.0
 var _tick := -1
 var _used := 0
 var _cap := LIMIT
@@ -18,12 +19,54 @@ var smoke_count := 0
 var spark_count := 0
 var moth_count := 0
 var _prints: Array[Dictionary] = []
+var _sand: Array[Dictionary] = []
+var _crabs: Array[Vector3] = []
+var _burrows: Array[Vector3] = []
+var _shells: MultiMeshInstance3D
+var _soles: MultiMeshInstance3D
+const TRACK_LIMIT := 24
 
 
 func _ready() -> void:
 	add_to_group(&"foot_dust")
+	_soles = MultiMeshInstance3D.new()
+	_soles.name = "SandalTracks"
+	_soles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sole := MeshKit.new()
+	sole.color = Color(0.34, 0.29, 0.24)
+	sole.box("sand", Vector3(0, 0, -0.053), Vector3(0.105, 0.007, 0.132))
+	sole.box("sand", Vector3(0, 0, 0.068), Vector3(0.081, 0.007, 0.094))
+	_soles.multimesh = MultiMesh.new()
+	_soles.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_soles.multimesh.mesh = sole.commit()
+	_soles.multimesh.instance_count = TRACK_LIMIT
+	_soles.multimesh.visible_instance_count = 0
+	add_child(_soles)
 	var world := get_parent()
 	_sky = world.get_node("Atmosphere")
+	for z: float in [-48, -30, -15, 8, 19, 25, 30, 34, 37, 46, 57]:
+		var x := Sea.shore_x(z) - 2.45
+		var point := Vector3(x, Topo.mesh_height(Vector2(x, z)), z)
+		_crabs.append(point)
+		_burrows.append(point)
+	_shells = MultiMeshInstance3D.new()
+	_shells.name = "ShoreCrabs"
+	_shells.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shell := MeshKit.new()
+	shell.color = Color(1.0, 0.62, 0.44)
+	shell.lathe("clay", [Vector2(0.055, -0.024), Vector2(0.092, 0.012), Vector2(0.066, 0.048)], 7, Vector3.ZERO, 1, true, "clay", true)
+	for side: float in [-1, 1]:
+		shell.box("dark", Vector3(0.06, 0.047, side * 0.04), Vector3.ONE * 0.023)
+		for j in 3:
+			var x := j * 0.046 - 0.06
+			Props.beam_chain(shell, "clay", [Vector3(x, 0, side * 0.037), Vector3(x, 0.018, side * 0.098), Vector3(x - 0.018, -0.042, side * 0.133)], 0.014)
+		shell.box("clay", Vector3(0.088, 0.017, side * 0.073), Vector3(0.078, 0.048, 0.044), [])
+	_shells.multimesh = MultiMesh.new()
+	_shells.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_shells.multimesh.mesh = shell.commit()
+	_shells.multimesh.instance_count = _burrows.size()
+	_shells.multimesh.visible_instance_count = 0
+	add_child(_shells)
 	var nature := world.get_node("Nature")
 	for group: StringName in [&"embers", &"oil_flame"]:
 		for source: Node3D in get_tree().get_nodes_in_group(group):
@@ -35,6 +78,11 @@ func _ready() -> void:
 		_site(p, Kind.BEE)
 	for p: Vector3 in nature.surf_sites:
 		_site(p, Kind.SPRAY)
+	for tree: Vector2 in preload("res://scripts/world/park.gd").tree_spots():
+		_site(Vector3(tree.x, Topo.mesh_height(tree), tree.y), Kind.LEAF)
+	var streets := preload("res://scripts/world/backdrop.gd")
+	for pot: Dictionary in streets.flower_pots(streets.plan()):
+		_site(pot.pos, Kind.PETAL)
 	var flora := Flora.spots()
 	for key: String in flora:
 		var species := key.trim_prefix("park_")
@@ -51,6 +99,9 @@ func _ready() -> void:
 	for room: Node in world.get_children():
 		if room.has_meta(&"room_frame"):
 			_rooms.append({"inv": room.get_meta(&"room_frame"), "box": room.get_meta(&"room"), "floor": 0.75})
+		for annex in room.get_children():
+			if annex.has_meta(&"room_frame"):
+				_rooms.append({"inv": annex.get_meta(&"room_frame"), "box": annex.get_meta(&"room"), "floor": 0.75})
 	var house := preload("res://scripts/world/house.gd")
 	for x: float in house.ROOM_DOORS:
 		var door := Transform3D(Basis(Vector3.UP, PI), Vector3(x, Topo.HOUSE_H, house.RANGE_Z))
@@ -107,9 +158,14 @@ func _process(_delta: float) -> void:
 	var eye := camera.global_position
 	var hour: float = _sky.t
 	var wet := Weather.now(hour)
+	_wind = Weather.grass_wind(wet, Weather.gust(t))
 	var day := insects(hour, wet.x)
 	var night := glow(hour, wet.x)
+	_shells.multimesh.visible_instance_count = 0
+	if day and eye.x > 45:
+		_beach_life(eye, t)
 	_trails()
+	_sand_tracks(wet.x)
 	_lights(eye, t, night, wet.y)
 	if day and _sky.sun.visible:
 		_dust(eye, t, _sky.sun.global_basis.z)
@@ -128,7 +184,10 @@ func _process(_delta: float) -> void:
 				if dist > RANGE * RANGE or camera.is_position_behind(p):
 					continue
 				var phase := p.x * 2.71 + p.z * 1.23
-				if site.w == Kind.SPRAY:
+				if site.w == Kind.LEAF or site.w == Kind.PETAL:
+					if day and dist < 85:
+						_fall(p, t, phase, site.w == Kind.PETAL)
+				elif site.w == Kind.SPRAY:
 					_spray(p, Sea.clock, phase)
 				elif night:
 					_fireflies(p, t, phase)
@@ -276,3 +335,62 @@ func _spray(p: Vector3, t: float, phase: float) -> void:
 		var h := age * (speed - 4.9 * age)
 		if h > 0.0:
 			_dot(p + Vector3(-age * 0.85, h, sin(q) * (age + 0.38)), 0.026 + 0.012 * sin(q), Color.WHITE)
+
+
+func _fall(p: Vector3, t: float, phase: float, petal: bool) -> void:
+	var age := fposmod(t + phase, 4.5 if petal else 7.5)
+	var u := age / (1.55 if petal else 3.8)
+	if u >= 1.0:
+		return
+	var angle := phase + age * 4.4
+	var drift := Vector3(-0.55 * _wind * u, 0, sin(angle) * 0.19)
+	var at := p + drift + Vector3(cos(angle) * 0.11, (0.8 if petal else 3.2) * (1.0 - u), 0)
+	var scale := (0.026 if petal else 0.047) * sin(PI * u)
+	_facet(at, Basis.from_euler(Vector3(angle, phase, angle * 0.6)), Vector3(1, 0.16, 0.53) * scale,
+			Color("#e49075") if petal else Color("#99883c"))
+
+
+func sand_step(p: Vector3, normal: Vector3, forward: Vector3) -> void:
+	if normal.y < 0.8 or p.y < 0.1 or Topo.on_pier(p.x, p.z, 0.0) or absf(Topo.mesh_height(Vector2(p.x, p.z)) - p.y) > 0.18:
+		return
+	if _sand.size() >= TRACK_LIMIT:
+		_sand.pop_front()
+	p.y = Topo.mesh_height(Vector2(p.x, p.z))
+	var right := forward.cross(normal).normalized()
+	var axes := Basis(right, normal, right.cross(normal))
+	_sand.append({"xf": Transform3D(axes, p + normal * 0.022), "time": Weather.clock})
+
+
+func _sand_tracks(rain: float) -> void:
+	for i in range(_sand.size() - 1, -1, -1):
+		var mark := _sand[i]
+		var xf: Transform3D = mark.xf
+		var age := fposmod(Weather.clock - mark.time, 3600.0) / lerpf(23.0, 4.0, rain)
+		if age >= 1.0 or Sea.height_at(xf.origin.x, xf.origin.z, Sea.clock) > xf.origin.y:
+			_sand.remove_at(i)
+	for i in _sand.size():
+		var xf: Transform3D = _sand[i].xf
+		var age := fposmod(Weather.clock - _sand[i].time, 3600.0) / lerpf(23.0, 4.0, rain)
+		xf.basis = xf.basis.scaled(Vector3.ONE * (1.0 - smoothstep(0.65, 1.0, age)))
+		_soles.multimesh.set_instance_transform(i, xf)
+	_soles.multimesh.visible_instance_count = _sand.size()
+
+
+func _beach_life(eye: Vector3, t: float) -> void:
+	var count := 0
+	for i in _burrows.size():
+		var home := _burrows[i]
+		if eye.distance_squared_to(home) > 64:
+			continue
+		var p := _crabs[i]
+		var danger := Vector2(p.x - eye.x, p.z - eye.z).length() < 2.3
+		var target := home.z + (signf(p.z - eye.z + 0.001) * 1.65 if danger else sin(t * 0.66 + i) * 0.49)
+		p.z = move_toward(p.z, target, 0.085 if danger else 0.013)
+		p.y = Topo.mesh_height(Vector2(p.x, p.z)) + 0.038
+		_crabs[i] = p
+		var rock := sin(t * 16.0 + i) * (0.17 if danger else 0.035)
+		var slope := atan2(Topo.mesh_height(Vector2(p.x + 0.1, p.z)) - p.y + 0.038, 0.1)
+		var pose := Basis(Vector3.BACK, slope) * Basis(Vector3.RIGHT, rock)
+		_shells.multimesh.set_instance_transform(count, Transform3D(pose, p))
+		count += 1
+	_shells.multimesh.visible_instance_count = count

@@ -42,6 +42,9 @@ func _ready() -> void:
 	for district: Node in _world.get_children():
 		if district.has_meta(&"room"):
 			_rooms.append(district)
+		for room in district.get_children():
+			if room.has_meta(&"room"):
+				_rooms.append(room)
 	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
 		for source: Node in _world.find_children("*", kind, true, false):
 			_route(source)

@@ -31,6 +31,8 @@ func run() -> void:
 	check(td != null and wt != null and life != null and agora != null, "a district is missing")
 	if td == null or wt == null or life == null or agora == null:
 		return
+	var laundry: Array[Node3D] = main().world.get_node("Backdrop")._linen
+	check(laundry.size() == 12, "missing laundry lines")
 	var out := td.walkers().filter(func(n: Npc) -> bool: return n.visible).size()
 	check(out > 0, "nobody crosses the square at this hour")
 	step("the shower comes, the player looking on")
@@ -44,6 +46,7 @@ func run() -> void:
 	check(cover == out, "%d of %d people are in the stoa" % [cover, out])
 	check(td.walkers().all(func(n: Npc) -> bool: return not n.visible), "someone still crosses the square in the rain")
 	check(life.cloths().all(func(c: Node3D) -> bool: return not c.visible), "the washing is still out in the rain")
+	check(laundry.all(func(c: Node3D) -> bool: return not c.visible), "lane laundry in rain")
 	check(agora.find_child("StallCover", true, false).visible, "the stall's goods are not covered")
 	check(wt.puddles().all(func(p: MeshInstance3D) -> bool: return p.visible), "no puddles on the paving")
 	await _back()
@@ -63,8 +66,14 @@ func run() -> void:
 	check(td.walkers().filter(func(n: Npc) -> bool: return n.visible).size() == out, "the people do not come back out")
 	check(td.sheltering().all(func(n: Npc) -> bool: return not n.visible), "someone stays in the stoa in the dry")
 	check(life.cloths().all(func(c: Node3D) -> bool: return c.visible), "the washing is not hung out again")
+	check(laundry.all(func(c: Node3D) -> bool: return c.visible), "lane laundry missing after rain")
 	check(not agora.find_child("StallCover", true, false).visible, "the stall stays covered")
-	check(wt.puddles().all(func(p: MeshInstance3D) -> bool: return not p.visible), "puddles in the dry")
+	check(wt.puddles().all(func(p: MeshInstance3D) -> bool: return p.visible), "puddles vanished as rain stopped")
+	var radius: float = wt.puddles()[0].scale.x
+	wt._process(WeatherTown.DRY_SECONDS * 0.5)
+	check(wt.puddles()[0].scale.x < radius and wt.puddles()[0].visible, "puddles did not shrink")
+	wt._process(WeatherTown.DRY_SECONDS)
+	check(not wt.puddles()[0].visible, "puddles never dried")
 	check(not wt.roof_players()[0].playing, "the roof drums in the dry")
 	check(market.volume_db > rainy_db + 6.0, "market stays quiet after the rain")
 	Game.weather_override = -1
