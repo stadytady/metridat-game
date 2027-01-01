@@ -370,6 +370,23 @@ def straw(rng):
     save("straw", rgb)
 
 
+def coastal_rock(rng):
+    # Broken bedding planes and the pale lower lips of salt pits.
+    s = 128
+    y, _ = np.indices((s, s))
+    stone = fbm(s, rng, (3, 7, 16, 32))
+    warp = fbm(s, rng, (4, 8, 24))
+    bed = (y / s * 6 + warp * 1.65) % 1
+    field = 0.26 + 0.52 * stone + 0.14 * bed + rng.normal(0, 0.047, stone.shape)
+    field[(bed < 0.075) & (stone < 0.6)] -= 0.24
+    field[(bed > 0.93) & (stone < 0.6)] += 0.12
+    pores = vnoise(s, 54, rng) + warp * 0.38 > 1.02
+    field[np.roll(pores, 1, axis=0)] += 0.18
+    field[pores] -= 0.38
+    palette = ["514f48", "706b60", "888274", "a19a86", "bab29a", "d3c8a9", "eadfbd"]
+    save("coastal_rock", ramp(field, palette, 0.45))
+
+
 def rock(rng):
     s = 64
     n = fbm(s, rng, (4, 8, 16))
@@ -742,7 +759,7 @@ TEXTURES = [limestone, column, plaster, roof, wood, door, paving, earth, grass, 
             clay, redfigure, bronze, gold, water, cloth, basket, figurine, inscription, sky, dark, white]
 
 # Screen-filling surfaces swim too much with full affine mapping.
-AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
+AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "coastal_rock": 0.15, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
 AFFINE.update(dig_dust=0.12, dig_floor=0.08, dig_cut=0.15, dig_loose=0.2)
 
 # name: (shader, texture, tint, uv_scale)
@@ -763,6 +780,7 @@ MATERIALS = {
     "ground": ("psx_ground", "earth", "#ffffff", (0.22, 0.22)),
     # Dry steppe grass: the golden straw west of town.
     "steppe": ("psx_lit", "straw", "#ffffff", (0.18, 0.18)),
+    "coastal_rock": ("psx_lit", "coastal_rock", "#ffffff", (0.46, 0.46)),
     "rock": ("psx_lit", "rock", "#ffffff", (0.3, 0.3)),
     "foliage": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
     "leaves_static": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
@@ -1853,6 +1871,7 @@ def main() -> None:
     straw(np.random.default_rng(576))
     shingle(np.random.default_rng(577))
     backwash(np.random.default_rng(578))
+    coastal_rock(np.random.default_rng(579))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")

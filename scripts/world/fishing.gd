@@ -455,7 +455,7 @@ static func cormorant_rock_tops() -> Array[Vector3]:
 
 func _cormorant_rocks(kit: MeshKit, rng: RandomNumberGenerator) -> void:
 	for top: Vector3 in cormorant_rock_tops():
-		kit.blob("rock", top - Vector3(0, 0.3, 0), Vector3(0.8, 0.34, 0.65), 0.15, rng)
+		CoastRock.build(kit, top - Vector3.UP * 0.46, Vector3(0.8, 0.46, 0.65), rng, true)
 
 
 func _cormorants() -> void:

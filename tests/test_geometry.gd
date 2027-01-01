@@ -232,3 +232,25 @@ func test_beached_boat_is_unloaded_before_repair() -> void:
 		check(not MeshKit.vertices_of(landed, mat).is_empty(), "missing gear " + mat)
 		check(MeshKit.vertices_of(empty, mat).is_empty(), "loose gear under upturned boat")
 	check(empty.get_aabb().position.y < -0.06, "no repair on exposed keel")
+
+
+func test_coastal_rock_faces_out_and_keeps_its_foot_and_peak() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 923
+	for i in 16:
+		var kit := MeshKit.new()
+		var radius := Vector3(1.6, 2.8, 1.3)
+		CoastRock.build(kit, Vector3.ZERO, radius, rng, i == 0)
+		var mesh := kit.commit()
+		var bounds := mesh.get_aabb()
+		check(is_equal_approx(bounds.end.y, radius.y) and is_equal_approx(bounds.position.y, -radius.y), "short rock")
+		var points := MeshKit.vertices_of(mesh, CoastRock.MAT)
+		check(points.size() >= 3 * CoastRock.SIDES * 7, "missing rock faces")
+		for n in range(0, points.size(), 3):
+			var a := points[n]
+			var b := points[n + 1]
+			var c := points[n + 2]
+			var normal := (c - a).cross(b - a)
+			if normal.dot(a) <= 0.0:
+				check(false, "inverted coastal rock face")
+				return

@@ -47,7 +47,7 @@ func _seabirds(rng: RandomNumberGenerator) -> void:
 	gull.home = Vector3(Sea.shore_x(27) - 1.9, 0, 27)
 	gull.home.y = Topo.mesh_height(Vector2(gull.home.x, gull.home.z)) + 0.32
 	var ledge := MeshKit.new()
-	ledge.blob("rock", gull.home - Vector3.UP * 0.27, Vector3(0.62, 0.33, 0.58), 0.05, rng)
+	CoastRock.build(ledge, gull.home - Vector3.UP * 0.4, Vector3(0.69, 0.4, 0.58), rng, true)
 	ledge.box("fish", gull.home + Vector3(0.36, 0, 0), Vector3(0.08, 0.055, 0.25), [])
 	add_child(ledge.build("GullRock"))
 	add_child(gull)
@@ -194,25 +194,18 @@ func _verges() -> void:
 		_low_growth(kit, "WallPlants", 48.0)
 
 
-const SEA_ROCK_JITTER := 0.35
-
-
 ## A rock standing out in the strait: [centre, radii]. Out here a trough falls
 ## two metres below sea level, so the foot goes far deeper than that; else the
 ## rock shows its underside in every trough and seems to hang over the water.
 static func sea_rock(x: float, z: float, r: float) -> Array[Vector3]:
-	return [Vector3(x, -r * 0.2 - 1.5, z), Vector3(r, r * 1.6 + 1.5, r * 0.9)]
-
-
-## How far below its centre a blob with these radii surely reaches: the
-## icosahedron's lowest vertices sit at 0.85 of the radius, and the jitter can
-## pull them in by its share.
-static func blob_reach_down(radii: Vector3, jitter: float) -> float:
-	return radii.y * 0.851 * (1.0 - jitter)
+	return [Vector3(x, -1.6, z), Vector3(r * 1.12, r * 0.82 + 1.6, r * 0.9)]
 
 
 func _shore(rng: RandomNumberGenerator) -> void:
 	var kit := MeshKit.new()
+	var skerries := MeshKit.new()
+	var chips := RandomNumberGenerator.new()
+	chips.seed = 8473
 	var z := -140.0
 	while z < 140.0:
 		var x := 62.0 + Topo.coast_shift(z) * 1.0 + rng.randf_range(-3, 6)
@@ -226,11 +219,25 @@ func _shore(rng: RandomNumberGenerator) -> void:
 				or Topo.in_house(x, z, r + 1.0) or Topo.on_pier(x, z, r + 1.0) \
 				or Vector2(x, z).distance_to(Vector2(Sea.shore_x(27) - 1.9, 27)) < 1.35 + 1.3 * r \
 				or Vector2(x, z).distance_to(FISHING.CORMORANT_SAND) < FISHING.CORMORANT_CLEAR + r else kit
-		if t >= 0.0:
+		if absf(z) > 76.0 and t >= 0.0:
 			k.blob("rock", Vector3(x, t + r * 0.3, z), Vector3(r * 1.3, r * 0.8, r), 0.3, rng)
+		elif t >= 0.0:
+			var floor_y := Topo.lowest_ground(x, z, r * 1.06) - 0.15
+			var h := (t + r * chips.randf_range(0.39, 0.76) - floor_y) * 0.5
+			CoastRock.build(k, Vector3(x, floor_y + h, z), Vector3(r * 0.98, h, r * 0.81), rng)
+			if k == kit:
+				var turn := chips.randf_range(0, TAU)
+				for i in 3:
+					var offset := Vector2.from_angle(turn + i * 0.68) * r * chips.randf_range(0.75, 1.03)
+					var p := Vector2(x, z) + offset
+					var w := r * chips.randf_range(0.12, 0.32)
+					var base := Topo.lowest_ground(p.x, p.y, w) - 0.09
+					var half := (Topo.mesh_height(p) + w * 0.55 - base) * 0.5
+					skerries.color = kit.color
+					CoastRock.build(skerries, Vector3(p.x, base + half, p.y), Vector3(w, half, w * 0.73), chips)
 		else:
 			# In the surf: tall enough that its foot stays below the deepest trough.
-			k.blob("rock", Vector3(x, -0.8 - r * 0.1, z), Vector3(r * 1.3, r + 1.0, r), 0.3, rng)
+			CoastRock.build(k, Vector3(x, -0.8 - r * 0.1, z), Vector3(r * 1.3, r + 1.0, r), rng)
 			if k == kit:
 				surf_sites.append(Vector3(x + r * 1.15, Topo.SEA_LEVEL, z))
 		z += rng.randf_range(2.0, 5.0)
@@ -239,16 +246,16 @@ func _shore(rng: RandomNumberGenerator) -> void:
 		var sz := rng.randf_range(-90, 90)
 		var r := rng.randf_range(1.5, 4.0)
 		var rock := sea_rock(sx, sz, r)
-		(MeshKit.new() if Topo.on_pier(sx, sz, r + 4.0) else kit).blob("rock", rock[0], rock[1], SEA_ROCK_JITTER, rng)
+		CoastRock.build(MeshKit.new() if Topo.on_pier(sx, sz, r + 4.0) else skerries, rock[0], rock[1], rng)
 		if not Topo.on_pier(sx, sz, r + 4.0):
 			surf_sites.append(Vector3(sx + r * 0.94, Topo.SEA_LEVEL, sz))
 	# Submerged faces need no shadow pass.
-	var skerries := MeshKit.new()
+	skerries.color = Color.WHITE
 	for coast_z: float in [12.0, 13.8, 39.0, -22.5, -24.0, -55.0]:
 		var radius := rng.randf_range(0.65, 1.2)
 		var x := Topo.waterline_x(coast_z) + radius + 0.65
 		var rock := sea_rock(x, coast_z, radius)
-		skerries.blob("rock", rock[0], rock[1], 0.18, rng)
+		CoastRock.build(skerries, rock[0], rock[1], rng)
 		surf_sites.append(Vector3(x + radius * 0.9, Topo.SEA_LEVEL, coast_z))
 	var rocks := skerries.build("Skerries")
 	rocks.get_node("Mesh").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
