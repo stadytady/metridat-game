@@ -93,3 +93,16 @@ func test_wall_plants_grow_in_the_margins() -> void:
 			check(q.distance_to(p) >= 1.05, "growth in the hoop run at %s" % p)
 		check(p.distance_to(Crossroads.HERM) > 0.8, "herm hidden by plants")
 	check(near >= 4, "bare walls near the herm")
+
+
+func test_park_shrubs_keep_paths_and_finds_clear() -> void:
+	var nature := preload("res://scripts/world/nature.gd")
+	var sites := nature.park_shrubs()
+	var ctx := Flora.park_context()
+	var north := 0
+	for p in sites:
+		check(Flora.park_ok(p, ctx), "shrub crowds a walk or landmark at %s" % p)
+		if p.y < 0:
+			north += 1
+	print("     park shrubs: %d north, %d south" % [north, sites.size() - north])
+	check(north >= 18 and sites.size() - north >= 18, "sparse park shrubs")

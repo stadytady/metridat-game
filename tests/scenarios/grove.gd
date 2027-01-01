@@ -32,6 +32,10 @@ func run() -> void:
 		player().global_position = from - eye
 		await look(focus)
 		await shot(label)
+	var bush: Vector3 = main().world.get_node("Nature").bee_sites[0]
+	player().global_position = bush + Vector3(1.05, 0.62, 1.37) - eye
+	await look(bush - Vector3.UP * 0.28)
+	await shot("shrub")
 	var yard: Transform3D = main().world.get_node("Street").courtyards[0]
 	player().global_position = yard * Vector3(-0.88, 1.57, -0.5) - eye
 	await look(yard * Vector3(1.6, 1.45, -2.0))

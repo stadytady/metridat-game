@@ -197,6 +197,31 @@ def tree_foliage(rng, name, needles=False, fringe=False):
     save(name, rgb, mask if fringe else None)
 
 
+def shrub_sprig(rng):
+    # A fan of reddish stems and paired leaves with a lighter fold.
+    img = Image.new("RGBA", (64, 64))
+    draw = ImageDraw.Draw(img)
+    shades = ["#344831", "#4d643b", "#6a8543", "#88a454", "#adbc67", "#cdd988"]
+    for i in (0, 4, 1, 3, 2):
+        a = (i - 2) * 0.32 + rng.uniform(-0.09, 0.09)
+        axis = np.array([math.sin(a), -math.cos(a)])
+        root = np.array([31 + (i - 2) * 2, 63])
+        length = 50 - abs(i - 2) * 10 + rng.uniform(-3, 3)
+        draw.line([tuple(root), tuple(root + axis * length)], "#827346", 2)
+        for j in range(10):
+            base = root + axis * length * (0.18 + j * 0.09)
+            angle = a + (-1 if j % 2 else 1) * rng.uniform(0.52, 1.22)
+            vec = np.array([math.sin(angle), -math.cos(angle)]) * rng.uniform(8, 13)
+            side = np.array([-vec[1], vec[0]]) * 0.29
+            tone = int(rng.integers(0, 3)) + j // 4
+            for sign in (-1, 1):
+                edge = base + side * sign
+                draw.polygon([tuple(base), tuple(edge + vec * 0.33), tuple(edge + vec * 0.66),
+                              tuple(base + vec)], shades[tone + int(sign > 0)])
+    pixels = np.asarray(img)
+    save("shrub_sprig", pixels[:, :, :3], pixels[:, :, 3] > 0)
+
+
 def tree_bark(rng):
     s = 64
     x = np.arange(s)[None, :]
@@ -847,6 +872,8 @@ MATERIALS = {
     "coastal_rock": ("psx_lit", "coastal_rock", "#ffffff", (0.46, 0.46)),
     "rock": ("psx_lit", "rock", "#ffffff", (0.3, 0.3)),
     "foliage": ("psx_lit", "olive_leaf", "#ffffff", (0.68, 0.68)),
+    "shrub_sprig": ("psx_cutout", "shrub_sprig", "#ffffff", (1.0, 1.0)),
+    "shrub_leaf": ("psx_lit", "olive_leaf", "#ffffff", (1.6, 1.6)),
     "olive_spray": ("psx_cutout", "olive_spray", "#ffffff", (1.0, 1.0)),
     "tree_bark": ("psx_lit", "tree_bark", "#ffffff", (1.0, 0.66)),
     "leaves_static": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
@@ -1943,6 +1970,7 @@ def main() -> None:
     tree_foliage(np.random.default_rng(582), "cypress_leaf", needles=True)
     tree_foliage(np.random.default_rng(583), "olive_spray", fringe=True)
     tree_bark(np.random.default_rng(584))
+    shrub_sprig(np.random.default_rng(585))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")

@@ -378,7 +378,7 @@ func blob(mat: String, center: Vector3, radius: Vector3, jitter: float, rng: Ran
 		var a: Vector3 = pts[face[0]]
 		var b: Vector3 = pts[face[1]]
 		var c: Vector3 = pts[face[2]]
-		if mat == "foliage":
+		if mat == "foliage" or mat == "shrub_leaf":
 			# Project each facet in its own plane, including horizontal faces.
 			var u := a.direction_to(b)
 			var across := u.cross(c - a).normalized().cross(u)
