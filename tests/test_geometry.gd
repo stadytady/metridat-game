@@ -254,3 +254,21 @@ func test_coastal_rock_faces_out_and_keeps_its_foot_and_peak() -> void:
 			if normal.dot(a) <= 0.0:
 				check(false, "inverted coastal rock face")
 				return
+
+
+func test_feathers_and_bill_face_outwards() -> void:
+	for feather: bool in [false, true]:
+		var k := MeshKit.new()
+		var centre := Vector3(0.1, 0.2, 0.3)
+		if feather:
+			Plumage.oval(k, Color.WHITE, centre, Vector3(0.02, 0.04, 0.09), 0.3)
+		else:
+			var d := Vector3(0, 0.03, -0.1)
+			Plumage.shaft(k, Color.WHITE, centre - d, centre + d, 0.03, 0.006, 0.4)
+		var pts := MeshKit.vertices_of(k.commit(), "hen_white")
+		check(pts.size() >= 72, "missing feather faces")
+		for i in range(0, pts.size(), 3):
+			var normal := (pts[i+2] - pts[i]).cross(pts[i+1] - pts[i])
+			if normal.dot(pts[i] - centre) <= 0.0:
+				check(false, "back-facing feather")
+				return

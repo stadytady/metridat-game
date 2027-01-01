@@ -134,6 +134,20 @@ static func _axis(segments: Array) -> PackedFloat32Array:
 	return a
 
 
+## A swimmer is smaller than one nearshore triangle (1 x 2 m). Interpolate
+## its actual vertices so short waves cannot hide the bird between samples.
+static func nearshore_height(x: float, z: float, t: float = clock) -> float:
+	var a := floorf(x)
+	var b := floorf(z * 0.5) * 2.0
+	var u := x - a
+	var v := (z - b) * 0.5
+	var east := height_at(a + 1.0, b, t)
+	var south := height_at(a, b + 2.0, t)
+	if u + v <= 1.0:
+		return height_at(a, b, t) * (1.0 - u - v) + east * u + south * v
+	return height_at(a + 1.0, b + 2.0, t) * (u + v - 1.0) + east * (1.0 - v) + south * (1.0 - u)
+
+
 static func _grid() -> ArrayMesh:
 	var xs := _axis([[20.0, 60.0, 4.0], [60.0, 78.0, 1.0], [78.0, 132.0, 2.0], [132.0, 420.0, 4.0],
 			[420.0, 1620.0, 20.0], [1620.0, 8100.0, 300.0]])

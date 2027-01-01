@@ -29,6 +29,7 @@ var _timer := 0.0
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _parts := {}
+var _spread := 0.0
 
 
 func _ready() -> void:
@@ -77,33 +78,44 @@ func _mesh(parent: Node3D, kit: MeshKit) -> void:
 
 
 func _build() -> void:
-	var k := MeshKit.new()
-	for s: float in [-1.0, 1.0]:
-		k.box("dark", Vector3(0.04 * s, 0.05, 0), Vector3(0.03, 0.1, 0.03), [])  # short legs
-		k.box("dark", Vector3(0.04 * s, 0.005, -0.03), Vector3(0.07, 0.01, 0.09), [])  # webbed feet
-	_mesh(self, k)
-	# the body stands almost upright, leaning a little forward
+	var ink := Color("2b3348")
+	var back := Color("455f74")
+	var feet := _part("feet", self, Vector3.ZERO)
+	for s: float in [-1, 1]:
+		var k := MeshKit.new()
+		Plumage.foot(k, ink, Vector3(0, 0.15, 0), true)
+		_mesh(_part("leg_l" if s < 0 else "leg_r", feet, Vector3(s * 0.051, 0, 0)), k)
 	var body := _part("body", self, Vector3(0, 0.1, 0))
 	var b := MeshKit.new()
-	b.box("dark", Vector3(0, 0.19, 0.0), Vector3(0.16, 0.38, 0.17), [])
-	b.box("dark", Vector3(0, 0.02, 0.14), Vector3(0.1, 0.04, 0.2), [])  # stiff tail, propping it up
+	Plumage.oval(b, ink, Vector3(0, 0.17, 0), Vector3(0.106, 0.205, 0.117), -0.26)
+	Plumage.oval(b, back, Vector3(0, 0.235, -0.062), Vector3(0.086, 0.144, 0.078), -0.2)
+	for i in range(-2, 3):
+		Plumage.shaft(b, ink, Vector3(0, 0.12, 0.04), Vector3(i * 0.029, -0.075, 0.31-absf(i) * 0.024), 0.032, 0.017, 0.45)
 	_mesh(body, b)
 	body.rotation_degrees.x = -12.0
-	var neck := _part("neck", body, Vector3(0, 0.37, -0.03))
+	var neck := _part("neck", body, Vector3(0, 0.31, -0.055))
 	var n := MeshKit.new()
-	n.box("dark", Vector3(0, 0.1, 0), Vector3(0.055, 0.2, 0.06), [])
-	n.box("dark", Vector3(0, 0.22, -0.03), Vector3(0.07, 0.065, 0.11), [])  # head
-	n.box("clay", Vector3(0, 0.205, -0.07), Vector3(0.05, 0.03, 0.03), [])  # bare yellow throat
-	n.box("column", Vector3(0, 0.22, -0.13), Vector3(0.022, 0.022, 0.09), [])  # bill
-	n.box("column", Vector3(0, 0.208, -0.172), Vector3(0.018, 0.02, 0.015), [])  # its hooked tip
+	var head := Vector3(0, 0.263, -0.038)
+	Plumage.shaft(n, back, Vector3.ZERO, Vector3(0, 0.13, -0.032), 0.068, 0.042)
+	Plumage.shaft(n, back, Vector3(0, 0.12, -0.032), Vector3(0, 0.245, 0), 0.043, 0.034)
+	Plumage.oval(n, ink, head, Vector3(0.055, 0.052, 0.08))
+	Plumage.oval(n, Plumage.CREAM, head + Vector3(0, -0.027, -0.021), Vector3(0.05, 0.028, 0.052))
+	Plumage.oval(n, Plumage.GOLD, head + Vector3(0, -0.026, -0.059), Vector3(0.04, 0.024, 0.048))
+	var hook := head + Vector3(0, 0, -0.17)
+	Plumage.shaft(n, Color("e4c990"), head + Vector3(0, -0.005, -0.05), hook, 0.023, 0.011)
+	Plumage.shaft(n, Plumage.GOLD, hook, hook + Vector3(0, -0.026, -0.004), 0.012, 0.002)
+	Plumage.eyes(n, head, 0.055, Color("63ead2"))
 	_mesh(neck, n)
-	for s: float in [-1.0, 1.0]:
-		var wing := _part("wing_l" if s < 0 else "wing_r", body, Vector3(0.085 * s, 0.32, 0.0))
+	for s: float in [-1, 1]:
+		var wing := _part("wing_l" if s < 0 else "wing_r", body, Vector3(0.089 * s, 0.31, -0.046))
 		var w := MeshKit.new()
-		# folded, the wing lies down the body's side; it opens by turning
-		# out about the shoulder, ending held to the side like a cloak
-		w.box("dark", Vector3(0, -0.14, 0.17), Vector3(0.025, 0.28, 0.36), [])
-		w.box("dark", Vector3(0, -0.24, 0.33), Vector3(0.02, 0.14, 0.16), [])  # the ragged primaries at the tip
+		Plumage.oval(w, back, Vector3(0, -0.088, 0.106), Vector3(0.037, 0.115, 0.18), 0.58)
+		for i in 8:
+			var u := i / 7.0
+			var root := Vector3(0, -0.15 + u * 0.146, 0.042 + u * 0.115)
+			var end := Vector3(0, -0.305 + 0.142 * u, 0.134 + 0.385 * u - 0.095*pow(u, 6))
+			Plumage.shaft(w, ink if i % 2 else Color("31384d"), root, end, 0.039, 0.017)
+			Plumage.shaft(w, back if i % 2 else Color("435868"), root, root.lerp(end, 0.53), 0.041, 0.023)
 		_mesh(wing, w)
 
 
@@ -137,6 +149,7 @@ func step(delta: float, threat: Vector3) -> void:
 		_:
 			if _timer <= 0.0:
 				_choose()
+	_spread = move_toward(_spread, wing_spread(state, _t), delta * 145.0)
 	_animate()
 
 
@@ -172,10 +185,16 @@ func _animate() -> void:
 	var q := floorf(_t * 15.0) / 15.0
 	var body: Node3D = _parts["body"]
 	var neck: Node3D = _parts["neck"]
-	var spread := wing_spread(state, _t)
+	var stride := sin(q * 9.0) if state == State.WALK else 0.0
+	_parts.leg_l.position = Vector3(-0.051, maxf(0, stride) * 0.028, -stride * 0.048)
+	_parts.leg_r.position = Vector3(0.051, maxf(0, -stride) * 0.028, stride * 0.048)
+	var spread := snappedf(_spread, 2.0)
+	var extension := clampf(spread / DRY_SPREAD, 0.0, 1.0)
+	for wing: Node3D in [_parts.wing_l, _parts.wing_r]:
+		wing.scale = Vector3(1, 0.78, 0.57).lerp(Vector3.ONE, extension)
 	# the right wing swings out to +x about its shoulder, the left to -x
-	(_parts["wing_r"] as Node3D).rotation_degrees = Vector3(0, spread, spread * 0.12)
-	(_parts["wing_l"] as Node3D).rotation_degrees = Vector3(0, -spread, -spread * 0.12)
+	(_parts["wing_r"] as Node3D).rotation_degrees = Vector3(-spread * 0.26, spread, spread * 0.12)
+	(_parts["wing_l"] as Node3D).rotation_degrees = Vector3(-spread * 0.26, -spread, -spread * 0.12)
 	match state:
 		State.WALK:
 			# a heavy waddle, rolling from foot to foot
@@ -199,8 +218,11 @@ func _swim() -> void:
 	var depth := smoothstep(3.0, 3.9, cycle) - smoothstep(6.7, 7.65, cycle)
 	var angle := q * 0.41
 	position = home + Vector3(cos(angle) * 0.54, 0, sin(angle) * 1.55)
-	position.y = Sea.height_at(position.x, position.z) - 0.23 - depth * 1.1
+	position.y = Sea.nearshore_height(position.x, position.z) - 0.205 - depth * 1.1
 	rotation.y = atan2(0.54 * sin(angle), -1.55 * cos(angle))
+	_parts.feet.visible = false
+	_parts.wing_l.scale = Vector3(1, 0.78, 0.57)
+	_parts.wing_r.scale = Vector3(1, 0.78, 0.57)
 	_parts.body.rotation_degrees.x = -54.0 - 68.0 * depth
 	_parts.neck.rotation_degrees.x = 47.0 - 33.0 * depth
 	visible = Sea.swell < 1.45 and Game.time_target() < DayCycle.LAMPS_ON

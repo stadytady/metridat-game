@@ -34,3 +34,29 @@ func test_pigeon_flight_leaves_and_returns() -> void:
 		var p := Bird.flight_at(from, land, i / 20.0)
 		check(Topo.in_rect(p.x, p.z, Topo.AGORA_CENTER, Topo.AGORA_HALF), "flies out of the agora at %s" % p)
 		check(p.y >= Topo.AGORA_H - 0.001, "goes under the paving at %s" % p)
+
+
+func test_wings_and_feet_switch_on_landing() -> void:
+	for kind: Bird.Kind in [Bird.Kind.GULL, Bird.Kind.PIGEON]:
+		var b := Bird.new()
+		b.kind = kind
+		b._build()
+		for folded: bool in [true, false, true]:
+			b._wings(8.0, folded)
+			check(b._parts.feet.visible == folded and b._parts.folded.visible == folded, "bad landing pose")
+			for wing: Node3D in [b._parts.wing_l, b._parts.wing_r]:
+				check(wing.visible != folded, "wing still spread at rest or missing in flight")
+		b._peck(1.0)
+		var bill := Vector3(0, 0.082, -0.232) if kind == Bird.Kind.GULL else Vector3(0, 0.119, -0.164)
+		var tip: Vector3 = b._parts.body.transform * b._parts.neck.transform * bill
+		check(absf(tip.y) < 0.035, "bill misses ground by %.3f" % tip.y)
+		b.free()
+
+
+func test_swimmer_follows_both_triangles_of_the_water_mesh() -> void:
+	var a := Sea.height_at(74, 34, 1.6)
+	var b := Sea.height_at(75, 34, 1.6)
+	var c := Sea.height_at(74, 36, 1.6)
+	var d := Sea.height_at(75, 36, 1.6)
+	check(is_equal_approx(Sea.nearshore_height(74.25, 34.5, 1.6), (2*a+b+c)/4), "west triangle")
+	check(is_equal_approx(Sea.nearshore_height(74.75, 35.5, 1.6), (2*d+b+c)/4), "east triangle")

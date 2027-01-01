@@ -2,7 +2,7 @@ class_name Bird
 extends Node3D
 ## A gull soaring in circles over the water, or a pigeon pecking on the agora
 ## that bursts up into a loop over the square when someone comes close and
-## settles again. Rigid boxes like the hens, wings flapped at a stepped 15 fps.
+## settles again. Wings beat at a stepped 15 fps.
 ## No collider (AGENTS.md, invariant 4). Both are gone by night. Faces -Z.
 
 enum Kind { GULL, PIGEON }
@@ -45,9 +45,10 @@ func _ready() -> void:
 	_t = _rng.randf() * 20.0
 	_build()
 	if kind == Kind.GULL:
-		scale = Vector3.ONE * 1.4  # a few pixels against the sky must still read
+		scale = Vector3.ONE * (1.0 if feeding else 1.4)  # a few pixels against the sky must still read
 		position = soar_at(home, radius, speed, _t)
 	else:
+		scale = Vector3.ONE * 0.68
 		position = _spot()
 		rotation.y = _rng.randf_range(0, TAU)
 		flying = false
@@ -71,23 +72,55 @@ func _mesh(parent: Node3D, kit: MeshKit) -> void:
 
 func _build() -> void:
 	var gull := kind == Kind.GULL
-	var f := "hen_white" if gull else "pigeon"
-	var k := 1.0 if gull else 0.7
-	var body := _part("body", self, Vector3(0, 0.1 * k, 0))
+	var plumage := Color.WHITE if gull else Color("afbbcf")
+	var mantle := Color("bdcddd") if gull else Color("8997b3")
+	var feet := _part("feet", self, Vector3.ZERO)
+	var legs := MeshKit.new()
+	for s: float in [-1, 1]:
+		Plumage.foot(legs, Plumage.GOLD if gull else Color("ed8678"), Vector3(0.038 * s, 0.139, 0), gull)
+	_mesh(feet, legs)
+	var body := _part("body", self, Vector3(0, 0.168, 0))
 	var bk := MeshKit.new()
-	bk.box(f, Vector3.ZERO, Vector3(0.12, 0.12, 0.4) * k, [])
-	bk.box(f, Vector3(0, 0.03, -0.24) * k, Vector3(0.09, 0.09, 0.1) * k, [])  # head
-	bk.box("beak", Vector3(0, 0.02, -0.32) * k, Vector3(0.03, 0.025, 0.07) * k, [])
-	bk.box("dark" if not gull else f, Vector3(0, 0.0, 0.26) * k, Vector3(0.1, 0.02, 0.14) * k, [])  # tail
-	if not gull:
-		bk.box("rooster_tail", Vector3(0, 0.0, -0.17) * k, Vector3(0.1, 0.1, 0.06) * k, [])  # green-sheened neck
+	Plumage.oval(bk, plumage, Vector3.ZERO, Vector3(0.094, 0.099, 0.202), 0.08)
+	Plumage.oval(bk, mantle, Vector3(0, 0.041, 0.02), Vector3(0.088, 0.068, 0.17))
+	for i in range(-2, 3):
+		Plumage.shaft(bk, plumage if gull else Plumage.SLATE, Vector3(0, 0.027, 0.11),
+			Vector3(0.032 * i, 0.03, 0.32 - 0.012 * absf(i)), 0.031, 0.019, 0.36)
 	_mesh(body, bk)
-	for s: float in [1.0, -1.0]:
-		var w := _part("wing_l" if s < 0 else "wing_r", body, Vector3(0.06 * s, 0.03, -0.02) * k)
-		var wk := MeshKit.new()
-		wk.box(f, Vector3(0.28 * s, 0, 0) * k, Vector3(0.56, 0.02, 0.18) * k, [])
-		wk.box("dark", Vector3(0.5 * s, 0.001, 0.01) * k, Vector3(0.14, 0.022, 0.15) * k, [])  # wing tip
-		_mesh(w, wk)
+	var neck := _part("neck", body, Vector3(0, 0.021, -0.116))
+	var n := MeshKit.new()
+	var head := Vector3(0, 0.102, -0.084) if gull else Vector3(0, 0.139, -0.049)
+	Plumage.shaft(n, plumage if gull else Plumage.TEAL, Vector3.ZERO, head, 0.076, 0.044)
+	Plumage.oval(n, plumage if gull else Plumage.SLATE, head, Vector3(0.063, 0.061, 0.074))
+	Plumage.shaft(n, Plumage.GOLD if gull else Plumage.INK, head + Vector3(0, -0.01, -0.049),
+		head + Vector3(0, -0.02, -0.148 if gull else -0.115), 0.023, 0.006)
+	if gull:
+		Plumage.oval(n, Plumage.RED, head + Vector3(0, -0.028, -0.125), Vector3(0.01, 0.008, 0.012))
+	else:
+		Plumage.oval(n, Plumage.CREAM, head + Vector3(0, 0, -0.074), Vector3(0.017, 0.012, 0.017))
+	Plumage.eyes(n, head, 0.063, Plumage.GOLD)
+	_mesh(neck, n)
+	var folded := _part("folded", body, Vector3.ZERO)
+	var rest := MeshKit.new()
+	for s: float in [-1, 1]:
+		Plumage.oval(rest, mantle, Vector3(0.074 * s, 0.016, 0.026), Vector3(0.033, 0.074, 0.163), -0.08)
+		for i in 3:
+			Plumage.shaft(rest, Plumage.INK if gull else Plumage.SLATE, Vector3(0.085 * s, 0.04 - i * 0.025, 0.078),
+				Vector3(0.055 * s, 0.063 - i * 0.018, 0.302 - i * 0.038), 0.021, 0.009)
+		if not gull:
+			for z: float in [0.048, 0.092]:
+				Plumage.shaft(rest, Plumage.INK, Vector3(0.095 * s, 0.072, z), Vector3(0.097 * s, -0.022, z-0.031), 0.012, 0.014)
+		var wing := _part("wing_l" if s < 0 else "wing_r", body, Vector3(0.055 * s, 0.049, -0.047))
+		var w := MeshKit.new()
+		Plumage.oval(w, mantle, Vector3(0.143 * s, 0.02, 0), Vector3(0.195, 0.029, 0.108))
+		for i in 7:
+			var u := i / 6.0
+			var root := Vector3((0.28 - 0.17 * u) * s, 0.017, -0.06 + 0.137 * u)
+			var tip := Vector3((0.605 - 0.394 * u) * s, -0.04 + 0.045 * u, 0.07 + 0.095 * u+0.058 * sin(PI*u))
+			Plumage.shaft(w, Plumage.INK if i < 3 else mantle, root, tip, 0.043, 0.012, 0.44)
+		_mesh(wing, w)
+	_mesh(folded, rest)
+	_wings(0.0, not gull or feeding)
 
 
 ## Wing angle in degrees at a stepped 15 fps: a full beat when flapping, a
@@ -156,6 +189,7 @@ func _pigeon(delta: float) -> void:
 		(_parts.body as Node3D).rotation.x = 0.0
 		if _flight >= 1.0:
 			flying = false
+			_wings(0.0, true)
 			position = _land
 			_peck_in = _rng.randf_range(0.5, 2.0)
 			# landed on the roof: wait there a couple of minutes, then come back down
@@ -166,7 +200,7 @@ func _pigeon(delta: float) -> void:
 		return
 	if on_roof:
 		_roof_wait -= delta
-		_wings(0.0, 0.3)
+		_wings(0.0, true)
 		if _roof_wait <= 0.0:
 			on_roof = false
 			_take_off(_spot())
@@ -178,13 +212,13 @@ func _pigeon(delta: float) -> void:
 			took_off += 1
 			_take_off(roost if roost != Vector3.ZERO else _spot())
 			return
-	_wings(0.0, 0.3)  # folded against the body
+	_wings(0.0, true)  # folded against the body
 	_peck_in -= delta
 	var peck := _peck_in < 0.3
 	if _peck_in <= 0.0:
 		_peck_in = _rng.randf_range(0.8, 3.0)
 		rotation.y += _rng.randf_range(-1.0, 1.0)
-	(_parts.body as Node3D).rotation.x = -0.5 if peck and floori(_t * 15.0) % 4 < 2 else 0.0
+	_peck(1.0 if peck and floori(_t * 15.0) % 4 < 2 else 0.0)
 
 
 func _take_off(to: Vector3) -> void:
@@ -199,11 +233,15 @@ func _face(d: Vector3) -> void:
 		rotation.y = atan2(-d.x, -d.z)
 
 
-func _wings(deg: float, span: float = 1.0) -> void:
+func _wings(deg: float, folded := false) -> void:
+	_parts.feet.visible = folded
+	_parts.folded.visible = folded
+	var q := floorf(_t * 15.0) / 15.0
+	_parts.neck.rotation = Vector3(0.0, 0.33 * sin(q * 1.85), 0.0) if folded else Vector3(-0.74, 0, 0)
 	for n: String in ["wing_r", "wing_l"]:
 		var w := _parts[n] as Node3D
 		w.rotation_degrees.z = deg if n == "wing_r" else -deg
-		w.scale = Vector3(span, 1, 1)
+		w.visible = not folded
 
 
 func _feed() -> void:
@@ -211,10 +249,15 @@ func _feed() -> void:
 	var flight := clampf((t - 9.0) / 9.0, 0, 1)
 	var angle := flight * TAU
 	position = home + Vector3(sin(angle) * 3.0, sin(PI * flight) * 3.7, 2.8 * (1.0 - cos(angle)))
-	rotation.y = -PI / 2 - angle
+	rotation.y = atan2(-3.0 * cos(angle), -2.8 * sin(angle))
 	if t < 9:
-		_wings(0, 0.22)
-		_parts.body.rotation.x = -0.42 * maxf(0, sin(t * 6.0))
+		_wings(0, true)
+		_peck(maxf(0, sin(floorf(t * 15.0) * 0.4)))
 	else:
 		_parts.body.rotation.x = 0.0
 		_wings(wing_angle(t, true))
+
+
+func _peck(amount: float) -> void:
+	_parts.body.rotation.x = -0.38 * amount
+	_parts.neck.rotation.x = (-0.52 if kind == Kind.GULL else -0.90) * amount
