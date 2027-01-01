@@ -13,6 +13,7 @@ const SCARE_DIST := 3.0
 const ROOF_WAIT := Vector2(120.0, 180.0)
 
 var kind := Kind.GULL
+var feeding := false
 ## Gull: centre of its circle (y is the height). Pigeon: the patch it feeds on.
 var home := Vector3.ZERO
 var radius := 10.0
@@ -128,7 +129,10 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	if kind == Kind.GULL:
-		_soar()
+		if feeding:
+			_feed()
+		else:
+			_soar()
 	else:
 		_pigeon(delta)
 
@@ -200,3 +204,17 @@ func _wings(deg: float, span: float = 1.0) -> void:
 		var w := _parts[n] as Node3D
 		w.rotation_degrees.z = deg if n == "wing_r" else -deg
 		w.scale = Vector3(span, 1, 1)
+
+
+func _feed() -> void:
+	var t := fposmod(_t, 18)
+	var flight := clampf((t - 9.0) / 9.0, 0, 1)
+	var angle := flight * TAU
+	position = home + Vector3(sin(angle) * 3.0, sin(PI * flight) * 3.7, 2.8 * (1.0 - cos(angle)))
+	rotation.y = -PI / 2 - angle
+	if t < 9:
+		_wings(0, 0.22)
+		_parts.body.rotation.x = -0.42 * maxf(0, sin(t * 6.0))
+	else:
+		_parts.body.rotation.x = 0.0
+		_wings(wing_angle(t, true))

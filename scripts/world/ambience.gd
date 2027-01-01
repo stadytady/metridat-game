@@ -12,6 +12,7 @@ const SURF := [preload("res://assets/audio/lapping.wav"), preload("res://assets/
 const SURF_DB := Vector3(-10, -4, -2)
 var _surf: Array[AudioStreamPlayer3D] = []
 var _sea := 0.0
+var _stones: Array[AudioStreamPlayer3D] = []
 var _market: AudioStreamPlayer3D
 var _leaves: AudioStreamPlayer
 var _night: AudioStreamPlayer
@@ -61,6 +62,14 @@ func _ready() -> void:
 			add_child(surf)
 			_surf.append(surf)
 			surf.play(_rng.randf_range(0.0, 10.0))
+	for z: float in [-55, -23, 12, 34, 41]:
+		var stones := AudioStreamPlayer3D.new()
+		stones.stream = preload("res://assets/audio/backwash.wav")
+		stones.position = Vector3(Sea.shore_x(z) - 0.6, 0.22, z)
+		stones.unit_size = 3.5
+		stones.max_distance = 15
+		add_child(stones)
+		_stones.append(stones)
 	_weather = get_parent().get_node_or_null("Weather")
 	_leaves = _bed("Leaves", preload("res://assets/audio/leaves.wav"))
 	_night = _bed("Crickets", preload("res://assets/audio/crickets.wav"))
@@ -192,6 +201,14 @@ func _mix(hour: float, delta: float) -> void:
 	if camera == null:
 		return
 	var at := Vector2(camera.global_position.x, camera.global_position.z)
+	for stone in _stones:
+		var z := stone.position.z
+		if at.distance_squared_to(Vector2(stone.position.x, z)) > 225:
+			continue
+		if Sea.runup(z, Sea.clock - delta, 1.0) > 0.13 and Sea.runup(z, Sea.clock, 1.0) <= 0.13:
+			stone.volume_db = -14.0 + linear_to_db(maxf(0.02, Sea.swell)) + hush
+			stone.pitch_scale = 0.92 + 0.12 * sin(Sea.clock + z)
+			stone.play()
 	# The park is one mesh. Sample the canopy only after moving half a metre.
 	if at.distance_squared_to(_tree_at) > 0.25:
 		_tree_at = at

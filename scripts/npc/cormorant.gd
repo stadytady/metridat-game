@@ -18,6 +18,7 @@ var home := Vector3.ZERO
 var radius := 2.0
 ## On a rock it stays put; on the sand it walks, on the sand's own height.
 var on_rock := false
+var diving := false
 var state := State.STAND
 ## What it has done: the test reads these.
 var dried := 0.0
@@ -111,6 +112,9 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and Vector2(global_position.x - cam.global_position.x, global_position.z - cam.global_position.z).length() > 80.0:
 		return  # out in the haze: no work
+	if diving:
+		_swim()
+		return
 	step(delta, cam.global_position if cam else Vector3(INF, 0, INF))
 
 
@@ -187,3 +191,16 @@ func _animate() -> void:
 		_:
 			body.rotation_degrees = Vector3(-12.0, 0, 0)
 			neck.rotation_degrees = Vector3(0, sin(q * 0.8) * 50.0, 0)
+
+
+func _swim() -> void:
+	var q := floorf(_t * 15) / 15.0
+	var cycle := fposmod(q, 9.0)
+	var depth := smoothstep(3.0, 3.9, cycle) - smoothstep(6.7, 7.65, cycle)
+	var angle := q * 0.41
+	position = home + Vector3(cos(angle) * 0.54, 0, sin(angle) * 1.55)
+	position.y = Sea.height_at(position.x, position.z) - 0.23 - depth * 1.1
+	rotation.y = atan2(0.54 * sin(angle), -1.55 * cos(angle))
+	_parts.body.rotation_degrees.x = -54.0 - 68.0 * depth
+	_parts.neck.rotation_degrees.x = 47.0 - 33.0 * depth
+	visible = Sea.swell < 1.45 and Game.time_target() < DayCycle.LAMPS_ON

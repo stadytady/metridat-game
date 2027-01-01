@@ -6,6 +6,8 @@ render_mode diffuse_lambert, specular_disabled, cull_back;
 global uniform vec2 psx_resolution;
 global uniform float psx_affine;
 global uniform float psx_wind;
+uniform bool sea_rock = false;
+varying float rock_height;
 uniform float branch_sway = 0.0;
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
@@ -17,6 +19,7 @@ uniform float affine_amount : hint_range(0.0, 1.0) = 1.0;
 varying vec3 affine_uv;
 
 void vertex() {
+	rock_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	if (branch_sway > 0.0) {
 		vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float t = floor(TIME * 15.0) / 15.0;
@@ -37,6 +40,10 @@ void vertex() {
 void fragment() {
 	vec2 uv = mix(UV, affine_uv.xy / affine_uv.z, psx_affine * affine_amount);
 	vec4 c = texture(albedo_tex, uv) * tint;
+	if (sea_rock) {
+		float dry = smoothstep(0.1, 0.85, rock_height + c.r * 0.6);
+		c.rgb *= mix(vec3(0.32, 0.45, 0.43), vec3(1.0), dry);
+	}
 	ALBEDO = c.rgb * COLOR.rgb;
 	// Vertex alpha is how much of the sky's ambient reaches the surface (1 out
 	// in the open; low deep inside a tomb). Direct lights - the sun through a

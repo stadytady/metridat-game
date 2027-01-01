@@ -23,6 +23,7 @@ uniform float sea_time = 0.0;
 // A sheltered patch (the harbour by the pier): centre x, z, radius, how much calmer.
 uniform vec4 calm = vec4(0.0, 0.0, 1.0, 0.0);
 // R = waterline x for z in shore_z_range (see Topo.waterline_x)
+uniform sampler2D shingle_tex : source_color, filter_nearest, repeat_enable;
 uniform sampler2D shore_tex : filter_linear, repeat_disable;
 uniform vec2 shore_z_range = vec2(-512.0, 512.0);
 // Direction to the key light (sun, or moon at night) and the light colour of
@@ -71,14 +72,17 @@ float waves(vec2 p, float t, float shoal, out float c) {
 	return h * amplitude;
 }
 
+#include "res://assets/shaders/psx_wash.gdshaderinc"
+
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	shore_d = w.x - shore_x(w.z);
 	float shoal = 1.0 - smoothstep(0.0, 70.0, shore_d);
 	float c;
 	float h = waves(w.xz, sea_time, shoal, c);
-	// calm the surface right at the waterline so it does not lap over the beach
+	// A low swash replaces the steep crests at the waterline.
 	h *= smoothstep(-1.0, 6.0, shore_d);
+	h += runup(w.z, sea_time, amplitude) * (1.0 - smoothstep(0.8, 3.5, abs(shore_d))) * smoothstep(-1.9, -0.75, shore_d);
 	h *= 1.0 - calm.w * (1.0 - smoothstep(calm.z * 0.5, calm.z, distance(w.xz, calm.xy)));
 	VERTEX.y += h;
 	crest = c;
@@ -135,10 +139,37 @@ void fragment() {
 	float broken = crest + (ripple - 0.4) * (0.11 + 0.16 * storm);
 	float caps = smoothstep(0.60 - 0.15 * storm, 0.88 - 0.17 * storm, broken) * 0.82;
 	float d = shore_d;
-	float bands = sin(d * 0.55 + sea_time * 1.9 * speed + sin(wpos.z * 0.05) * 1.5);
-	float surf = smoothstep(0.55, 0.95, bands + (ripple - 0.4) * 0.55 + crest * 0.4)
-			* (1.0 - smoothstep(4.0, 28.0, d)) * 0.85;
-	float edge = (1.0 - smoothstep(0.0, 2.5, d + a.r * 1.5)) * 0.9;
+	float shelves = 1.0 - smoothstep(0.0, 11.0, d + 1.25 * sin(wpos.z * 0.61) + ripple);
+	vec3 lagoon = mix(vec3(0.036, 0.255, 0.246), vec3(0.15, 0.44, 0.35), ripple);
+	col = mix(col, lagoon * (0.46 + lit * 0.65), shelves * (0.68 - 0.57 * storm));
+	float noise = 0.12;
+	if (d < 15.0) {
+		noise = texture(albedo_tex, wpos.xz * 0.215 + vec2(sea_time * 0.053, 0.0)).g;
+	}
+	if (d > 0.0 && d < 7.0 && storm < 0.5) {
+		// Project dark reef stones and a shoal into the opaque shallows.
+		vec2 bed = wpos.xz + 0.09 * vec2(ripple, crest);
+		vec3 pebbles = texture(shingle_tex, bed * 0.105).rgb;
+		float reef = texture(shingle_tex, bed.yx * 0.034).r;
+		float depth = smoothstep(0.0, 0.55, d) * (1.0 - smoothstep(2.4, 7.0, d));
+		col *= 1.0 + depth * (0.50 * (reef - 0.45) + 0.30 * (pebbles.r - 0.45));
+		vec2 school = vec2(d - 2.8 - 0.68 * sin(sea_time + wpos.z * 0.78), mod(wpos.z + sea_time * 0.65, 12.0) - 6.0);
+		if (abs(school.x) < 1.3 && abs(school.y) < 1.5) {
+			vec2 cell = floor(school * vec2(2.4, 1.7));
+			vec2 fish = fract(school * vec2(2.4, 1.7)) - 0.5;
+			fish.y += 0.23 * sin(dot(cell, vec2(2.3, 1.8)));
+			fish.x += 0.19 * cos(dot(cell, vec2(3.21, 1.7))) + 0.08 * sin(sea_time * 7.0 + cell.y + fish.y * 4.0);
+			float body = length(fish * vec2(9.0, 4.0));
+			if (body < 1.0 || (fish.y > 0.19 && fish.y < 0.31 && abs(fish.x) < fish.y - 0.17)) {
+				col *= 1.0 - 0.52 * (1.0 - smoothstep(0.6, 1.32, length(school)));
+			}
+		}
+	}
+	float lace = sin(wpos.z * 2.2 + d * 1.3) * 0.14 + (noise - 0.12) * 2.6;
+	float bands = sin(d * 1.33 + sea_time * 1.32 + sin(wpos.z * 0.58) * 0.85 + lace);
+	float surf = smoothstep(0.86, 1.18, bands + lace * 0.45 + crest * 0.35)
+			* (1.0 - smoothstep(2.0, 14.0, d)) * (0.47 + storm * 0.37);
+	float edge = (1.0 - smoothstep(-0.15, 0.86 + storm * 0.38, d + wpos.y * 2.8 + lace)) * (0.69 + 0.18 * storm);
 	float foam = clamp(max(max(caps, surf), edge), 0.0, 1.0);
 	foam = mix(foam, edge * 0.16, still);
 	ivec2 p = ivec2(FRAGCOORD.xy);

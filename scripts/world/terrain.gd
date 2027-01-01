@@ -1,7 +1,7 @@
 extends Node3D
 ## Terrain on a tensor grid: 3 m cells over the play area, coarser outside.
-## One grid means no cracks between detail levels. Dirt and grass share one
-## surface so patch edges cross triangle boundaries. Sand and rock stay separate.
+## One grid means no cracks between detail levels. Sand, dirt and grass share one
+## surface so patch edges cross triangle boundaries. Steep stone faces stay separate.
 
 
 static func axis(core_min: float, core_max: float, outer: float) -> PackedFloat32Array:
@@ -47,9 +47,6 @@ func _build() -> Node3D:
 	var shade := FastNoiseLite.new()
 	shade.seed = 9
 	shade.frequency = 0.05
-	var patch := FastNoiseLite.new()
-	patch.seed = 21
-	patch.frequency = 0.03
 	# Keep a buffer beyond the playable walls and the Royal Kurgan.
 	var near := MeshKit.new()
 	var far := MeshKit.new()
@@ -74,7 +71,7 @@ func _build() -> Node3D:
 				var n := (b - a).cross(c - a).normalized()
 				kit.color = Color.WHITE * (0.88 + 0.12 * shade.get_noise_2d(mid.x, mid.z))
 				kit.color.a = 1.0
-				kit.tri(_material(mid, n, patch), a, b, c,
+				kit.tri("rock" if n.y < 0.78 else "ground", a, b, c,
 						Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z))
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
@@ -93,15 +90,3 @@ func _build() -> Node3D:
 	body.add_child(cs)
 	root.add_child(body)
 	return root
-
-
-func _material(mid: Vector3, n: Vector3, patch: FastNoiseLite) -> String:
-	if n.y < 0.78:
-		return "rock"
-	# Beach: wet sand at the waterline, dry sand above, its upper edge ragged
-	# so it meets the grass in patches, not along a contour line.
-	if mid.y < 0.45:
-		return "sand_wet"
-	if mid.y < 3.2 + patch.get_noise_2d(mid.x * 2.5, mid.z * 2.5) * 0.7:
-		return "sand"
-	return "ground"

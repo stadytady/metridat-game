@@ -32,7 +32,25 @@ func _ready() -> void:
 	_shrubs(rng)
 	_verges()
 	_shore(rng)
+	_strand()
+	_seabirds(rng)
 	_boundary()
+
+
+func _seabirds(rng: RandomNumberGenerator) -> void:
+	var diver := Cormorant.new()
+	diver.diving = true
+	diver.home = Vector3(Sea.shore_x(35) + 2.4, 0, 35)
+	add_child(diver)
+	var gull := Bird.new()
+	gull.feeding = true
+	gull.home = Vector3(Sea.shore_x(27) - 1.9, 0, 27)
+	gull.home.y = Topo.mesh_height(Vector2(gull.home.x, gull.home.z)) + 0.32
+	var ledge := MeshKit.new()
+	ledge.blob("rock", gull.home - Vector3.UP * 0.27, Vector3(0.62, 0.33, 0.58), 0.05, rng)
+	ledge.box("fish", gull.home + Vector3(0.36, 0, 0), Vector3(0.08, 0.055, 0.25), [])
+	add_child(ledge.build("GullRock"))
+	add_child(gull)
 
 
 func _shrubs(rng: RandomNumberGenerator) -> void:
@@ -206,6 +224,7 @@ func _shore(rng: RandomNumberGenerator) -> void:
 		# with it every other rock, stays as it was.
 		var k := MeshKit.new() if Topo.in_rect(x, z, Topo.CAMP_CENTER, Topo.CAMP_HALF, r) \
 				or Topo.in_house(x, z, r + 1.0) or Topo.on_pier(x, z, r + 1.0) \
+				or Vector2(x, z).distance_to(Vector2(Sea.shore_x(27) - 1.9, 27)) < 1.35 + 1.3 * r \
 				or Vector2(x, z).distance_to(FISHING.CORMORANT_SAND) < FISHING.CORMORANT_CLEAR + r else kit
 		if t >= 0.0:
 			k.blob("rock", Vector3(x, t + r * 0.3, z), Vector3(r * 1.3, r * 0.8, r), 0.3, rng)
@@ -234,7 +253,10 @@ func _shore(rng: RandomNumberGenerator) -> void:
 	var rocks := skerries.build("Skerries")
 	rocks.get_node("Mesh").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rocks)
-	add_child(kit.build("Shore"))
+	var shore := kit.build("Shore")
+	add_child(shore)
+	for root: Node3D in [rocks, shore]:
+		Mats.set_param(root, "psx_lit.gdshader", &"sea_rock", true)
 
 
 ## Walls along the waterline (sampled from the terrain) and the western edge.
@@ -298,3 +320,56 @@ func _wall(body: StaticBody3D, a: Vector3, b: Vector3) -> void:
 	cs.shape = sh
 	cs.transform = Arch.frame((a + b) / 2.0, d)
 	body.add_child(cs)
+
+
+## Small beach deposits share a local draw range and never block a footpath.
+func _strand() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6041
+	for band in range(-72, 72, 24):
+		var kit := MeshKit.new()
+		for i in 32:
+			var z := band + rng.randf_range(0, 24)
+			var x := Sea.shore_x(z) - rng.randf_range(0.9, 4.1)
+			if Topo.on_pier(x, z, 2.0) or Topo.in_rect(x, z, Topo.CAMP_CENTER, Topo.CAMP_HALF, 0.6):
+				continue
+			var h := Topo.mesh_height(Vector2(x, z))
+			if h < 0.12 or h > 1.75:
+				continue
+			var p := Vector3(x, h, z)
+			kit.color = Color.WHITE
+			match i % 8:
+				0:
+					# Sun-bleached forked driftwood.
+					var end := Vector3(x + 0.16, Topo.mesh_height(Vector2(x + 0.16, z + 0.53)), z + 0.53)
+					Props.beam_chain(kit, "wood", [p, end, end + Vector3(-0.06, 0.07, 0.24)], 0.052)
+					Props.beam_chain(kit, "wood", [p.lerp(end, 0.62), end + Vector3(0.13, 0.04, -0.07)], 0.025)
+				1, 2:
+					kit.color = Color(0.42, 0.55, 0.25)
+					for j in 4:
+						var tip := Vector3(x + rng.randf_range(-0.19, 0.19), 0, z + rng.randf_range(0.13, 0.45))
+						tip.y = Topo.mesh_height(Vector2(tip.x, tip.z)) + 0.015
+						Props.beam_chain(kit, "grass", [p, p.lerp(tip, 0.55) + Vector3.UP * 0.045, tip], 0.028)
+				3:
+					kit.blob("clay", p, Vector3(0.09, 0.038, 0.12), 0.35, rng)
+				_:
+					for j in 4:
+						var q := p + Vector3(rng.randf_range(-0.24, 0.24), 0, rng.randf_range(-0.38, 0.38))
+						q.y = Topo.mesh_height(Vector2(q.x, q.z))
+						var r := rng.randf_range(0.045, 0.145)
+						kit.blob("bone" if j == 0 else "rock", q, Vector3(r, r * 0.55, r * 0.78), 0.18, rng)
+		for j in 12:
+			var z := band + rng.randf_range(0, 24)
+			var x := Sea.shore_x(z) - rng.randf_range(9, 14)
+			if Topo.is_reserved(x, z, 1.0) or Topo.on_pier(x, z, 1.0) or Topo.in_rect(x, z, Topo.CAMP_CENTER, Topo.CAMP_HALF, 1.6):
+				continue
+			for i in 6:
+				var p := Vector2(x, z) + Vector2.from_angle(i) * rng.randf_range(0, 0.46)
+				Props.tuft(kit, Vector3(p.x, Topo.mesh_height(p) - 0.018, p.y), rng.randf_range(0.18, 0.55), i, 0.85, "steppe_sway")
+		if not kit.is_empty():
+			var mesh := MeshInstance3D.new()
+			mesh.name = "Strand%d" % (band + 72)
+			mesh.mesh = kit.commit()
+			mesh.visibility_range_end = 42
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mesh)

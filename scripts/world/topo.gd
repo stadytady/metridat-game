@@ -115,6 +115,11 @@ static func coast_shift(z: float) -> float:
 static func natural(x: float, z: float) -> float:
 	var shore := smoothstep(25.0, 60.0, x)
 	var xs := x - coast_shift(z) * shore
+	# Two shallow coves outside the landing and the salt works.
+	if absf(z) > 26 and absf(z) < 70 and xs > 60 and xs < 86:
+		var beach := smoothstep(60, 67, xs) * (1.0 - smoothstep(74, 86, xs))
+		var envelope := smoothstep(26, 34, absf(z)) * (1.0 - smoothstep(58, 70, absf(z)))
+		xs += beach * envelope * (1.25 * sin(z * 0.39) + 0.45 * cos(z * 0.82))
 	var h := profile(xs)
 	# The city sits in a shallow bowl: ground rises away from the street axis.
 	var side := maxf(0.0, absf(z) - 10.0) * 0.07 * (1.0 - smoothstep(40.0, 72.0, xs))

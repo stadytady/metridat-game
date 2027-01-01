@@ -656,13 +656,37 @@ def fish(rng):
 
 
 def sand(rng):
-    # Pale beach sand with scattered pebbles and shell grit.
-    s = 64
-    field = 0.5 + (fbm(s, rng, (8, 16, 32)) - 0.5) * 0.45
-    pebbles = rng.random((s, s))
-    field[pebbles < 0.02] -= 0.35
-    field[pebbles > 0.992] += 0.3
-    save("sand", ramp(field, ["#7a6a4e", "#94826a", "#ab9878", "#c0ac88", "#d2bf98", "#e2d2ac"]))
+    # The long axes of the little ridges follow the waterline. All phases tile.
+    s = 128
+    y, x = np.indices((s, s)) * (math.tau / s)
+    beds = fbm(s, rng, (4, 8, 16, 32))
+    bend = 1.6 * np.sin(y + x) + 0.8 * np.cos(3 * y - x)
+    ripples = np.sin(12 * x + bend + 4 * beds)
+    grit = rng.random((s, s))
+    field = 0.58 + 0.39 * (beds - 0.5) + 0.10 * ripples * vnoise(s, 6, rng)
+    field += (grit - 0.5) * 0.11
+    field[grit < 0.028] -= 0.24
+    field[grit > 0.982] += 0.26
+    save("sand", ramp(field, ["#87664c", "#a88662", "#bc9970", "#ceae80",
+                              "#dcbe91", "#e8d1a5", "#f7e7c7"], 0.46))
+
+
+def shingle(rng):
+    # Rounded pebbles, bands of crushed shells and dark seams between stones.
+    s = 128
+    y, x = np.indices((s, s))
+    bed = fbm(s, rng, (6, 12, 24))
+    rgb = ramp(bed, ["#79614d", "#9e805e", "#b99c76", "#d6b98c", "#ead4b0"])
+    for _ in range(830):
+        cx, cy = rng.integers(s, size=2)
+        r = rng.uniform(0.7, 2.8)
+        dx = ((x - cx + 64) % s - 64) / r
+        dy = ((y - cy + 64) % s - 64) / (r * rng.uniform(0.55, 1.35))
+        inside = dx * dx + dy * dy < 1
+        color = hexc(rng.choice(["#b17f61", "#c7a582", "#78665b", "#94897b", "#e3cda3", "#f8edd4"]))
+        rgb[inside] = color * np.where((dx + dy)[inside, None] < -0.5, 1.14, 0.88)
+        rgb[np.roll(inside, 1, axis=0) & ~inside] *= 0.77
+    save("shingle", rgb)
 
 
 def feather(rng):
@@ -850,12 +874,14 @@ def materials():
     for name, (shader, tex, tint, uv) in MATERIALS.items():
         c = hexc(tint) / 255
         ground = name == "ground"
-        steps = 4 if ground else 3
+        steps = 6 if ground else 3
         (MAT / f"{name}.tres").write_text(
             f"[gd_resource type=\"ShaderMaterial\" load_steps={steps} format=3]\n\n"
             f"[ext_resource type=\"Shader\" path=\"res://assets/shaders/{shader}.gdshader\" id=\"1_s\"]\n"
             f"[ext_resource type=\"Texture2D\" path=\"res://assets/textures/{tex}.png\" id=\"2_t\"]\n"
             + ('[ext_resource type="Texture2D" path="res://assets/textures/grass.png" id="3_g"]\n' if ground else "")
+            + ('[ext_resource type="Texture2D" path="res://assets/textures/sand.png" id="4_s"]\n'
+               '[ext_resource type="Texture2D" path="res://assets/textures/shingle.png" id="5_p"]\n' if ground else "")
             + "\n[resource]\n"
             f"resource_name = \"{name}\"\n"
             "shader = ExtResource(\"1_s\")\n"
@@ -863,6 +889,7 @@ def materials():
             f"shader_parameter/tint = Color({c[0]:.4f}, {c[1]:.4f}, {c[2]:.4f}, 1)\n"
             f"shader_parameter/uv_scale = Vector2({uv[0]}, {uv[1]})\n"
             + ('shader_parameter/grass_tex = ExtResource("3_g")\n' if ground else "")
+            + ('shader_parameter/sand_tex = ExtResource("4_s")\nshader_parameter/shingle_tex = ExtResource("5_p")\n' if ground else "")
             + (f"shader_parameter/affine_amount = {AFFINE[name]}\n" if name in AFFINE else "")
             + (f"shader_parameter/branch_sway = {BRANCH_SWAY[name]}\n" if name in BRANCH_SWAY else "")
             + (f"shader_parameter/sway = {SWAY[name][0]}\nshader_parameter/shimmer = {SWAY[name][1]}\n"
@@ -1824,9 +1851,24 @@ def main() -> None:
     dig_sounds(np.random.default_rng(574))
     packed_path(np.random.default_rng(575))
     straw(np.random.default_rng(576))
+    shingle(np.random.default_rng(577))
+    backwash(np.random.default_rng(578))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")
+
+
+def backwash(rng):
+    # A short cascade of stones as the water draws back.
+    x = np.zeros(int(1.7 * SR))
+    t = np.arange(int(0.055 * SR)) / SR
+    for _ in range(310):
+        start = int(rng.triangular(0, 0.38, 1.59) * SR)
+        f = rng.uniform(430, 2500)
+        pulse = np.sin(math.tau * t * f) + 0.62 * np.sin(math.tau * t * f * 1.73)
+        pulse += rng.standard_normal(t.size) * 0.75
+        x[start:start+t.size] += pulse * np.exp(-t * rng.uniform(150, 380)) * rng.uniform(0.1, 0.9)
+    write_wav("backwash", norm(x, 0.43))
 
 
 def shore_beds(rng):
