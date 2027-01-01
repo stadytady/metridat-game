@@ -167,6 +167,28 @@ def plaster(rng):
     save("plaster", ramp(field, PLASTER, dither=0.14))
 
 
+def house_tiles(rng):
+    # Eight courses of shallow pans. Rounded covers run down the slope.
+    s = 128
+    y, x = np.indices((s, s))
+    u, v = x % 16, y % 16
+    pan = rng.uniform(-0.09, 0.09, (8, 8))[y // 16, x // 16]
+    dust = fbm(s, rng, (5, 14, 33))
+    field = 0.54 + pan + (dust - 0.5) * 0.23 + 0.12 * v / 16
+    field += rng.normal(0, 0.033, field.shape)
+    field -= 0.13 * np.exp(-((u - 5) / 2.0) ** 2)
+    field += np.array([0.06, 0.23, 0.28, 0.12, -0.07, -0.22, -0.06, 0,
+                       0, 0, 0, 0, 0, 0, 0.03, -0.13])[u]
+    lip = (v + (u <= 4) * 2) % 16
+    field[lip == 15] += 0.105
+    field[lip == 0] -= 0.33
+    field[lip == 1] -= 0.14
+    field[(dust < 0.26) & (lip < 4)] -= 0.12
+    palette = ["#4c251d", "#673321", "#85412b", "#9d5034", "#b56140",
+               "#c7734b", "#d88b60", "#e7a974"]
+    save("house_tiles", ramp(field, palette, 0.43))
+
+
 def roof(rng):
     s = 64
     y, x = np.mgrid[0:s, 0:s]
@@ -759,7 +781,7 @@ TEXTURES = [limestone, column, plaster, roof, wood, door, paving, earth, grass, 
             clay, redfigure, bronze, gold, water, cloth, basket, figurine, inscription, sky, dark, white]
 
 # Screen-filling surfaces swim too much with full affine mapping.
-AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "coastal_rock": 0.15, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
+AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "coastal_rock": 0.15, "house_tiles": 0.12, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
 AFFINE.update(dig_dust=0.12, dig_floor=0.08, dig_cut=0.15, dig_loose=0.2)
 
 # name: (shader, texture, tint, uv_scale)
@@ -771,6 +793,7 @@ MATERIALS = {
     "limestone": ("psx_lit", "limestone", "#ffffff", (0.5, 0.5)),
     "column": ("psx_lit", "column", "#ffffff", (1.0, 0.5)),
     "plaster": ("psx_lit", "plaster", "#ffffff", (0.4, 0.4)),
+    "house_tiles": ("psx_lit", "house_tiles", "#ffffff", (1.0, 1.0)),
     "roof": ("psx_lit", "roof", "#ffffff", (0.5, 0.5)),
     "wood": ("psx_lit", "wood", "#ffffff", (0.6, 0.6)),
     "door": ("psx_lit", "door", "#ffffff", (1.0, 1.0)),
@@ -1872,6 +1895,7 @@ def main() -> None:
     shingle(np.random.default_rng(577))
     backwash(np.random.default_rng(578))
     coastal_rock(np.random.default_rng(579))
+    house_tiles(np.random.default_rng(580))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")

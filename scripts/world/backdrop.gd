@@ -560,6 +560,7 @@ func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary, relief: MeshKit) -> voi
 	opts["drop"] = maxf(front.y - lo, 0.0) + 1.0
 	opts["glow"] = glow
 	opts["relief"] = relief
+	opts["roof_trim"] = relief
 	hs["front"] = front
 	var xf := Transform3D(basis, front)
 	if opts.seed in Homes.PLOTS:

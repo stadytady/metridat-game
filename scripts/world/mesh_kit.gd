@@ -317,6 +317,10 @@ func _cap(mat: String, pr: Vector2, segments: int, center: Vector3, ring: Callab
 			tri(mat, mid, a, b, Vector2.ZERO, ua, ub)
 
 
+static func tile_columns(span: float) -> int:
+	return maxi(1, roundi(span / 0.365))
+
+
 ## Gable roof whose eaves line sits on the wall tops (local y = 0), ridge along x.
 ## Slopes continue past the walls by `overhang` and get an underside.
 func gable_roof(roof_mat: String, gable_mat: String, w: float, d: float, h: float, overhang: float,
@@ -329,8 +333,18 @@ func gable_roof(roof_mat: String, gable_mat: String, w: float, d: float, h: floa
 	var s := [Vector3(-hw, drop, od), Vector3(hw, drop, od), Vector3(hw, h, 0), Vector3(-hw, h, 0)]
 	var n := [Vector3(hw, drop, -od), Vector3(-hw, drop, -od), Vector3(-hw, h, 0), Vector3(hw, h, 0)]
 	for q: Array in [s, n]:
-		quad(roof_mat, q[0], q[1], q[2], q[3])
+		var saved := color
+		var uv := PackedVector2Array()
+		if roof_mat == "house_tiles":
+			# Whole pans across, whole courses from the ridge to the drip edge.
+			var u := tile_columns(2.0 * hw) / 8.0
+			var v := roundf(q[0].distance_to(q[3]) / 0.48) / 8.0
+			uv = PackedVector2Array([Vector2(0, v), Vector2(u, v), Vector2(u, 0), Vector2.ZERO])
+		quad(roof_mat, q[0], q[1], q[2], q[3], uv)
+		if roof_mat == "house_tiles":
+			color = Color.WHITE
 		quad(under_mat, q[1], q[0], q[3], q[2])
+		color = saved
 	var gx := w / 2.0
 	for sx: float in [1.0, -1.0]:
 		var a := Vector3(gx * sx, 0, hd * sx)

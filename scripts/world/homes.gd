@@ -37,7 +37,7 @@ func furnish(h: Dictionary, info: Dictionary, x: float, smoke: GPUParticles3D) -
 	add_child(_smoke)
 	_window(k, x)
 	_cat(Vector3(x, SILL_Y, 0.24), PI + 0.34, bread)
-	_cat(Vector3(0.92, ridge + 0.012, -h.d / 2), PI - 0.65, not bread)
+	_cat(Vector3(0.92, ridge + Arch.RIDGE_LIFT - 0.01, -h.d / 2), PI - 0.65, not bread)
 	_room(k, h.w, h.d, floor_y, bread)
 	_hearth(k, Vector3(-1.4, floor_y, -h.d + 1.18), bread)
 	add_child(_detail(k, "Furnishings"))

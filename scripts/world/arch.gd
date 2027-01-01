@@ -29,13 +29,15 @@ static func house(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float, o
 			{"top": "earth"})
 	if roof == "gable":
 		kit.xform = xf * Transform3D(Basis.IDENTITY, Vector3(0, h, -d / 2.0))
-		kit.gable_roof("roof", "plaster", w, d, minf(d * 0.22, 1.4), 0.4)
+		_tiled_roof(kit, w, d, opts)
 		missing_tiles(kit, w, d, minf(d * 0.22, 1.4), 0.4, opts.get("missing_tiles", 0), opts.get("seed", 0))
 		kit.xform = xf
 	else:
 		for e: Array in [[Vector3(0, h + 0.15, -0.12), Vector3(w, 0.3, 0.24)], [Vector3(0, h + 0.15, -d + 0.12), Vector3(w, 0.3, 0.24)],
 				[Vector3(w / 2.0 - 0.12, h + 0.15, -d / 2.0), Vector3(0.24, 0.3, d)], [Vector3(-w / 2.0 + 0.12, h + 0.15, -d / 2.0), Vector3(0.24, 0.3, d)]]:
 			kit.box("plaster", e[0], e[1], ["bottom"])
+		if opts.has("roof_trim"):
+			_parapet(opts.roof_trim, xf, w, d, h)
 		# a few roof beams poking out of the wall, typical of flat mud roofs
 		for bx in range(int(w / 1.2)):
 			kit.box("wood", Vector3(-w / 2.0 + 0.6 + bx * 1.2, h - 0.25, 0.12), Vector3(0.14, 0.14, 0.3), ["bottom"])
@@ -477,7 +479,7 @@ static func cottage(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float,
 	kit.box("wood", Vector3(0, h - 0.14, -d * 0.5), Vector3(w - t, 0.16, d - t), ["top"], {})
 	# the roof, the same gable the street uses
 	kit.xform = xf * Transform3D(Basis.IDENTITY, Vector3(0, h, -d / 2.0))
-	kit.gable_roof("roof", "plaster", w, d, minf(d * 0.22, 1.4), 0.4)
+	_tiled_roof(kit, w, d, opts)
 	kit.xform = xf
 	# steps from the sill down to the lane: the front of a house sits on the
 	# highest corner of its plot, so the ground at the door may be lower
@@ -715,6 +717,106 @@ static func naiskos(kit: MeshKit, xf: Transform3D, w: float, d: float, col_h: fl
 		kit.box("clay", Vector3(sx * (w / 2.0 + 0.2), top + 0.6, 0.12), Vector3(0.14, 0.32, 0.08), [])
 	kit.xform = Transform3D.IDENTITY
 	return [Vector3(-0.75, base, -0.1), Vector3(0.75, base, -0.1)] as Array[Vector3]
+
+
+const RIDGE_LIFT := 0.13
+const TILE_SHADES := [Color.WHITE, Color(0.82, 0.73, 0.69), Color(1.09, 1.13, 1.07),
+	Color(0.94, 0.81, 0.74), Color(0.91, 0.97, 1.08)]
+
+
+static func _tiled_roof(kit: MeshKit, w: float, d: float, opts: Dictionary) -> void:
+	var rise := minf(d * 0.22, 1.4)
+	var seed_value: int = opts.get("seed", 0)
+	kit.color = TILE_SHADES[posmod(hash(seed_value), TILE_SHADES.size())]
+	kit.gable_roof("house_tiles", "plaster", w, d, rise, 0.4)
+	var trim: MeshKit = opts.get("roof_trim", kit)
+	var keep := trim.xform
+	trim.xform = kit.xform
+	trim.color = kit.color
+	_ridge(trim, w * 0.5 + 0.4, rise)
+	trim.color = Color.WHITE
+	_eaves(trim, w, d, rise)
+	if opts.get("tile_ends", false) or opts.has("sill"):
+		_cover_ends(trim, w, d, rise)
+	trim.xform = keep
+	kit.color = Color.WHITE
+
+
+## Run short overlapping covers along the ridge. Their skirts sink into
+## both slopes, even on the steepest house.
+static func _ridge(k: MeshKit, half: float, rise: float) -> void:
+	var count := roundi(half * 2 / 0.66)
+	var section := [Vector2(0.158, -0.081), Vector2(0.114, 0.078), Vector2(0, RIDGE_LIFT),
+		Vector2(-0.114, 0.078), Vector2(-0.158, -0.081)]
+	var shade := k.color
+	for i in count:
+		var left := lerpf(-half, half, float(i) / count)
+		var right := lerpf(-half, half, float(i + 1) / count)
+		k.color = shade * (Color(0.87, 0.84, 0.79) if i % 3 == 0 else Color.WHITE)
+		for j in 4:
+			var a: Vector2 = section[j]
+			var b: Vector2 = section[j + 1]
+			var p := Vector3(left, rise + a.y, a.x)
+			var q := Vector3(left, rise + b.y, b.x)
+			var across := Vector3(right - left, -0.021, 0)
+			k.quad("clay", p, p + across, q + across, q)
+			var lip := Vector3.DOWN * 0.022
+			if i > 0:
+				k.quad("clay", p, q, q + lip, p + lip)
+			if i == 0:
+				k.tri("clay", p, q, Vector3(left, rise - 0.081, 0), Vector2.ZERO, Vector2.RIGHT, Vector2.UP)
+			if i == count - 1:
+				k.tri("clay", q + across, p + across, Vector3(right, rise - 0.102, 0), Vector2.ZERO, Vector2.RIGHT, Vector2.UP)
+	k.color = shade
+
+
+## The curved tile ends line up with the cover strips of house_tiles.
+static func _cover_ends(k: MeshKit, w: float, d: float, rise: float) -> void:
+	var half := w / 2 + 0.4
+	var edge := d / 2 + 0.4
+	var pitch := 2.0 * rise / d
+	var count := MeshKit.tile_columns(w + 0.8)
+	var spacing := (w + 0.8) / count
+	var y := -pitch * 0.4
+	for i in count:
+		var x := -half + (i + 0.15625) * spacing
+		var centre := Vector3(x, y - 0.016, edge + 0.041)
+		var up := Vector3(0, pitch, -1) * 0.28
+		for j in 3:
+			var a := PI * j / 3.0
+			var b := PI * (j + 1) / 3.0
+			var p := centre + Vector3(0.055 * cos(a), 0.061 * sin(a), 0)
+			var q := centre + Vector3(0.055 * cos(b), 0.061 * sin(b), 0)
+			k.quad("clay", q, p, p + up, q + up)
+			k.tri("dark", centre, p, q, Vector2.ZERO, Vector2.RIGHT, Vector2.UP)
+
+
+static func _eaves(k: MeshKit, w: float, d: float, rise: float) -> void:
+	var half := w / 2 + 0.4
+	var edge := d / 2 + 0.4
+	var y := -rise * 0.8 / d
+	for side: float in [-1, 1]:
+		k.box("wood", Vector3(0, y - 0.068, side * (edge - 0.062)), Vector3(half * 2, 0.135, 0.112), ["top"])
+		for sx: float in [-1, 1]:
+			var x := (half - 0.052) * sx
+			Props.beam_chain(k, "wood", [Vector3(x, rise - 0.074, 0), Vector3(x, y - 0.074, edge * side)], 0.111)
+		var beams := ceili(w / 0.97)
+		for i in beams:
+			k.box("wood", Vector3(w * ((i + 0.5) / beams - 0.5), y - 0.144, side * (edge - 0.24)),
+				Vector3(0.116, 0.14, 0.47), ["top", "nz" if side > 0 else "pz"])
+
+
+static func _parapet(k: MeshKit, xf: Transform3D, w: float, d: float, h: float) -> void:
+	var keep := k.xform
+	k.xform = xf
+	for side: float in [-1, 1]:
+		k.box("limestone", Vector3(0, h + 0.33, -d / 2 + side * (d / 2 - 0.12)), Vector3(w + 0.06, 0.085, 0.31), ["bottom"])
+		k.box("limestone", Vector3(side * (w / 2 - 0.12), h + 0.33, -d / 2), Vector3(0.31, 0.085, d - 0.55), ["bottom"])
+		var end := Vector3(side * (w / 2 - 0.58), h + 0.024, 0.21)
+		k.box("clay", end, Vector3(0.24, 0.057, 0.48), [])
+		for s: float in [-1, 1]:
+			k.box("clay", end + Vector3(0.09 * s, 0.053, 0), Vector3(0.053, 0.081, 0.48), [])
+	k.xform = keep
 
 
 ## Gaps in the street-facing slope of a gable roof where tiles have slipped:

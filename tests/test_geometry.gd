@@ -272,3 +272,27 @@ func test_feathers_and_bill_face_outwards() -> void:
 			if normal.dot(pts[i] - centre) <= 0.0:
 				check(false, "back-facing feather")
 				return
+
+
+func test_roof_caps_face_out_and_meet_the_tiles() -> void:
+	var k := MeshKit.new()
+	Arch._ridge(k, 3.4, 1.32)
+	var caps := MeshKit.vertices_of(k.commit(), "clay")
+	check(caps.size() > 0, "missing ridge")
+	for i in range(0, caps.size(), 3):
+		var p := caps[i]
+		var normal := (caps[i+2] - p).cross(caps[i+1] - p).normalized()
+		if absf(normal.x) < 0.9:
+			check(normal.y > 0.0, "inverted ridge")
+		elif is_equal_approx(absf(p.x), 3.4):
+			check(normal.x * p.x > 0, "inverted end cap")
+	k = MeshKit.new()
+	Arch._cover_ends(k, 6, 6, 1.32)
+	var mesh := k.commit()
+	var ends := MeshKit.vertices_of(mesh, "clay")
+	check(ends.size() == MeshKit.tile_columns(6.8) * 18, "missing row ends")
+	for i in range(0, ends.size(), 3):
+		var p := ends[i]
+		var normal := (ends[i+2] - p).cross(ends[i+1] - p)
+		check(normal.y > 0, "upside-down tile end")
+		check(absf(p.y - (1.32 - 0.44 * p.z)) < 0.06, "floating tile")

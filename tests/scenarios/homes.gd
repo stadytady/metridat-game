@@ -34,6 +34,18 @@ func run() -> void:
 		await shot(label + "_roof")
 		player().set_physics_process(true)
 	player().set_physics_process(false)
+	await view("hill")
+	await shot("hill_roofs")
+	var bakery: Homes = world.get_node("Backdrop/BreadHouse")
+	player().global_position = bakery.to_global(Vector3(-3.2, 6.2, 3.8)) - eye
+	await look(bakery.to_global(Vector3(0, 4.55, -1.5)))
+	await shot("tiles")
+	player().global_position = bakery.to_global(Vector3(-2.2, 4.12, 1.76)) - eye
+	await look(bakery.to_global(Vector3(-1, 4.13, 0)))
+	await shot("eaves")
+	player().global_position = bakery.to_global(Vector3(1.3, 10.1, 1.7)) - eye
+	await look(bakery.to_global(Vector3(-3.6, 3.0, -6.5)))
+	await shot("quarter")
 	var yard: Transform3D = world.get_node("Street").courtyards[0]
 	player().global_position = yard * Vector3(0, 1.68, -0.23) - eye
 	await look(yard * Vector3(-0.47, 2.1, -3))
