@@ -562,7 +562,15 @@ func _house(kit: MeshKit, glow: MeshKit, hs: Dictionary, relief: MeshKit) -> voi
 	opts["relief"] = relief
 	hs["front"] = front
 	var xf := Transform3D(basis, front)
-	if opts.seed in [143662, 404309]:
+	if opts.seed in Homes.PLOTS:
+		opts.sill = (hs.w * 0.5 + Arch.COTTAGE_DOOR * 0.5) * 0.5
+		var info := Arch.cottage(kit, xf, hs.w, hs.d, hs.h, opts)
+		var home := Homes.new()
+		home.transform = xf
+		home.name = Homes.PLOTS[opts.seed]
+		add_child(home)
+		_lane_lamps.append(home.furnish(hs, info, opts.sill, _smoke_plume(SMOKE_KINDS["puffs"])))
+	elif opts.seed in [143662, 404309]:
 		_workroom(kit, xf, hs, opts)
 	elif opts.get("cottage", false):
 		var info := Arch.cottage(kit, xf, hs.w, hs.d, hs.h, opts)
@@ -893,6 +901,8 @@ static func smoking(houses: Array) -> Array:
 func _hearths(houses: Array) -> void:
 	var pots := MeshKit.new()
 	for hs: Dictionary in smoking(houses):
+		if hs.opts.seed in Homes.PLOTS:
+			continue
 		var basis := Basis.from_euler(Vector3(0, hs.yaw, 0))
 		var gable: bool = hs.opts.roof == "gable"
 		var ridge := minf(hs.d * 0.22, 1.4) if gable else 0.0
@@ -937,7 +947,9 @@ static func _smoke_plume(k: Dictionary) -> GPUParticles3D:
 	var ct := CurveTexture.new()
 	ct.curve = curve
 	pm.scale_curve = ct
-	(smoke.draw_pass_1.surface_get_material(0) as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	var soot := ShaderMaterial.new()
+	soot.shader = preload("res://assets/shaders/psx_smoke.gdshader")
+	smoke.draw_pass_1.surface_set_material(0, soot)
 	smoke.amount = int(k.amount)
 	smoke.lifetime = float(k.life)
 	smoke.explosiveness = float(k.bursts)

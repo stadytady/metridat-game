@@ -36,6 +36,7 @@ func _ready() -> void:
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	_furnish(rng)
 	_beds_build()
+	Homes.pergolas(self, courtyards)
 
 
 static func _street_dir(x: float) -> Vector3:

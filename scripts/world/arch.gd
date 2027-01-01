@@ -454,6 +454,15 @@ static func cottage(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float,
 			Vector3(w - 2.0 * t + 0.08, 0.2, d - 2.0 * t + 0.08), ["bottom"], {"top": COTTAGE_FLOOR})
 	# front wall with the doorway, and the lintel over it
 	for seg: Vector2 in cottage_front_segments(w):
+		if seg.x > 0 and opts.has("sill"):
+			var x: float = opts.sill
+			var y := socle + 1.03
+			for span: Vector2 in [Vector2(seg.x, x - 0.52), Vector2(x + 0.52, seg.y)]:
+				kit.solid_box("plaster", Vector3(span.x + span.y, 2 * mid, -t) / 2, Vector3(span.y - span.x, wall_h, t), ["bottom", "top"])
+			kit.solid_box("plaster", Vector3(x, y - 0.515, -t / 2), Vector3(1.04, 1.03, t))
+			kit.solid_box("plaster", Vector3(x, (y + 0.92 + h) / 2, -t / 2), Vector3(1.04, h - y - 0.92, t), ["top"])
+			kit.box("limestone", Vector3(x, y - 0.045, 0.05), Vector3(1.25, 0.1, 0.86), [])
+			continue
 		kit.solid_box("plaster", Vector3((seg.x + seg.y) * 0.5, mid, -t * 0.5),
 				Vector3(seg.y - seg.x, wall_h, t), ["bottom", "top"])
 	var over := wall_h - COTTAGE_DOOR_H  # the strip of wall above the door
@@ -465,7 +474,7 @@ static func cottage(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float,
 	for sx: float in [-1.0, 1.0]:
 		kit.solid_box("plaster", Vector3(sx * (w * 0.5 - t * 0.5), mid, -d * 0.5),
 				Vector3(t, wall_h, d - 2.0 * t), ["bottom", "top"])
-	kit.box("wood", Vector3(0, h - 0.14, -d * 0.5), Vector3(w - t, 0.16, d - t), ["bottom"], {})
+	kit.box("wood", Vector3(0, h - 0.14, -d * 0.5), Vector3(w - t, 0.16, d - t), ["top"], {})
 	# the roof, the same gable the street uses
 	kit.xform = xf * Transform3D(Basis.IDENTITY, Vector3(0, h, -d / 2.0))
 	kit.gable_roof("roof", "plaster", w, d, minf(d * 0.22, 1.4), 0.4)
@@ -476,16 +485,24 @@ static func cottage(kit: MeshKit, xf: Transform3D, w: float, d: float, h: float,
 	# the sky by the height of the plot
 	var treads: Array[float] = []
 	for i in 4:
-		var local := Vector3(0, 0, 0.5 + i * 0.42)
+		var local := Vector3(0, 0, 0.23 + i * 0.42)
 		var world := xf * local
 		var ground := Topo.terrain(world.x, world.z) - xf.origin.y
 		var high := socle + FLOOR_LIFT - (i + 1) * 0.26
 		if high <= ground + 0.03:
 			break
-		kit.solid_box("limestone", Vector3(0, high - 0.13, 0.5 + i * 0.42), Vector3(COTTAGE_DOOR + 0.45, 0.26, 0.48), ["bottom", "top"])
+		kit.box("limestone", Vector3(0, (high - 0.45) / 2, local.z), Vector3(COTTAGE_DOOR + 0.45, high + 0.45, 0.46), ["bottom"])
 		treads.append(high)
+	# One continuous walking surface keeps the capsule clear of the next riser.
+	if not treads.is_empty():
+		var start := Vector3(0, socle + FLOOR_LIFT, 0)
+		var end := Vector3(0, treads.back() - 0.13, treads.size() * 0.42 + 0.21)
+		var axis := start.direction_to(end)
+		kit.xform = xf * Transform3D(Basis(Vector3.RIGHT, axis.cross(Vector3.RIGHT), axis), (start + end) / 2)
+		kit.add_collider(Vector3(0, -0.13, 0), Vector3(COTTAGE_DOOR + 0.45, 0.26, start.distance_to(end)))
+		kit.xform = xf
 	# a stone threshold so the step onto the floor reads as intended
-	kit.solid_box("limestone", Vector3(0, socle + FLOOR_LIFT - 0.03, -t * 0.5), Vector3(COTTAGE_DOOR, 0.12, t + 0.18), ["bottom", "top"])
+	kit.solid_box("limestone", Vector3(0, socle + FLOOR_LIFT - 0.03, -t * 0.5), Vector3(COTTAGE_DOOR, 0.12, t + 0.18), ["bottom"])
 	# the door: a leaf standing open against the inside wall
 	kit.box("door", Vector3(-COTTAGE_DOOR * 0.5 + 0.06, socle + COTTAGE_DOOR_H * 0.5, -COTTAGE_DOOR),
 			Vector3(0.08, COTTAGE_DOOR_H, COTTAGE_DOOR), ["bottom"], {})
