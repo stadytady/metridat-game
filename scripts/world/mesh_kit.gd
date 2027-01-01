@@ -378,6 +378,12 @@ func blob(mat: String, center: Vector3, radius: Vector3, jitter: float, rng: Ran
 		var a: Vector3 = pts[face[0]]
 		var b: Vector3 = pts[face[1]]
 		var c: Vector3 = pts[face[2]]
+		if mat == "foliage":
+			# Project each facet in its own plane, including horizontal faces.
+			var u := a.direction_to(b)
+			var across := u.cross(c - a).normalized().cross(u)
+			tri(mat, a, b, c, Vector2.ZERO, Vector2(a.distance_to(b), 0), Vector2((c - a).dot(u), (c - a).dot(across)))
+			continue
 		tri(mat, a, b, c, Vector2(a.x + a.z, -a.y), Vector2(b.x + b.z, -b.y), Vector2(c.x + c.z, -c.y))
 
 

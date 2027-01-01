@@ -296,3 +296,26 @@ func test_roof_caps_face_out_and_meet_the_tiles() -> void:
 		var normal := (ends[i+2] - p).cross(ends[i+1] - p)
 		check(normal.y > 0, "upside-down tile end")
 		check(absf(p.y - (1.32 - 0.44 * p.z)) < 0.06, "floating tile")
+
+
+func test_tree_rings_face_out_and_leaves_have_area() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
+	var rings := MeshKit.new()
+	Props._tree_rings(rings, "tree_bark", [Vector3.ZERO, Vector3.UP, Vector3.UP * 2], [0.28, 0.21, 0.14], 5, rng)
+	_faces_outward(rings.commit(), Vector3.UP, "olive trunk")
+	var tree := Props.build("olive_tree").commit()
+	check(not MeshKit.vertices_of(tree, "olive_spray").is_empty(), "missing outer leaves")
+	var leaves := MeshKit.vertices_of(tree, "foliage")
+	check(not leaves.is_empty(), "missing crown")
+	for s in tree.get_surface_count():
+		if tree.surface_get_material(s).resource_name != "foliage":
+			continue
+		var arrays := tree.surface_get_arrays(s)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		for i in range(0, uv.size(), 3):
+			var area := (leaves[i+1] - leaves[i]).cross(leaves[i+2] - leaves[i]).length()
+			var mapped := absf((uv[i+1] - uv[i]).cross(uv[i+2] - uv[i]))
+			if area <= 0.0 or absf(mapped - area) > 0.001:
+				check(false, "stretched leaf texture")
+				return

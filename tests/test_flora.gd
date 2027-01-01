@@ -24,10 +24,10 @@ func test_night_effects_follow_light_and_weather() -> void:
 
 
 func test_only_tree_crowns_take_the_branch_wind() -> void:
-	for key: String in ["foliage", "cypress", "leaves_static", "bark", "wood"]:
+	for key: String in ["foliage", "olive_spray", "cypress", "leaves_static", "bark", "tree_bark", "wood"]:
 		var mat := Mats.get_mat(key) as ShaderMaterial
 		var bend: Variant = mat.get_shader_parameter("branch_sway")
-		check((bend != null and float(bend) > 0.0) == (key in ["foliage", "cypress"]), "wrong sway for " + key)
+		check((bend != null and float(bend) > 0.0) == (key in ["foliage", "olive_spray", "cypress"]), "wrong sway for " + key)
 
 
 func test_rain_has_its_own_water_parameter() -> void:

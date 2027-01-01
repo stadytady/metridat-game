@@ -22,19 +22,39 @@ var surf_sites := PackedVector3Array()
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
-	for p: Vector2 in TREE_SPOTS:
-		place("olive_tree", Vector3(p.x, Topo.lowest_ground(p.x, p.y, 0.5) - 0.1, p.y), rng.randf_range(0, 360),
-				Vector3.ONE * rng.randf_range(0.85, 1.25), 0.2, 2.0)
+	# Group by hillside so the harbour never draws the western grove.
+	var groups := [MeshKit.new(), MeshKit.new(), MeshKit.new()]
+	for i in TREE_SPOTS.size():
+		var p: Vector2 = TREE_SPOTS[i]
+		var at := Vector3(p.x, Topo.lowest_ground(p.x, p.y, 0.5) - 0.1, p.y)
+		var turn := deg_to_rad(rng.randf_range(0, 360))
+		var size := rng.randf_range(0.85, 1.25)
+		var group := 2 if p.x > 0 else (0 if p.y < 0 else 1)
+		Props.olive_tree(groups[group], 7100 + i, _tree_site(at, turn, size))
 	for i in 10:
 		var z := rng.randf_range(-70, 70)
 		var x := rng.randf_range(-130, -98)
-		place("cypress", Vector3(x, Topo.lowest_ground(x, z, 0.7) - 0.1, z), 0.0, Vector3.ONE * rng.randf_range(0.8, 1.2), 0.2, 2.0)
+		var batch: MeshKit = groups[0 if z < 0 else 1]
+		var at := Vector3(x, Topo.lowest_ground(x, z, 0.7) - 0.1, z)
+		batch.xform = _tree_site(at, i * 1.37, rng.randf_range(0.8, 1.2))
+		Props.cypress(batch, 7200 + i)
+	for i in groups.size():
+		add_child(groups[i].build("Trees%d" % i))
 	_shrubs(rng)
 	_verges()
 	_shore(rng)
 	_strand()
 	_seabirds(rng)
 	_boundary()
+
+
+func _tree_site(at: Vector3, turn: float, size: float) -> Transform3D:
+	var source := Marker3D.new()
+	source.position = at
+	source.add_to_group(&"rustling_trees")
+	add_child(source)
+	prop_cylinder(at, 0.2, 2.0)
+	return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), at)
 
 
 func _seabirds(rng: RandomNumberGenerator) -> void:

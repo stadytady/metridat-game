@@ -130,40 +130,96 @@ static func column_doric(kit: MeshKit, h: float) -> void:
 static func olive_tree(kit: MeshKit, seed: int, xf: Transform3D = Transform3D.IDENTITY) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	# Gnarled trunk: stacked, offset frustums.
-	var pts := [Vector3.ZERO, Vector3(0.15, 0.7, 0.05), Vector3(-0.05, 1.3, 0.12), Vector3(0.1, 1.8, -0.05)]
-	var radii := [0.2, 0.15, 0.12, 0.09]
-	for i in pts.size() - 1:
-		var a: Vector3 = pts[i]
-		var b: Vector3 = pts[i + 1]
-		kit.xform = xf * align_y(a, b)
-		kit.lathe("bark", PackedVector2Array([Vector2(radii[i], 0), Vector2(radii[i + 1], a.distance_to(b))]), 5,
-				Vector3.ZERO, 1.0, false)
-	kit.xform = xf
-	# Separate limbs leave daylight below the crown. Silver tips catch the sun.
 	var spin := rng.randf() * TAU
+	var lean := Vector3(cos(spin), 0, sin(spin))
+	var fork := Vector3.UP * rng.randf_range(1.13, 1.44) - lean * 0.06
+	kit.xform = xf
+	# Shared rings keep the crooked trunk closed where it turns.
+	var rings: Array[Vector3] = [Vector3.DOWN * 0.19, lean * 0.07 + Vector3.UP * 0.25,
+		lean * 0.18 + Vector3.UP * 0.76, fork]
+	_tree_rings(kit, "tree_bark", rings, [0.37, 0.225, 0.15, 0.14], 5, rng)
 	for i in 3:
-		var angle := spin + i * TAU / 3 + rng.randf_range(-0.22, 0.22)
+		var angle := spin + i * TAU / 3 + rng.randf_range(-0.19, 0.19)
 		var out := Vector3(cos(angle), 0, sin(angle))
-		var fork := out * rng.randf_range(0.65, 0.91) + Vector3.UP * rng.randf_range(1.86, 2.32)
-		var root: Vector3 = pts[2]
-		kit.xform = xf * align_y(root, fork)
-		kit.lathe("bark", [Vector2(0.115, 0), Vector2(0.055, root.distance_to(fork))], 4, Vector3.ZERO, 1.0, false)
-		kit.xform = xf
-		kit.color = Color(0.76, 0.84, 0.72) if i == 0 else Color(0.94, 0.98, 0.88)
-		kit.blob("foliage", fork, Vector3(0.88, 0.52, 0.79), 0.29, rng)
-		kit.color = Color(0.94, 1.0, 0.98)
-		kit.blob("foliage", fork * 0.71 + Vector3.UP * 1.1, Vector3(0.77, 0.56, 0.74), 0.28, rng)
+		var limb := fork + out * rng.randf_range(0.7, 0.98) + Vector3.UP * rng.randf_range(0.64, 1.03)
+		var start := fork - Vector3.UP * 0.095
 		kit.color = Color.WHITE
+		kit.xform = xf * align_y(start, limb)
+		kit.lathe("tree_bark", [Vector2(0.121, 0), Vector2(0.059, start.distance_to(limb))], 4, Vector3.ZERO, 1.0, false)
+		kit.xform = xf
+		var shade := rng.randf_range(0.69, 0.98)
+		kit.color = Color(shade, shade, shade * 0.96)
+		kit.blob("foliage", limb, Vector3(0.86, 0.49, 0.8), 0.18, rng)
+		_sprays(kit, limb, angle, rng)
+	kit.color = Color(1.0, 1.0, 0.99)
+	var top := fork + lean * 0.22 + Vector3.UP * 1.32
+	kit.xform = xf * align_y(fork, top)
+	kit.lathe("tree_bark", [Vector2(0.14, 0), Vector2(0.052, fork.distance_to(top))], 4)
+	kit.xform = xf
+	kit.blob("foliage", top, Vector3(0.97, 0.59, 0.93), 0.19, rng)
+	_sprays(kit, top, spin, rng)
+	kit.color = Color.WHITE
 	kit.xform = Transform3D.IDENTITY
 
 
-static func cypress(kit: MeshKit) -> void:
-	kit.lathe("bark", PackedVector2Array([Vector2(0.12, 0), Vector2(0.1, 0.5)]), 5)
-	kit.lathe("cypress", PackedVector2Array([
-		Vector2(0.23, 0.35), Vector2(0.55, 1.25), Vector2(0.47, 2.22), Vector2(0.56, 2.03),
-		Vector2(0.39, 3.77), Vector2(0.44, 3.58), Vector2(0.26, 4.92), Vector2(0.0, 6.2)]), 6,
-		Vector3.ZERO, 2.0, false)
+## Leaf sprays break the silhouette with cutouts angled away from each bough.
+static func _sprays(kit: MeshKit, centre: Vector3, spin: float, rng: RandomNumberGenerator) -> void:
+	for i in 5:
+		var a := spin + i * TAU / 5
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3.UP.cross(out) * rng.randf_range(0.47, 0.69)
+		var p := centre + out * 0.655 + Vector3.UP * rng.randf_range(-0.25, 0.31)
+		var up := Vector3.UP * 0.48 - out * rng.randf_range(0.12, 0.39)
+		kit.quad("olive_spray", p - side - up, p + side - up, p + side + up, p - side + up,
+			PackedVector2Array([Vector2.DOWN, Vector2.ONE, Vector2.RIGHT, Vector2.ZERO]))
+
+
+## Vary each ring independently, with a continuous seam up the tree.
+static func _tree_rings(k: MeshKit, mat: String, centres: Array[Vector3], radii: Array,
+		sides: int, rng: RandomNumberGenerator) -> void:
+	var prev := PackedVector3Array()
+	var needle := mat == "cypress"
+	for j in centres.size():
+		var ring := PackedVector3Array()
+		for i in sides:
+			var a := TAU * (i + 0.13 * (j % 2)) / sides
+			var r: float = radii[j] * rng.randf_range(0.82, 1.18)
+			var lift := rng.randf_range(-0.16, 0.16) if needle and r > 0 else 0.0
+			ring.append(centres[j] + Vector3(r * cos(a), lift, r * sin(a)))
+		if j > 0:
+			var light := lerpf(0.56, 1.0, float(j) / (centres.size() - 1))
+			k.color = Color(light, light, light)
+			for i in sides:
+				var next := (i + 1) % sides
+				var step := (2.0 if needle else 1.0) / sides
+				k.quad(mat, prev[i], ring[i], ring[next], prev[next], PackedVector2Array([
+					Vector2(step * i, -prev[i].y), Vector2(step * i, -ring[i].y),
+					Vector2(step * (i + 1), -ring[next].y), Vector2(step * (i + 1), -prev[next].y)]))
+		prev = ring
+	k.color = Color.WHITE
+
+
+static func cypress(kit: MeshKit, seed_value := 732) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	kit.lathe("tree_bark", [Vector2(0.15, -0.18), Vector2(0.095, 0.89)], 5)
+	var lean := rng.randf_range(-0.2, 0.2)
+	var centres: Array[Vector3] = []
+	for h: float in [0.46, 1.09, 1.77, 2.26, 2.99, 3.65, 4.37, 5.26, 6.2]:
+		centres.append(Vector3(lean * h / 6, h, sin(h * 1.7) * 0.052))
+	_tree_rings(kit, "cypress", centres, [0.0, 0.54, 0.57, 0.49, 0.55, 0.41, 0.39, 0.23, 0.0], 5, rng)
+	# Short upright tips interrupt the long outline without another solid shell.
+	for i in 7:
+		var y := 1.18 + i * 0.61
+		var angle := i * 2.4 + lean
+		var out := Vector3(cos(angle), 0, sin(angle))
+		var side := Vector3.UP.cross(out) * (0.32 - i * 0.023)
+		var base := Vector3(lean * y / 6, y - 0.31, 0) + out * (0.32 - i * 0.025)
+		var tip := base + Vector3.UP * 0.97 + out * 0.19
+		kit.color = Color(0.44, 0.59, 0.51)
+		kit.quad("olive_spray", base - side, base + side, tip + side, tip - side,
+			PackedVector2Array([Vector2.DOWN, Vector2.ONE, Vector2.RIGHT, Vector2.ZERO]))
+	kit.color = Color.WHITE
 
 
 ## Merchant ship silhouette (~16 m): lofted hull, raised stern, mast, square sail.
