@@ -84,3 +84,27 @@ func test_room_floor_has_no_grass() -> void:
 			if c.g > c.r:
 				green += 1
 	check(green == 0, "the room floor (%s) has %d grass-green texels" % [Arch.COTTAGE_FLOOR, green])
+
+
+func test_shutters_follow_light_and_rain() -> void:
+	check(is_zero_approx(Homes.shutter_target(0.0, Vector2.ZERO)), "open before dawn")
+	check(is_equal_approx(Homes.shutter_target(0.3, Vector2.ZERO), 1.0), "closed in dry daylight")
+	check(is_zero_approx(Homes.shutter_target(0.3, Vector2.ONE)), "open in storm")
+	check(is_zero_approx(Homes.shutter_target(DayCycle.LAMPS_ON, Vector2.ZERO)), "open at dusk")
+
+
+func test_residential_plots_have_space_for_the_window_and_floor() -> void:
+	var plots := 0
+	for h: Dictionary in preload("res://scripts/world/backdrop.gd").plan():
+		if h.opts.seed not in Homes.PLOTS:
+			continue
+		plots += 1
+		var b := Basis(Vector3.UP, h.yaw)
+		var front: Vector3 = Vector3(h.pos.x, 0, h.pos.y) + b.z * h.d * 0.5
+		var floor_y := Topo.terrain(front.x, front.z) + 0.75 + Arch.FLOOR_LIFT
+		check(h.w / 2.0 - Arch.COTTAGE_DOOR / 2.0 > 1.6, "window cuts the corner")
+		for i in 6:
+			for j in 6:
+				var p: Vector3 = front + b * Vector3((i / 5.0 - 0.5) * h.w, 0, -h.d * j / 5.0)
+				check(Topo.mesh_height(Vector2(p.x, p.z)) < floor_y, "terrain clips room")
+	check(plots == Homes.PLOTS.size(), "missing residential plot")

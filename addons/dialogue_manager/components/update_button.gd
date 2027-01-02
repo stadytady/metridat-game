@@ -24,6 +24,10 @@ func _ready() -> void:
 	hide()
 	apply_theme()
 
+	# Headless imports and exports don't need GitHub or the periodic timer.
+	if DisplayServer.get_name() == "headless":
+		return
+
 	# Check for updates on GitHub
 	check_for_update()
 

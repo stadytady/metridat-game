@@ -71,6 +71,8 @@ const POSES := {
 	"declaim": {"head": Vector3(8, 0, 0), "r_shoulder": Vector3(115, 0, -25), "r_elbow": Vector3(10, 0, 0),
 		"l_shoulder": Vector3(40, 0, 12), "l_elbow": Vector3(75, 0, 0), "r_hip": Vector3(-10, 0, 0), "l_hip": Vector3(12, 0, 0)},
 	# at a well, leaning over the curb, both hands on the rope
+	"stir": {"chest": Vector3(-12, 0, 0), "head": Vector3(-21, 0, 0),
+		"r_shoulder": Vector3(52, 0, -6), "r_elbow": Vector3(48, 0, 0), "l_elbow": Vector3(27, 0, 0)},
 	"draw": {"chest": Vector3(-18, 0, 0), "head": Vector3(-10, 0, 0),
 		"l_shoulder": Vector3(75, 0, 10), "r_shoulder": Vector3(75, 0, -10), "l_elbow": Vector3(35, 0, 0), "r_elbow": Vector3(35, 0, 0)},
 	"mender": {"chest": Vector3(-28, 0, 0), "head": Vector3(-22, 0, 0),
@@ -142,7 +144,7 @@ const POSES := {
 
 ## Pelvis height for a pose (seated figures sit on something low).
 ## (The rider's "ride" sits on a horse: Rider puts the pelvis on its back.)
-const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "hoop": 0.92, "adore": 0.92, "declaim": 0.92, "draw": 0.92,
+const SEAT := {"stand": 0.92, "potter": 0.46, "turner": 0.32, "mender": 0.4, "sleep": 0.12, "baker": 0.5, "carry": 0.92, "hoop": 0.92, "adore": 0.92, "declaim": 0.92, "draw": 0.92, "stir": 0.92,
 	"walk": 0.92, "think": 0.92, "spin": 0.92, "pick": 0.86, "stoke": 0.5, "sit_think": 0.34,
 	"head_carry": 0.92, "pour": 0.92, "sit": 0.3, "weave": 0.54, "gut": 0.4, "strike": 0.46, "ride": 0.92,
 	"shave": 0.92, "shaved": 0.46, "brush": 0.51, "record": 0.92, "wheel": 0.46}
@@ -772,6 +774,8 @@ static func motion(pose: String, t: float) -> Dictionary:
 				return {"l_elbow": Vector3(pat * 18, 0, 0), "r_shoulder": Vector3(-25, 0, 10), "r_elbow": Vector3(50 - pat * 18, 0, 0)}
 			var reach := sin((k - 0.6) / 0.4 * PI)
 			return {"r_shoulder": Vector3(reach * 25, 0, 0), "r_elbow": Vector3(-reach * 15, 0, 0), "chest": Vector3(-reach * 10, 0, 0)}
+		"stir":
+			return {"r_shoulder": Vector3(8 * sin(q * 2.8), 0, 14 * cos(q * 2.8)), "r_elbow": Vector3(-6 * sin(q * 2.8), 0, 0)}
 		"draw":
 			# hand over hand on the rope: one arm reaches up while the other pulls down
 			var k := sin(q * 3.2)

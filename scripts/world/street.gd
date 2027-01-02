@@ -17,6 +17,7 @@ const BED_KINDS := ["violet", "rose", "lily"]
 const BED_LOCAL := Vector3(-1.95, 0, -1.6)
 var _glow: Node3D
 var _glow_kit := MeshKit.new()
+var _roof_trim := MeshKit.new()
 var _atm: Node
 
 
@@ -31,11 +32,13 @@ func _ready() -> void:
 		elif h.courtyard:
 			_yards.append(null)  # its jars are still drawn, so the rest stay put
 	add_child(kit.build("Street"))
+	add_child(preload("res://scripts/world/world.gd").shadowless(_roof_trim.build("RoofTrim")))
 	_glow = _glow_kit.build("WindowGlow")
 	add_child(_glow)
 	_atm = get_parent().get_node_or_null("Atmosphere")
 	_furnish(rng)
 	_beds_build()
+	Homes.pergolas(self, courtyards)
 
 
 static func _street_dir(x: float) -> Vector3:
@@ -120,6 +123,8 @@ func _build(kit: MeshKit, h: Dictionary) -> void:
 	else:
 		var opts: Dictionary = h.opts.duplicate()
 		opts["drop"] = drop
+		opts["roof_trim"] = _roof_trim
+		opts["tile_ends"] = true
 		opts["glow"] = _glow_kit  # lamps in some windows after dusk
 		Arch.house(kit, xf, w, d, float(h.h), opts)
 

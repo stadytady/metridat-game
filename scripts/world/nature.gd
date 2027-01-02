@@ -22,19 +22,40 @@ var surf_sites := PackedVector3Array()
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
-	for p: Vector2 in TREE_SPOTS:
-		place("olive_tree", Vector3(p.x, Topo.lowest_ground(p.x, p.y, 0.5) - 0.1, p.y), rng.randf_range(0, 360),
-				Vector3.ONE * rng.randf_range(0.85, 1.25), 0.2, 2.0)
+	# Group by hillside so the harbour never draws the western grove.
+	var groups := [MeshKit.new(), MeshKit.new(), MeshKit.new()]
+	for i in TREE_SPOTS.size():
+		var p: Vector2 = TREE_SPOTS[i]
+		var at := Vector3(p.x, Topo.lowest_ground(p.x, p.y, 0.5) - 0.1, p.y)
+		var turn := deg_to_rad(rng.randf_range(0, 360))
+		var size := rng.randf_range(0.85, 1.25)
+		var group := 2 if p.x > 0 else (0 if p.y < 0 else 1)
+		Props.olive_tree(groups[group], 7100 + i, _tree_site(at, turn, size))
 	for i in 10:
 		var z := rng.randf_range(-70, 70)
 		var x := rng.randf_range(-130, -98)
-		place("cypress", Vector3(x, Topo.lowest_ground(x, z, 0.7) - 0.1, z), 0.0, Vector3.ONE * rng.randf_range(0.8, 1.2), 0.2, 2.0)
+		var batch: MeshKit = groups[0 if z < 0 else 1]
+		var at := Vector3(x, Topo.lowest_ground(x, z, 0.7) - 0.1, z)
+		batch.xform = _tree_site(at, i * 1.37, rng.randf_range(0.8, 1.2))
+		Props.cypress(batch, 7200 + i)
+	for i in groups.size():
+		add_child(groups[i].build("Trees%d" % i))
 	_shrubs(rng)
+	_park_shrubs()
 	_verges()
 	_shore(rng)
 	_strand()
 	_seabirds(rng)
 	_boundary()
+
+
+func _tree_site(at: Vector3, turn: float, size: float) -> Transform3D:
+	var source := Marker3D.new()
+	source.position = at
+	source.add_to_group(&"rustling_trees")
+	add_child(source)
+	prop_cylinder(at, 0.2, 2.0)
+	return Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), at)
 
 
 func _seabirds(rng: RandomNumberGenerator) -> void:
@@ -73,19 +94,74 @@ func _shrubs(rng: RandomNumberGenerator) -> void:
 		# Not on the camp, the beach sand or the house; a scratch kit keeps the rng sequence.
 		var k := MeshKit.new() if t < 3.4 or Topo.in_rect(x, z, Topo.CAMP_CENTER, Topo.CAMP_HALF, r) \
 				or Topo.in_house(x, z, r + 1.0) else kit
-		k.blob("leaves_static", Vector3(x, t + r * 0.4, z), Vector3(r * 1.2, r * 0.75, r), 0.25, rng)
+		k.blob("shrub_leaf", Vector3(x, t + r * 0.4, z), Vector3(r * 0.94, r * 0.63, r * 0.91), 0.16, rng)
 		if k == kit:
 			bee_sites.append(Vector3(x, t + r * 1.15, z))
 			for j in 3:
 				var angle := sprigs.randf_range(-0.4, 0.4) + j * TAU / 3
 				var at := Vector3(x, t, z) + Vector3(cos(angle), 0.43 + j * 0.17, sin(angle)) * r * 0.83
 				tips.color = Color(0.74 + j * 0.12, 0.86 + j * 0.07, 0.68 + j * 0.13)
-				tips.blob("leaves_static", at, Vector3(0.62, 0.49, 0.54) * r, 0.31, sprigs)
+				tips.blob("shrub_leaf", at, Vector3(0.42, 0.37, 0.41) * r, 0.17, sprigs)
+			_sprigs(tips, Vector3(x, t, z), r * 1.17, r * 1.22, sprigs)
 		n += 1
 	var node := kit.build("Shrubs")
 	add_child(node)
 	(node.get_node("Mesh") as GeometryInstance3D).visibility_range_end = 180.0
 	_low_growth(tips, "ShrubTips")
+
+
+const SHRUB_TINTS := [Color(0.82, 0.99, 0.76), Color(0.87, 0.98, 1.15), Color(1.13, 1.0, 0.69)]
+
+
+static func _sprigs(kit: MeshKit, root: Vector3, radius: float, height: float, rng: RandomNumberGenerator) -> void:
+	var spin := rng.randf() * TAU
+	var tint: Color = SHRUB_TINTS[rng.randi() % SHRUB_TINTS.size()]
+	var uv := PackedVector2Array([Vector2.DOWN, Vector2.ONE, Vector2.RIGHT, Vector2.ZERO])
+	for i in (7 if radius < 0.22 else 16):
+		var a := spin + i * 2.4
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := Vector3.UP.cross(out) * radius * rng.randf_range(0.41, 0.68)
+		var inner := i % 3 == 0
+		var foot := root + out * radius * (0.18 if inner else 0.62) + Vector3.UP * height * 0.12
+		var reach := 0.62 if inner else 1.24
+		var rise := rng.randf_range(1.02, 1.29) if inner else rng.randf_range(0.61, 1.04)
+		var tip := root + out * radius * reach + Vector3.UP * height * rise
+		kit.color = tint if inner else tint.darkened(rng.randf_range(0.04, 0.24))
+		kit.quad("shrub_sprig", foot - side, foot + side, tip + side, tip - side, uv)
+	kit.color = Color.WHITE
+
+
+static func park_shrubs() -> Array[Vector2]:
+	var ctx := Flora.park_context()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5523
+	var sites: Array[Vector2] = []
+	for i in 38:
+		var x := rng.randf_range(Flora.PARK_X.x, Flora.PARK_X.y)
+		var z := rng.randf_range(Flora.PARK_Z.x, Flora.PARK_Z.y)
+		var centre := Vector2(x, z if i % 2 == 0 else -z)
+		for j in 3:
+			var p := centre + Vector2.from_angle(i + j * 2.1) * (0.0 if j == 0 else 0.82)
+			if not Flora.park_ok(p, ctx):
+				continue
+			if sites.any(func(q: Vector2) -> bool: return p.distance_squared_to(q) < 0.49):
+				continue
+			sites.append(p)
+	return sites
+
+
+func _park_shrubs() -> void:
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5524
+	for p in park_shrubs():
+		var root := Vector3(p.x, Topo.mesh_height(p) - 0.035, p.y)
+		var r := rng.randf_range(0.26, 0.48)
+		var h := r * rng.randf_range(0.77, 1.42)
+		kit.color = Color(0.75, 0.86, 0.67)
+		kit.blob("shrub_leaf", root + Vector3.UP * h * 0.37, Vector3(r * 0.85, h * 0.49, r * 0.85), 0.19, rng)
+		_sprigs(kit, root, r, h, rng)
+	_low_growth(kit, "ParkShrubs", 65.0)
 
 
 func _low_growth(kit: MeshKit, label: String, distance := 0.0) -> void:
@@ -168,20 +244,24 @@ func _verges() -> void:
 		var kit: MeshKit = chunks[cell]
 		var tangent: Vector2 = spots[p]
 		var base := Vector3(p.x, Topo.mesh_height(p) - 0.025, p.y)
-		var lush := rng.randf() < 0.46
+		var lush := rng.randf() < 0.74
 		var span := rng.randf_range(0.25, 0.6)
 		for j in (9 if lush else 5):
 			var q := p + tangent * rng.randf_range(-span, span) + tangent.orthogonal() * rng.randf_range(-0.1, 0.12)
 			var root := Vector3(q.x, Topo.mesh_height(q) - 0.025, q.y)
 			Props.tuft(kit, root, rng.randf_range(0.17, 0.44), rng.randf() * TAU, rng.randf_range(0.8, 1.0), "steppe_sway")
 		if lush:
-			var height := rng.randf_range(0.23, 0.53)
+			var height := rng.randf_range(0.27, 0.59)
 			bee_sites.append(base + Vector3.UP * height)
 			for j in 3:
 				var q := p + tangent * span * (j - 1) * 0.6
 				var h := height if j == 1 else height * rng.randf_range(0.32, 0.78)
+				var foot := Vector3(q.x, Topo.mesh_height(q), q.y)
 				kit.color = Color(0.86, 0.96, 0.72) if j == 1 else Color(0.74, 0.88, 0.78)
-				kit.blob("leaves_static", Vector3(q.x, Topo.mesh_height(q) + h * 0.35, q.y), Vector3(0.26, h * 0.68, 0.25), 0.34, rng)
+				kit.blob("shrub_leaf", foot + Vector3.UP * h * 0.35, Vector3(0.22, h * 0.53, 0.21), 0.21, rng)
+				if j != 1:
+					_sprigs(kit, foot, 0.19, h, rng)
+			_sprigs(kit, base, 0.29, height, rng)
 		if rng.randf() < 0.63:
 			butterfly_sites.append(base + Vector3.UP * 0.36)
 			var kind: String = blooms[rng.randi() % blooms.size()]

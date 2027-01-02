@@ -167,6 +167,94 @@ def plaster(rng):
     save("plaster", ramp(field, PLASTER, dither=0.14))
 
 
+def tree_foliage(rng, name, needles=False, fringe=False):
+    s = 128
+    y, x = np.indices((s, s))
+    layers = fbm(s, rng, (4, 8, 24))
+    palette = (["#182b29", "#233932", "#304739", "#435c41", "#536e4d", "#738554", "#96a069"]
+               if needles else ["#283729", "#3c4b32", "#52643d", "#697b4a", "#8c975e", "#a9b382", "#c5c89b"])
+    field = 0.05 + layers * 0.52
+    mask = np.zeros_like(field, dtype=bool)
+    # Paired narrow leaves on forked sprays, with light on one side of the blade.
+    for _ in range(90 if fringe else 210):
+        cx, cy = rng.uniform(0, s, 2)
+        angle = rng.uniform(-0.45, 0.45) if needles else rng.uniform(-1.6, 1.6)
+        tone = rng.uniform(0.23, 0.68) + (layers[int(cy), int(cx)] - 0.5) * 0.52
+        for j in range(6):
+            a = angle + (-1 if j % 2 else 1) * rng.uniform(0.26, 0.96)
+            dx = (x - cx - np.sin(angle) * j * 2 + 64) % s - 64
+            dy = (y - cy + np.cos(angle) * j * 2 + 64) % s - 64
+            u = dx * np.cos(a) + dy * np.sin(a)
+            v = dx * np.sin(a) - dy * np.cos(a)
+            length = rng.uniform(6, 13) if needles else rng.uniform(5, 10)
+            blade = (u / 1.8)**2 + ((v - length / 2) / (length / 2))**2 < 1
+            field[blade] = tone + 0.14 * (u[blade] < 0) + j * 0.018
+            mask |= blade
+    rgb = ramp(field, palette, 0.35)
+    if fringe:
+        radius = ((x - 64) / 64)**2 + ((y - 64) / 64)**2
+        mask &= radius < 0.5 + 0.63 * layers
+    save(name, rgb, mask if fringe else None)
+
+
+def shrub_sprig(rng):
+    # A fan of reddish stems and paired leaves with a lighter fold.
+    img = Image.new("RGBA", (64, 64))
+    draw = ImageDraw.Draw(img)
+    shades = ["#344831", "#4d643b", "#6a8543", "#88a454", "#adbc67", "#cdd988"]
+    for i in (0, 4, 1, 3, 2):
+        a = (i - 2) * 0.32 + rng.uniform(-0.09, 0.09)
+        axis = np.array([math.sin(a), -math.cos(a)])
+        root = np.array([31 + (i - 2) * 2, 63])
+        length = 50 - abs(i - 2) * 10 + rng.uniform(-3, 3)
+        draw.line([tuple(root), tuple(root + axis * length)], "#827346", 2)
+        for j in range(10):
+            base = root + axis * length * (0.18 + j * 0.09)
+            angle = a + (-1 if j % 2 else 1) * rng.uniform(0.52, 1.22)
+            vec = np.array([math.sin(angle), -math.cos(angle)]) * rng.uniform(8, 13)
+            side = np.array([-vec[1], vec[0]]) * 0.29
+            tone = int(rng.integers(0, 3)) + j // 4
+            for sign in (-1, 1):
+                edge = base + side * sign
+                draw.polygon([tuple(base), tuple(edge + vec * 0.33), tuple(edge + vec * 0.66),
+                              tuple(base + vec)], shades[tone + int(sign > 0)])
+    pixels = np.asarray(img)
+    save("shrub_sprig", pixels[:, :, :3], pixels[:, :, 3] > 0)
+
+
+def tree_bark(rng):
+    s = 64
+    x = np.arange(s)[None, :]
+    warp = fbm(s, rng, (3, 5, 10))
+    grain = (x / s * 12 + warp * 1.85) % 1
+    field = 0.38 + fbm(s, rng, (7, 16, 32)) * 0.33 + grain * 0.16
+    field[grain < 0.21] -= 0.26
+    field[grain > 0.86] += 0.12
+    save("tree_bark", ramp(field, ["#30231c", "#47362b", "#604b37", "#786047", "#8d795d", "#ae9873"], 0.46))
+
+
+def house_tiles(rng):
+    # Eight courses of shallow pans. Rounded covers run down the slope.
+    s = 128
+    y, x = np.indices((s, s))
+    u, v = x % 16, y % 16
+    pan = rng.uniform(-0.09, 0.09, (8, 8))[y // 16, x // 16]
+    dust = fbm(s, rng, (5, 14, 33))
+    field = 0.54 + pan + (dust - 0.5) * 0.23 + 0.12 * v / 16
+    field += rng.normal(0, 0.033, field.shape)
+    field -= 0.13 * np.exp(-((u - 5) / 2.0) ** 2)
+    field += np.array([0.06, 0.23, 0.28, 0.12, -0.07, -0.22, -0.06, 0,
+                       0, 0, 0, 0, 0, 0, 0.03, -0.13])[u]
+    lip = (v + (u <= 4) * 2) % 16
+    field[lip == 15] += 0.105
+    field[lip == 0] -= 0.33
+    field[lip == 1] -= 0.14
+    field[(dust < 0.26) & (lip < 4)] -= 0.12
+    palette = ["#4c251d", "#673321", "#85412b", "#9d5034", "#b56140",
+               "#c7734b", "#d88b60", "#e7a974"]
+    save("house_tiles", ramp(field, palette, 0.43))
+
+
 def roof(rng):
     s = 64
     y, x = np.mgrid[0:s, 0:s]
@@ -759,7 +847,7 @@ TEXTURES = [limestone, column, plaster, roof, wood, door, paving, earth, grass, 
             clay, redfigure, bronze, gold, water, cloth, basket, figurine, inscription, sky, dark, white]
 
 # Screen-filling surfaces swim too much with full affine mapping.
-AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "coastal_rock": 0.15, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
+AFFINE = {"path": 0.25, "sand": 0.25, "sand_wet": 0.25, "earth": 0.25, "grass": 0.25, "rock": 0.4, "coastal_rock": 0.15, "house_tiles": 0.12, "paving": 0.5, "distant_land": 0.0, "steppe_field": 0.16}
 AFFINE.update(dig_dust=0.12, dig_floor=0.08, dig_cut=0.15, dig_loose=0.2)
 
 # name: (shader, texture, tint, uv_scale)
@@ -771,6 +859,7 @@ MATERIALS = {
     "limestone": ("psx_lit", "limestone", "#ffffff", (0.5, 0.5)),
     "column": ("psx_lit", "column", "#ffffff", (1.0, 0.5)),
     "plaster": ("psx_lit", "plaster", "#ffffff", (0.4, 0.4)),
+    "house_tiles": ("psx_lit", "house_tiles", "#ffffff", (1.0, 1.0)),
     "roof": ("psx_lit", "roof", "#ffffff", (0.5, 0.5)),
     "wood": ("psx_lit", "wood", "#ffffff", (0.6, 0.6)),
     "door": ("psx_lit", "door", "#ffffff", (1.0, 1.0)),
@@ -782,10 +871,14 @@ MATERIALS = {
     "steppe": ("psx_lit", "straw", "#ffffff", (0.18, 0.18)),
     "coastal_rock": ("psx_lit", "coastal_rock", "#ffffff", (0.46, 0.46)),
     "rock": ("psx_lit", "rock", "#ffffff", (0.3, 0.3)),
-    "foliage": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
+    "foliage": ("psx_lit", "olive_leaf", "#ffffff", (0.68, 0.68)),
+    "shrub_sprig": ("psx_cutout", "shrub_sprig", "#ffffff", (1.0, 1.0)),
+    "shrub_leaf": ("psx_lit", "olive_leaf", "#ffffff", (1.6, 1.6)),
+    "olive_spray": ("psx_cutout", "olive_spray", "#ffffff", (1.0, 1.0)),
+    "tree_bark": ("psx_lit", "tree_bark", "#ffffff", (1.0, 0.66)),
     "leaves_static": ("psx_lit", "foliage", "#ffffff", (0.8, 0.8)),
     # dark and green: a lighter grey-green went chalk-white in the low sun
-    "cypress": ("psx_lit", "foliage", "#5f6e4c", (0.8, 0.8)),
+    "cypress": ("psx_lit", "cypress_leaf", "#ffffff", (0.76, 0.63)),
     "bark": ("psx_lit", "bark", "#ffffff", (1.0, 0.5)),
     "clay": ("psx_lit", "clay", "#ffffff", (1.0, 1.0)),
     "redfigure": ("psx_lit", "redfigure", "#ffffff", (1.0, 1.0)),
@@ -885,7 +978,7 @@ MATERIALS = {
 }
 # psx_sway materials: (lean of a tip in a full gust in m, lightening, rooted)
 SWAY = {"steppe_sway": (0.32, 0.3, True), "steppe_field": (0.0, 0.26, False)}
-BRANCH_SWAY = {"foliage": 0.033, "cypress": 0.022}
+BRANCH_SWAY = {"olive_spray": 0.05, "foliage": 0.033, "cypress": 0.022}
 
 
 def materials():
@@ -1872,6 +1965,12 @@ def main() -> None:
     shingle(np.random.default_rng(577))
     backwash(np.random.default_rng(578))
     coastal_rock(np.random.default_rng(579))
+    house_tiles(np.random.default_rng(580))
+    tree_foliage(np.random.default_rng(581), "olive_leaf")
+    tree_foliage(np.random.default_rng(582), "cypress_leaf", needles=True)
+    tree_foliage(np.random.default_rng(583), "olive_spray", fringe=True)
+    tree_bark(np.random.default_rng(584))
+    shrub_sprig(np.random.default_rng(585))
     # the figures' parts in one texture, so a person draws in a call a limb
     figure_atlas()
     print(f"textures: {len(TEXTURES)}, materials: {len(MATERIALS)}, audio: {len(list(AUD.glob('*.wav')))}")

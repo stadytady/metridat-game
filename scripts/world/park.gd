@@ -221,7 +221,8 @@ func _grove(kit: MeshKit) -> void:
 		i += 1
 	for p: Vector2 in cypress_spots():
 		kit.xform = Transform3D(Basis.IDENTITY.scaled(Vector3(0.9, 0.85, 0.9)), Vector3(p.x, Topo.mesh_height(p) - 0.05, p.y))
-		Props.cypress(kit)
+		Props.cypress(kit, 732 + i)
+		i += 1
 	kit.xform = Transform3D.IDENTITY
 
 

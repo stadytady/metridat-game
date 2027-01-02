@@ -24,10 +24,10 @@ func test_night_effects_follow_light_and_weather() -> void:
 
 
 func test_only_tree_crowns_take_the_branch_wind() -> void:
-	for key: String in ["foliage", "cypress", "leaves_static", "bark", "wood"]:
+	for key: String in ["foliage", "olive_spray", "cypress", "leaves_static", "bark", "tree_bark", "wood"]:
 		var mat := Mats.get_mat(key) as ShaderMaterial
 		var bend: Variant = mat.get_shader_parameter("branch_sway")
-		check((bend != null and float(bend) > 0.0) == (key in ["foliage", "cypress"]), "wrong sway for " + key)
+		check((bend != null and float(bend) > 0.0) == (key in ["foliage", "olive_spray", "cypress"]), "wrong sway for " + key)
 
 
 func test_rain_has_its_own_water_parameter() -> void:
@@ -93,3 +93,16 @@ func test_wall_plants_grow_in_the_margins() -> void:
 			check(q.distance_to(p) >= 1.05, "growth in the hoop run at %s" % p)
 		check(p.distance_to(Crossroads.HERM) > 0.8, "herm hidden by plants")
 	check(near >= 4, "bare walls near the herm")
+
+
+func test_park_shrubs_keep_paths_and_finds_clear() -> void:
+	var nature := preload("res://scripts/world/nature.gd")
+	var sites := nature.park_shrubs()
+	var ctx := Flora.park_context()
+	var north := 0
+	for p in sites:
+		check(Flora.park_ok(p, ctx), "shrub crowds a walk or landmark at %s" % p)
+		if p.y < 0:
+			north += 1
+	print("     park shrubs: %d north, %d south" % [north, sites.size() - north])
+	check(north >= 18 and sites.size() - north >= 18, "sparse park shrubs")
